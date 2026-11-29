@@ -643,6 +643,7 @@ Who may `:log` what (core grants plus wagon overrides):
 | Subject | may `:log` | effectively in this wagon |
 |---|---|---|
 | `Person` | `layer_full` / `layer_and_below_full` in the person's layer; wagon revokes `:any` (herself) and `group_full` | CMT Admin/Leader/Finance (everywhere), Unit Manager (own unit), IST Manager (IST layer) — **not** Unit Leader |
+| `Person`: `show_deregistration`, `update_deregistration` (deregistration page) | as `:log` on a person | the same people |
 | `Group` | as core, but wagon revokes `group_full` | `can?(:log, Group.root)` ⇒ only CMT roles with `layer_and_below_full` |
 | finance models (`AccountingEntry`, …) | the audit tier and up, on any layer | every finance role except `FinanceReader` |
 | `Event` | `layer_and_below_full` on the root layer (the grant below) | CMT Admin/Leader/Finance |

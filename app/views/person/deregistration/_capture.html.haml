@@ -8,6 +8,7 @@
 -# Everything the finance team writes down about a deregistration, as it stands.
 -# Nothing is editable here: the Bearbeiten link in the section's bar loads the
 -# form that carries all of it into this very place.
+= render 'status_hint'
 = render_attrs_list do
   = labeled_attr(@person, :deregistration_kind)
   = labeled_attr(@person, :deregistration_issue)

@@ -1,0 +1,20 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+-# The reduction is planned and activated in the "Beitragshöhe" section of the
+-# fee page; here the active and the planned one are only named.
+- active_reduction = @person.active_total_fee_reduction
+- planned_reduction = @person.planned_total_fee_reduction || 0
+- if active_reduction != 0 || planned_reduction != 0
+  = render_attrs_list do
+    = labeled("Beitragsreduktion") do
+      - if active_reduction != 0
+        = @person.total_fee_reduction_text
+      - else
+        %span.muted keine
+      = link_to(t("people.fee_reduction.status_link"), person_fee_path(@person, anchor: total_fee_anchor(@person)), class: "ms-2")
+      = fee_reduction_planned_line(@person)

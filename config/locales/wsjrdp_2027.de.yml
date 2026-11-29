@@ -1519,11 +1519,15 @@ de:
       compensation: Einbehalt (Entschädigung)
       refund: Rückzahlung
       claim: Forderung
+    deregistration_status_page:
+      link: Abmeldung
     deregistration_capture:
       title: Abmeldung erfassen
       save: Speichern
       save_and_stay: Speichern und weiter bearbeiten
       cancel: Abbrechen
+      note_status: Status auf „%{status}“ setzen
+      status_hint: Ein Einbehalt ist eingetragen, der Status ist aber noch „%{status}“.
     deregistration_documents:
       save: PDF speichern
       open: In neuem Tab öffnen

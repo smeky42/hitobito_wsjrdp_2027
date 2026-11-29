@@ -518,6 +518,39 @@ module Wsjrdp2027::PeopleHelper
     end
   end
 
+  # One line for the Status page; nil while nothing is entered.
+  def deregistration_status_details(person)
+    parts = []
+    parts << format_person_deregistration_issue(person) if person.deregistration_issue.present?
+    if person.deregistration_requested_date
+      parts << "#{person.deregistration_requested_date_label} #{l(person.deregistration_requested_date)}"
+    end
+    if person.deregistration_effective_date && person.deregistration_effective_date != person.deregistration_requested_date
+      parts << "#{Person.human_attribute_name(:deregistration_effective_date)} " \
+               "#{l(person.deregistration_effective_date)}"
+    end
+    settlement = deregistration_status_settlement(person)
+    parts << settlement if settlement
+    return nil if parts.empty?
+
+    safe_join(parts, " · ")
+  end
+
+  # The compensation with the refund or claim it leaves; nil while no
+  # compensation is entered.
+  def deregistration_status_settlement(person)
+    compensation_cents = person.deregistration_actual_compensation_cents
+    return nil if compensation_cents.nil?
+
+    compensation = "#{t("people.deregistration_summary.compensation")} #{format_cents_de(compensation_cents, zero_cents: "")}"
+    settlement = if person.deregistration_open_cents > 0
+      "#{t("people.deregistration_summary.claim")} #{format_person_deregistration_open_cents(person)}"
+    else
+      "#{t("people.deregistration_summary.refund")} #{format_person_deregistration_refund_cents(person)}"
+    end
+    "#{compensation} · #{settlement}"
+  end
+
   # What the Abmelde-Formular will say, in the one line above its preview: who
   # signs it, the days that are written down -- the day the withdrawal was
   # declared (named after the kind) and the day it takes effect, each only

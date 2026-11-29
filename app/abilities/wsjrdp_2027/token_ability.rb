@@ -15,7 +15,8 @@
 # people:log, groups:log, events:log: the API key may :log what it may show
 # of that area, where its substitute person with its Zugriffsbereich may
 # :log it. In this wagon :log is the gate of the privileged view
-# (doc/roles.md, "The :log convention").
+# (doc/roles.md, "The :log convention"). people:log also gives the actions
+# of the deregistration page.
 #
 # people:documents: the API key may show the documents of the people it may
 # show; which of them is up to the documents' lists, as for the acting person
@@ -44,6 +45,8 @@ module Wsjrdp2027::TokenAbility
                      person: %i[update_finance admin_finance destroy_finance],
                      group: %i[show_finance update_finance configure_finance]}
   }.freeze
+
+  PERSON_LOG_ACTIONS = %i[log show_deregistration update_deregistration].freeze
 
   private
 
@@ -93,8 +96,10 @@ module Wsjrdp2027::TokenAbility
   def define_person_log_abilities
     below = token.layer_and_below_read? || token.layer_and_below_full?
     groups = below ? token_layer_and_below : [token.layer]
-    can :log, [Person, PersonDecorator] do |person|
-      Role.where(person: person, group: groups).present? && dynamic_user_ability.can?(:log, person)
+    PERSON_LOG_ACTIONS.each do |action|
+      can action, [Person, PersonDecorator] do |person|
+        Role.where(person: person, group: groups).present? && dynamic_user_ability.can?(action, person)
+      end
     end
   end
 

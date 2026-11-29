@@ -47,6 +47,13 @@ module Wsjrdp2027::PersonAbility
       permission(:layer_full).may(:update_family).non_restricted_in_same_layer
       permission(:layer_and_below_full).may(:update_family).non_restricted_in_same_layer_or_visible_below
       permission(:group_full).may(:update_family).in_same_group
+      # The deregistration page: the core's :log rules without :group_full
+      # (keep them in step).
+      permission(:group_and_below_full).may(:show_deregistration, :update_deregistration)
+        .non_restricted_in_same_group_or_below
+      permission(:layer_full).may(:show_deregistration, :update_deregistration).non_restricted_in_same_layer
+      permission(:layer_and_below_full).may(:show_deregistration, :update_deregistration)
+        .non_restricted_in_same_layer_or_visible_below
       # permission(:group_full)
       #   .may(:update, :primary_group)
       #   .non_restricted_in_same_group

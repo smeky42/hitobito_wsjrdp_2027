@@ -17,7 +17,7 @@ module Sheet
       tab "people.finance.tabs.spend", :person_spend_path_with_group, alt: [:spend_group_person_path],
         if: ->(view, *path_args) { view.person_spend_visible?(path_args.last) }
       tab "people.finance.tabs.deregistration", :person_deregistration_path_with_group,
-        alt: [:deregistration_group_person_path], if: :log
+        alt: [:deregistration_group_person_path], if: :show_deregistration
 
       self.parent_sheet = Sheet::Person
 

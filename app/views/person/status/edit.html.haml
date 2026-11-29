@@ -18,18 +18,4 @@
       = f.labeled_input_field :unit_code
       - late_confirmation_issue_help = "Bisheriger Wert: ".html_safe + auto_link_escaped_multiline(@person.late_confirmation_issue) unless @person.late_confirmation_issue.blank?
       = f.labeled_input_field :late_confirmation_issue, help_inline: late_confirmation_issue_help
-    = field_set_tag do
-      - deregistration_issue_help = "Bisheriger Wert: ".html_safe + auto_link_escaped_multiline(@person.deregistration_issue) unless @person.deregistration_issue.blank?
-      = f.labeled_input_fields :deregistration_issue, help_inline: deregistration_issue_help
-      = f.labeled_date_field :deregistration_requested_date, label: @person.deregistration_requested_date_label
-      = f.labeled_date_field :deregistration_effective_date
-    = field_set_tag do
-      %p
-        Beitragsreduktion: #{@person.total_fee_reduction_text || "keine"}
-        = link_to(t("people.fee_reduction.status_link"), person_fee_path(@person, anchor: total_fee_anchor(@person)), class: "ms-2")
-    = field_set_tag do
-      -# The installment plan in effect, in two lines; it is maintained in the
-      -# "Ratenplan" section of the Beitrag page.
-      = render_attrs_list do
-        = installments_status_attr(@person)
     = form_buttons(f, cancel_url: status_page_path(@group, @person))

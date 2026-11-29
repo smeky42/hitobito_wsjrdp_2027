@@ -32,7 +32,17 @@ module PersonInstallmentsHelper
       safe_join([installments_chips(person.yme_list), " ",
         tag.span(safe_join([installments_payment_method_label(person),
           link_to(t("people.installments.status_link"), person_fee_path(person, anchor: payment_plan_anchor(person)))], " · "),
-          class: "muted text-nowrap")]))
+          class: "muted text-nowrap"),
+        installments_planned_line(person)].compact))
+  end
+
+  # The planned plan below the one in effect; nil while none is planned.
+  def installments_planned_line(person)
+    planned = person.planned_fee_rule
+    return nil unless planned&.custom_installments_plan?
+
+    tag.div(safe_join(["Geplant: ", installments_chips(planned.yme_list),
+      installments_planned_sum_note(person, planned)].compact), class: "text-planned")
   end
 
   def installments_planned_sum_note(person, rule)
