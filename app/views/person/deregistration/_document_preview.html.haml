@@ -51,7 +51,7 @@
           = icon(:download)
           = t("people.deregistration_documents.save")
         = extra_actions
-      - else
+      - elsif can?(:update_deregistration, @person)
         = button_to create_path, method: :post, class: "btn btn-sm btn-primary",
           form: {class: "d-inline", data: {turbo: false, dereg_confirm: create_confirm}.compact} do
           = icon(:"file-pdf")

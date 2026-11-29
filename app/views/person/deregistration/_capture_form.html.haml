@@ -28,7 +28,15 @@
     = link_to t("people.deregistration_capture.cancel"), person_deregistration_path(@person), class: "btn btn-sm btn-link"
   = f.error_messages
   = hidden_field_tag 'return_url', return_url
+  = render 'status_hint'
   = field_set_tag do
+    = f.labeled(:status) do
+      - if deregistration_noteable?(@person)
+        .form-check.pt-1
+          = check_box_tag :note_status, "1", params[:note_status] == "1", class: "form-check-input"
+          = label_tag :note_status, t("people.deregistration_capture.note_status", status: Settings.status[:deregistration_noted]), class: "form-check-label"
+      - else
+        .pt-1= @person.status_log_display
     = f.labeled_collection_select(:deregistration_kind, deregistration_kind_options, :first, :last, {selected: @person.deregistration_kind_or_default}, class: 'span2')
     - deregistration_issue_help = "Bisheriger Wert: ".html_safe + auto_link_escaped_multiline(@person.deregistration_issue) unless @person.deregistration_issue.blank?
     = f.labeled_input_fields :deregistration_issue, help_inline: deregistration_issue_help

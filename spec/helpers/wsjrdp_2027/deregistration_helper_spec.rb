@@ -22,6 +22,42 @@ describe Wsjrdp2027::PeopleHelper do
     WsjrdpDeregistrationEvent.create!(deregistration: row, event: "notify", action: "form_sent",
       occurred_at: Time.current, additional_info: info)
 
+  describe "#deregistration_status_settlement" do
+    before { book_payment(10_000) }
+
+    it "names the compensation with the refund" do
+      person.update!(deregistration_actual_compensation_cents: 4_000)
+
+      expect(helper.deregistration_status_settlement(person.reload)).to match(/Einbehalt.*40.*· Rückzahlung 60/)
+    end
+
+    it "names the compensation with the claim" do
+      person.update!(deregistration_actual_compensation_cents: 15_000)
+
+      expect(helper.deregistration_status_settlement(person.reload)).to match(/Einbehalt.*150.*· Forderung 50/)
+    end
+  end
+
+  describe "#deregistration_status_details" do
+    it "says nothing while nothing is entered" do
+      expect(helper.deregistration_status_details(person)).to be_nil
+    end
+
+    it "names the effective date only where it differs from the requested one" do
+      person.deregistration_issue = "HELP-7"
+      person.deregistration_requested_date = Date.new(2026, 4, 9)
+      person.deregistration_effective_date = Date.new(2026, 4, 9)
+
+      effective = Person.human_attribute_name(:deregistration_effective_date)
+      same_day = helper.deregistration_status_details(person)
+      person.deregistration_effective_date = Date.new(2026, 5, 1)
+
+      expect(same_day).to include("HELP-7</a> · Rücktritt erklärt am 09.04.2026")
+      expect(same_day).not_to include(effective)
+      expect(helper.deregistration_status_details(person)).to include("#{effective} 01.05.2026")
+    end
+  end
+
   describe "#deregistration_settlement_formula" do
     before { book_payment(10_000) }
 

@@ -17,7 +17,7 @@
 # spellings. That callback is registered before :authorize_action, so #person
 # already finds its key when the authorization runs.
 #
-# The scripts' API (an API key in X-Token, the same :log gate): show.json
+# The scripts' API (an API key in X-Token, the same gates): show.json
 # reads the deregistration (Wsjrdp2027::DeregistrationState), create_form.json
 # makes the form, form.pdf answers it, and form_sent.json records the mail a
 # script sent it with (Wsjrdp2027::DeregistrationFormSent). An API key's
@@ -47,10 +47,14 @@ class Person::DeregistrationController < ApplicationController
 
   helper_method :return_url
   helper_method :permitted_attrs
+  helper_method :deregistration_noteable?
+  helper_method :deregistration_status_hint?
 
-  # The registration statuses a deregistration that is under way has
-  # (prepare_form leaves them as they are).
-  NOTED_STATUSES = %w[deregistration_noted deregistered].freeze
+  # The statuses of a deregistration under way; every other status is active.
+  DEREGISTRATION_STATUSES = %w[deregistration_noted deregistered].freeze
+
+  # Every other action needs :update_deregistration.
+  READ_ACTIONS = %w[show form refund_receipt mail_file sections].freeze
 
   # The slots of the mails kept with a deregistration (#mail_file).
   MAIL_SECONDARY_KEYS = [Wsjrdp2027::DeregistrationFormSent::FORM_MAIL_SECONDARY_KEY, "confirmation_mail"].freeze
@@ -166,7 +170,7 @@ class Person::DeregistrationController < ApplicationController
     end
 
     ActiveRecord::Base.transaction do
-      if note && !NOTED_STATUSES.include?(person.status)
+      if note && deregistration_noteable?(person)
         person.status = "deregistration_noted"
         person.save!
       end
@@ -292,6 +296,7 @@ class Person::DeregistrationController < ApplicationController
     @person ||= person
     @person.attributes = permitted_params
     normalise_flags(permitted_params)
+    note_status
     # What the save is about to write: #save clears it, so it is read here --
     # the person's own columns and the deregistration row's values, under the
     # person's names.
@@ -306,6 +311,20 @@ class Person::DeregistrationController < ApplicationController
   end
 
   private
+
+  # This page may move an active status to deregistration_noted, and nothing
+  # else.
+  def deregistration_noteable?(person) = !DEREGISTRATION_STATUSES.include?(person.status_in_database)
+
+  def deregistration_status_hint?(person)
+    deregistration_noteable?(person) && person.deregistration_actual_compensation_cents.present?
+  end
+
+  def note_status
+    return unless params[:note_status] == "1" && deregistration_noteable?(@person)
+
+    @person.status = "deregistration_noted"
+  end
 
   # What the page's sections draw, for the page and for a save's answer,
   # which redraws them. The page previews what the receipt will say, so it
@@ -467,7 +486,11 @@ class Person::DeregistrationController < ApplicationController
   def authorize_action
     @person ||= person
     @group ||= group
-    authorize!(:log, person)
+    if READ_ACTIONS.include?(action_name)
+      authorize!(:show_deregistration, person)
+    else
+      authorize!(:update_deregistration, person)
+    end
   end
 
   def permitted_attrs
@@ -550,10 +573,22 @@ class Person::DeregistrationController < ApplicationController
     ["Angaben zur Abmeldung angepasst:", *lines]
   end
 
+  def change_lines(changes)
+    [*status_change_line(changes), *field_change_lines(changes)]
+  end
+
+  def status_change_line(changes)
+    before, after = changes["status"]
+    return [] unless after
+
+    ["#{Person.human_attribute_name(:status)}: #{Settings.status[before]} #{CHANGE_ARROW} " \
+     "#{Settings.status[after]}"]
+  end
+
   # In the order this form lists its fields, so the lines do not shuffle from
   # one save to the next. A value that reads as it did (a stored default and
   # an absent one) has no line.
-  def change_lines(changes)
+  def field_change_lines(changes)
     permitted_attrs.filter_map do |attr|
       next unless changes.key?(attr.to_s)
 

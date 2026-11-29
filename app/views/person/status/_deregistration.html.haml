@@ -1,0 +1,13 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+- if can?(:show_deregistration, @person)
+  = link_to person_deregistration_path(@person), target: "_blank", rel: "noopener", class: "ms-2" do
+    = t("people.deregistration_status_page.link")
+    = icon(:"external-link-alt")
+  - if (details = deregistration_status_details(@person))
+    .muted= details

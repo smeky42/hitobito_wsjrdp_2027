@@ -22,7 +22,7 @@
     - unless row.editable?
       .alert.alert-info.py-2.d-flex.flex-wrap.align-items-center.gap-2#dereg-fixed
         %span= t("people.deregistration.fixed")
-        - unless row.final?
+        - if !row.final? && can?(:update_deregistration, @person)
           = button_to t("people.deregistration.new_version"), new_version_person_deregistration_path(@person),
             method: :post, class: "btn btn-sm btn-outline-primary",
             form: {class: "d-inline", data: {turbo: false, dereg_confirm: t("people.deregistration.new_version_confirm")}}

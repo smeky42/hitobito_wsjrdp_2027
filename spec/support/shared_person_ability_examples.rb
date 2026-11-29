@@ -28,6 +28,9 @@ PERSON_ACTIONS = [
 
   :update_family,
 
+  :show_deregistration,
+  :update_deregistration,
+
   :history,
   :log,
 

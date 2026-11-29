@@ -3,7 +3,11 @@
 
 #main.row
   = render_attrs_list do
-    = labeled_attrs(@person, :birthday, :status_log_display, :contract_status_display)
+    = labeled_attr(@person, :birthday)
+    = labeled(captionize(:status_log_display, object_class(@person))) do
+      = format_attr(@person, :status_log_display)
+      = render 'deregistration'
+    = labeled_attr(@person, :contract_status_display)
     = labeled(captionize(:print_at, Person)) do
       = format_attr(@person, :print_at)
       = sepa_mandate_date_before_print_warning(@person)
@@ -18,49 +22,9 @@
       = labeled_attr(@person, :is_preallocated_ist)
     = labeled_attr(@person, :unit_code)
     = labeled_attr(@person, :late_confirmation_issue)
-  = render_attrs_list do
-    = labeled_attr(@person, :deregistration_issue)
-    = labeled(@person.deregistration_requested_date_label) do
-      = format_attr(@person, :deregistration_requested_date)
-    = labeled_attr(@person, :deregistration_effective_date)
-    = labeled_attr_with_help(@person, :deregistration_contractual_compensation_cents) do
-      Entschädigung nach Abschnitt 7.2 der Teilnahme- und Reisebedingungen (T&R).
-      %br/
-      (bis 31.05.2026: 50%, bis 31.12.2026: 75%, bis 31.03.2027: 90%, danach 100%)
-      %br/
-      = deregistration_compensation_date_hint(@person)
-    = labeled_attr_with_help(@person, :deregistration_actual_compensation_cents) do
-      Vorgeschlagene Entschädigung = Beitrag der trotz Abmeldung bezahlt werden muss.
-      Das Finance Team kann im Tab Buchhaltung einen Betrag abweichend von der
-      Pauschale nach Abschnitt 7.2 der Teilnahme- und Reisebedingungen eintragen.
-    - if @person.deregistration_refund_cents > 0
-      = labeled(captionize(:deregistration_refund_cents, object_class(@person))) do
-        %span.fw-semibold
-          = format_attr(@person, :deregistration_refund_cents)
-        %span.muted(style="margin-left: 8px; margin-right: 8px;") =
-        %span.muted.label(style="white-space: nowrap;")
-          \#{format_attr(@person, :amount_paid_cents)} (Bereits bezahl)
-        %span.muted.label(style="white-space: nowrap;")
-          %span(style="margin-left: 4px; margin-right: 4px;") −
-          \#{format_attr(@person, :deregistration_actual_compensation_cents)}
-    - elsif @person.deregistration_open_cents > 0
-      = labeled(captionize(:deregistration_open_cents, object_class(@person))) do
-        %span.fw-semibold(style="color: var(--bs-red);")
-          = format_attr(@person, :deregistration_open_cents)
-        %span.muted(style="margin-left: 8px; margin-right: 8px;") =
-        %span.muted.label(style="white-space: nowrap;")
-          \#{format_attr(@person, :deregistration_actual_compensation_cents)}
-        %span.muted.label(style="white-space: nowrap;")
-          %span(style="margin-left: 4px; margin-right: 4px;") −
-          \#{format_attr(@person, :amount_paid_cents)} (Bereits bezahl)
-  -# The reduction is planned and activated in the "Beitragshöhe" section of
-  -# the Beitrag page; here it is only named.
-  = render_attrs_list do
-    = labeled("Beitragsreduktion") do
-      = @person.total_fee_reduction_text || "keine"
-      = link_to(t("people.fee_reduction.status_link"), person_fee_path(@person, anchor: total_fee_anchor(@person)), class: "ms-2")
-  -# The installment plan in effect, in two lines; it is maintained in the
-  -# "Ratenplan" section of the Beitrag page.
+  = render 'fee_reduction'
+  -# The installment plan in effect and a planned one; both are maintained in
+  -# the "Ratenplan" section of the fee page.
   = render_attrs_list do
     = installments_status_attr(@person)
 - if @person.status == 'upload'

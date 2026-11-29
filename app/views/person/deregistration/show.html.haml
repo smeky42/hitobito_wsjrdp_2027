@@ -98,7 +98,7 @@
       = ti(:"link.edit")
     -# A deregistration whose form went out is not edited here any more: a new
     -# version takes the changes (the head above offers it).
-    - edit_link = nil unless @person.deregistration_editable?
+    - edit_link = nil unless @person.deregistration_editable? && can?(:update_deregistration, @person)
     = render layout: 'section', locals: {key: 'capture', title: t('people.deregistration_capture.title'), summary: nil, action: edit_link, frame: 'deregistration_capture'} do
       = render 'capture_body'
     -# A save in the capture section changes what the form may be and what it

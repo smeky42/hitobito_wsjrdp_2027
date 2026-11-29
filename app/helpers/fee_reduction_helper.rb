@@ -85,6 +85,20 @@ module FeeReductionHelper
     end
   end
 
+  # The planned reduction in one line: amount, reason and ticket; nil while
+  # none is planned.
+  def fee_reduction_planned_line(person)
+    planned = person.planned_total_fee_reduction
+    return nil if planned.nil?
+
+    hint = person.planned_total_fee_reduction_hint
+    issue = person.planned_total_fee_reduction_issue
+    parts = ["Geplant: reduziert um #{format_eur_de(planned, space: "", zero_cents: "")}"]
+    parts << " · #{hint}" if hint.present?
+    parts << safe_join([" (", auto_link_escaped_multiline(issue), ")"]) if issue.present?
+    tag.div(safe_join(parts), class: "text-planned")
+  end
+
   # "Wann · Wer" of a version, the author linked where the viewer may see them.
   def fee_reduction_version_header(version)
     decorated = PaperTrail::VersionDecorator.new(version)

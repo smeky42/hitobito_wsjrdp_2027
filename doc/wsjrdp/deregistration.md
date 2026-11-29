@@ -33,9 +33,11 @@ Both values exclude a person from the usual selections:
   deregistration script. Fee computations (`_people.py`) treat a person
   in either status without a payment role as owing nothing.
 
-The Abmeldung page shows the status and does not edit it. It is written
-by the person's Status page and by `bestätigung_abmeldung.py`, which sets
-`deregistered` (see below).
+The Status page sets any status. The deregistration page only moves an
+active status (any but these two) to `deregistration_noted`, by a checkbox
+in its capture form, and shows a hint while a compensation is entered on an
+active status.
+`bestätigung_abmeldung.py` sets `deregistered` (see below).
 
 
 ## `people.sepa_status`
@@ -182,15 +184,23 @@ Abmeldung mail texts mention the stored status when it already is
 `deregistration_noted` or `deregistered`.
 
 
-## The Abmeldung page
+## The Deregistration page
 
-`/people/:id/deregistration` (`Person::DeregistrationController`, gated on
-`:log`) shows a summary head (kind, ticket, dates, Anmeldestatus; fee,
-paid, Einbehalt, Rückzahlung or Forderung) and four sections: Abmeldung
-erfassen (edited in place through a Turbo Frame), Abmelde-Formular,
-Kreditor für Rückzahlung and Beleg für Rückzahlung in Moss. Which
-sections stand open is kept in the session
-(`session[:deregistration_open_sections]`), not in the database.
+`/people/:id/deregistration` (`Person::DeregistrationController`) shows a
+summary head (kind, ticket, dates, Anmeldestatus; fee, paid, Einbehalt,
+Rückzahlung or Forderung) and four sections: Abmeldung erfassen (edited in
+place through a Turbo Frame), Abmelde-Formular, Kreditor für Rückzahlung and
+Beleg für Rückzahlung in Moss. Which sections stand open is kept in the
+session (`session[:deregistration_open_sections]`), not in the database.
+
+Two actions on the person gate it: `show_deregistration` to see the page,
+its documents and mails, `update_deregistration` for every change. Both
+follow the core's `:log` on a person (without `group_full`), so today the
+CMT and an IST Manager in the IST layer have both. With
+`show_deregistration` the Status page shows the deregistration read-only
+next to the registration status: a link to this page and, where set, one
+line with ticket, dates (the effective date only where it differs from the
+requested one), compensation and refund.
 
 Everything the page edits is listed above: the four flat keys and the
 `deregistration_record` sub-object. The Abmelde-Formular is offered for a
@@ -262,9 +272,9 @@ read by the page's javascript).
 ## The scripts' API
 
 `Person::DeregistrationController`, with an API key in `X-Token` (scopes
-`people` and `people:log`, an acting person who may `:log` the person; the
-scripts' purpose is `deregistration`). A request with a valid API key is not
-asked for a CSRF token.
+`people` and `people:log`, which give the two actions; an acting person who
+has them on the person; the scripts' purpose is `deregistration`). A
+request with a valid API key is not asked for a CSRF token.
 
 `GET deregistration.json` answers the deregistration itself (below). Every
 other JSON answer -- the POSTs, and an error of `form.pdf` -- has one shape:
