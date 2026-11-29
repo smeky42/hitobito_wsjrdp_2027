@@ -12,6 +12,11 @@ require "spec_helper"
 # The words the Abmeldung page's flash and the person log use for a value of a
 # deregistration.
 describe Wsjrdp2027::DeregistrationWording do
+  it "names the refund account of a row by its number" do
+    expect(described_class.row_change_lines({"refund_account_number" => [nil, "700412"]}))
+      .to eq(["Konto für Rückzahlung: – → 700412"])
+  end
+
   describe ".describe" do
     it "names the kind, an absent one as the withdrawal it stands for" do
       expect(described_class.describe("kind", "termination")).to eq("Kündigung (durch das Kontingent)")

@@ -18,4 +18,4 @@
 = wsjrdp_detail_frame("supplier", @account.number) do
   = render "fin/personal_accounts/detail", account: @account, ctx: @ctx,
     editing: (@ctx.regular? ? false : nil),
-    edit_url: (@ctx.regular? && @account.persisted? && can?(:update, WsjrdpPersonalAccount) ? edit_personal_account_path(@account.number) : nil)
+    edit_url: (@ctx.regular? && @account.persisted? && can?(:update, WsjrdpPersonalAccount) ? edit_personal_account_path(@account.number, return_url: return_path) : nil)

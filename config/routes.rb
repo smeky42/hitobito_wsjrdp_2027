@@ -410,6 +410,13 @@ Rails.application.routes.draw do
         as: "bulk_reconciliation_unit_bookings"
       post "reconciliation/unit_bookings/bulk/preview", to: "unit_bookings#bulk_preview",
         as: "bulk_preview_reconciliation_unit_bookings"
+      get "reconciliation/personal_account_people", to: "personal_account_people#index", as: "reconciliation_personal_account_people"
+      post "reconciliation/personal_account_people/bulk", to: "personal_account_people#bulk",
+        as: "bulk_reconciliation_personal_account_people"
+      post "reconciliation/personal_account_people/restore", to: "personal_account_people#restore",
+        as: "restore_reconciliation_personal_account_people"
+      post "reconciliation/personal_account_people/bulk_linked", to: "personal_account_people#bulk_linked",
+        as: "bulk_linked_reconciliation_personal_account_people"
       if Rails.env.development?
         post "reconciliation/participant_fees/reset_links", to: "reconciliation#reset_links",
           as: "reset_links_reconciliation_participant_fees"

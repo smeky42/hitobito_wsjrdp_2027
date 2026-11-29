@@ -265,9 +265,10 @@ class Wsjrdp::ExpandableTableBuilder
   # below the actions (counts from `totals`). With the bar the table's top
   # paging stands below it, right above the table.
   def bulk_actions(actions, url:, preview_url: nil, inline: 3, totals: {}, sum: false, frame: "_top",
-    quickselect: nil)
+    quickselect: nil, before_toolbar: false)
     @locals[:bulk_actions] = {actions: actions, url: url, preview_url: preview_url, inline: inline,
-                              totals: totals, sum: sum, frame: frame, quickselect: quickselect}
+                              totals: totals, sum: sum, frame: frame, quickselect: quickselect,
+                              before_toolbar: before_toolbar}
   end
 
   # Compact in-detail rendering mode.

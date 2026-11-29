@@ -70,7 +70,13 @@
         if ((scope.dataset.onFilterChange || "clear") !== "clear") return;
         st = null; // filter changed -> drop the remembered selection
       }
-      if (!st) { save(scope, { sig: scope.dataset.filterSig || "", sel: {}, all: "" }); st = load(scope); }
+      // Nothing remembered yet: the ids in data-preselected start selected,
+      // on every page.
+      if (!st) {
+        var preselected = {};
+        JSON.parse(scope.dataset.preselected || "[]").forEach(function (id) { preselected[String(id)] = 0; });
+        save(scope, { sig: scope.dataset.filterSig || "", sel: preselected, all: "" }); st = load(scope);
+      }
       if (typeof st.sel !== "object" || st.sel === null) st.sel = {};
       var f = field(scope);
       if (f) f.value = st.all || "";

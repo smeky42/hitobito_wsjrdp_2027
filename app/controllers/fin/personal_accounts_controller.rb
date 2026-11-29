@@ -18,6 +18,7 @@
 # footer sum the FILTERED set.
 class Fin::PersonalAccountsController < Fin::FinController
   include Fin::BookkeepingSummaries
+  include Fin::ReturnPath
 
   before_action :authorize_action
 
@@ -98,11 +99,13 @@ class Fin::PersonalAccountsController < Fin::FinController
   def update
     @account = WsjrdpPersonalAccount.find_by!(number: params[:number])
     authorize!(:update, @account)
-    if @account.update(account_params)
-      redirect_to personal_account_path(@account.number),
-        notice: "Kreditor #{@account.number} aktualisiert."
+    @account.assign_attributes(account_params)
+    unlink_person_if_name_emptied
+    write_person_link_meta
+    if @account.save
+      redirect_to after_save_path, notice: "Kreditor #{@account.number} aktualisiert."
     else
-      redirect_to edit_personal_account_path(@account.number),
+      redirect_to edit_personal_account_path(@account.number, return_url: return_path),
         alert: "Fehler: #{@account.errors.full_messages.join(", ")}"
     end
   end
@@ -119,11 +122,36 @@ class Fin::PersonalAccountsController < Fin::FinController
     authorize!(:show, WsjrdpPersonalAccount)
   end
 
-  # The one field of a Kreditor Hitobito owns: whether a booking on it belongs to
-  # a unit's budget. Everything else on the record comes from the DATEV or the
-  # Moss export and is rewritten by the next import.
+  # The fields of a Kreditor Hitobito owns: whether a booking on it belongs to
+  # a unit's budget, and the person it stands for. Everything else on the
+  # record comes from the DATEV or the Moss export and is rewritten by the
+  # next import.
   def account_params
-    params.require(:wsjrdp_personal_account).permit(:is_unit_budget)
+    params.require(:wsjrdp_personal_account).permit(:is_unit_budget, :represented_person_id)
+  end
+
+  # "Speichern und weiter bearbeiten" stays on the edit page; "Speichern" goes
+  # back where the reader came from, else to the reading page.
+  def after_save_path
+    return edit_personal_account_path(@account.number, return_url: return_path) if params[:stay].present?
+
+    return_path || personal_account_path(@account.number)
+  end
+
+  # The person search sends the id of the person last chosen; an emptied name
+  # means no person.
+  def unlink_person_if_name_emptied
+    return unless params.key?(:represented_person_name) && params[:represented_person_name].blank?
+
+    @account.represented_person_id = nil
+  end
+
+  # A person set by hand is written down as such; no person, no provenance.
+  def write_person_link_meta
+    return unless @account.represented_person_id_changed?
+
+    @account.represented_person_link_meta =
+      @account.represented_person_id ? Fin::LinkMeta.manual(author_id: current_person.id) : {}
   end
 
   # THE filtered relation -- the only way from the state to the rows

@@ -1510,6 +1510,7 @@ de:
         signed_form_document_id: "Unterschriebenes Abmelde-Formular: %{from} → %{to}"
         form_sent_at: "Verschickt am: %{from} → %{to}"
         signed_form_received_at: "Unterschrieben zurück am: %{from} → %{to}"
+        refund_account_number: "Konto für Rückzahlung: %{from} → %{to}"
     deregistration_summary:
       reply_due_default: (14 Tage ab Erstellung des Formulars)
       reply_due_fixed: (im Formular festgelegt)
@@ -2323,6 +2324,7 @@ de:
       bookings: "Buchungen"
       participant_fees: "TN-Beiträge"
       unit_bookings: "Unit-Buchungen"
+      personal_account_people: "Kreditoren ↔ Personen"
       transactions: "Transaktionen"
       finance_groups: "Gruppen-Finanzzugriff"
       group_cost_centers: "Gruppen-Kostenstellen"

@@ -311,7 +311,11 @@
 -# The remembered selection is keyed per page AND per table, so two pages that
 -# happen to share a prefix / id_prefix never see each other's selection.
 - selection_key = selection && (selection[:remember_key] || "#{state.store_key}:#{prefix.presence || id_prefix}")
-.bk-select-scope{ style: max_width_style, data: (selection ? {select_key: selection_key, filter_sig: (selection[:filter_sig] || state.wire(:filter)), select_name: selection[:name], select_form: selection[:form], on_filter_change: selection.fetch(:on_filter_change, "clear").to_s} : {}) }
+.bk-select-scope{ style: max_width_style, data: (selection ? {select_key: selection_key, filter_sig: (selection[:filter_sig] || state.wire(:filter)), select_name: selection[:name], select_form: selection[:form], on_filter_change: selection.fetch(:on_filter_change, "clear").to_s, preselected: selection[:preselected_ids]&.to_json} : {}) }
+  - bulk_bar_first = bulk_actions && bulk_actions[:before_toolbar]
+  - if bulk_bar_first
+    = render "shared/wsjrdp/expandable_table_bulk_bar", selection: selection, bulk: bulk_actions,
+      paging_html: paging_top_html, tools_html: tools_html
   - if has_toolbar
     -# Left: summary, paging and the (optional) select-all bar. Right: the column
     -# hamburger, bottom-aligned so it sits at the bottom of a tall left block.
@@ -359,7 +363,7 @@
   -# With a bulk-action bar the paging and the column hamburger move from the
   -# toolbar into the bar: the paging below its line of how many rows are
   -# selected, the hamburger at the right of both.
-  - if bulk_actions
+  - if bulk_actions && !bulk_bar_first
     = render "shared/wsjrdp/expandable_table_bulk_bar", selection: selection, bulk: bulk_actions,
       paging_html: paging_top_html, tools_html: tools_html
   - header = Wsjrdp::ExpandableTableHeader.new(columns: columns, header_align: header_align)

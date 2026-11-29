@@ -206,3 +206,28 @@ fields (`name`, `street`, `address_second_line`, `city`):
 * All 88 personal accounts are Kreditoren today. Debitoren (`1xxxxx`–`6xxxxx`,
   `account_kind = 'DEBITOR'`) are prepared for in the schema (CHECK constraints,
   `account_type` routing in `datev_bookings`) but unused.
+
+
+## The person a personal account stands for
+
+`represented_person_id` names the person a personal account stands for,
+typically the Kreditor "TN <person id>" a refund is paid to. No import writes
+it. The tab Abstimmung › Kreditoren ↔ Personen
+(`Fin::PersonalAccountPeopleController`) sets and clears it:
+
+* Suggestions are the accounts named exactly `TN <id>` that stand for no
+  person yet, each with the person `<id>`. Where the account's IBAN is the
+  person's mandate IBAN or the refund IBAN of their deregistration, the
+  suggestion is preselected.
+* Linking never overwrites a link. `represented_person_link_meta` keeps who
+  linked it, when, and whether the IBAN matched (`name_iban` or `name`;
+  doc/fin/recon_linking.md).
+* A rejected person is kept in
+  `additional_info["denylist_represented_person_candidates"]` and not suggested
+  again until it is restored.
+* A second table lists every linked account; unlinking clears both columns.
+* A Kreditor's edit page sets or clears the person by hand, with the same
+  provenance.
+
+Seeing the tab needs `:show` on `WsjrdpPersonalAccount`, changing anything
+`:update`.

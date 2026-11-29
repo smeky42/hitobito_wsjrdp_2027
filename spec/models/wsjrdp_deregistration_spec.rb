@@ -117,6 +117,18 @@ describe WsjrdpDeregistration do
     end
   end
 
+  describe "refund account" do
+    let(:creditor) { WsjrdpPersonalAccount.create!(number: "700999", name: "TN #{person.id}") }
+
+    it "is a Kreditor or a Sachkonto, found by its number, and a new version keeps it" do
+      row = deregistration(refund_account: creditor)
+      replacement = row.new_version!
+
+      expect(row.reload.refund_account).to eq(creditor)
+      expect(replacement.refund_account).to eq(creditor)
+    end
+  end
+
   describe WsjrdpDeregistrationEvent do
     it "has the defaults of the table" do
       created = event(deregistration).reload

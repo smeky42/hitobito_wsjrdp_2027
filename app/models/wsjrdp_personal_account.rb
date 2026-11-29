@@ -16,6 +16,8 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
   STATUS_DEACTIVATED = "deactivated"
   STATUS_DELETED = "deleted"
   CREDITOR_NUMBER = /\A[7-9]\d{#{WsjrdpLedgerAccount::NUMBER_LENGTH}}\z/
+  # The people that were rejected as the person this account stands for.
+  DENIED_PEOPLE_KEY = "denylist_represented_person_candidates"
 
   validates :number, presence: true, uniqueness: true
 
@@ -95,7 +97,41 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
     moss_status == STATUS_ACTIVE
   end
 
+  def denied_represented_person_ids = Array(additional_info.to_h[DENIED_PEOPLE_KEY]).map(&:to_i)
+
+  def deny_represented_person!(person_id)
+    write_denied_represented_person_ids((denied_represented_person_ids + [person_id.to_i]).uniq)
+  end
+
+  def undeny_represented_person!(person_id)
+    write_denied_represented_person_ids(denied_represented_person_ids - [person_id.to_i])
+  end
+
+  # Links the person only while no person is linked; returns whether it did.
+  def link_represented_person!(person_id, link_meta)
+    linked = self.class.where(id: id, represented_person_id: nil)
+      .update_all(represented_person_id: person_id, represented_person_link_meta: link_meta, updated_at: Time.current)
+    reload
+    linked == 1
+  end
+
+  # Unlinks the person only while it is the one linked; returns whether it did.
+  def unlink_represented_person!(person_id)
+    unlinked = self.class.where(id: id, represented_person_id: person_id)
+      .update_all(represented_person_id: nil, represented_person_link_meta: {}, updated_at: Time.current)
+    reload
+    unlinked == 1
+  end
+
   def to_s
     "#{number} #{display_short_name}"
+  end
+
+  private
+
+  def write_denied_represented_person_ids(ids)
+    info = additional_info.to_h.merge(DENIED_PEOPLE_KEY => ids)
+    info.delete(DENIED_PEOPLE_KEY) if ids.empty?
+    update!(additional_info: info)
   end
 end

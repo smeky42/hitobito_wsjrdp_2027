@@ -9,14 +9,16 @@
 
 module Sheet
   # "Abstimmung" -- the fifth sub-item of the Finanzen main-nav section:
-  # matching accounting entries with DATEV bookings, and the units' bookings
-  # against their budgets (Fin::UnitBookingsController, Sheet::Fin::UnitBooking).
+  # matching accounting entries with DATEV bookings, the units' bookings
+  # against their budgets (Fin::UnitBookingsController, Sheet::Fin::UnitBooking)
+  # and personal accounts with the people they stand for.
   class Fin::Reconciliation < Base
     # Übersicht is an exact-match tab (no_alt) so it does not also light up on
     # the /reconciliation/... sub-paths.
     tab "fin.tabs.overview", :reconciliation_path, no_alt: true
     tab "fin.tabs.participant_fees", :reconciliation_participant_fees_path
     tab "fin.tabs.unit_bookings", :reconciliation_unit_bookings_path
+    tab "fin.tabs.personal_account_people", :reconciliation_personal_account_people_path
 
     def left_nav?
       true

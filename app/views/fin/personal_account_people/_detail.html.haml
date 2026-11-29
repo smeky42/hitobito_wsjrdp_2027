@@ -1,0 +1,30 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+-# Locals: row
+- account = row.account
+.row.small.py-2
+  .col-md-6
+    %strong= "Moss (#{row.moss_count})"
+    - moss = row.moss_count.zero? ? [] : personal_account_moss_transactions(account).to_a
+    - if moss.empty?
+      .text-muted keine Transaktionen
+    - moss.each do |transaction|
+      %div
+        = link_to fin_date(transaction.booking_date), moss_transaction_path(transaction), data: {turbo_frame: "_top"}
+        %span.text-nowrap= fin_money(transaction.signed_total_base_amount)
+        %span.text-muted= transaction.transaction_posting_text.to_s.truncate(60)
+  .col-md-6
+    %strong= "DATEV (#{account.booking_count})"
+    - bookings = account.booking_count.zero? ? [] : personal_account_datev_bookings(account).to_a
+    - if bookings.empty?
+      .text-muted keine Buchungen
+    - bookings.each do |booking|
+      %div
+        = link_to fin_date(booking.booking_date), booking_path(booking), data: {turbo_frame: "_top"}
+        %span.text-nowrap= fin_money(personal_account_datev_amount(booking, account))
+        %span.text-muted= booking.posting_text.to_s.truncate(60)
