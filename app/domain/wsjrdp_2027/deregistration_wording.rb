@@ -106,6 +106,9 @@ module Wsjrdp2027
           hash_change_lines(ROW_RECEIPT_KEYS, hash_of(from)[receipt], hash_of(to)[receipt])
         elsif ROW_DOCUMENT_COLUMNS.include?(attr)
           [I18n.t("people.deregistration.row_changes.#{attr}", from: document_label(from), to: document_label(to))]
+        elsif attr == "refund_account_number"
+          [I18n.t("people.deregistration.row_changes.refund_account_number",
+            from: plain_value(from), to: plain_value(to))]
         elsif ROW_TIME_COLUMNS.include?(attr)
           [I18n.t("people.deregistration.row_changes.#{attr}", from: time_label(from), to: time_label(to))]
         else

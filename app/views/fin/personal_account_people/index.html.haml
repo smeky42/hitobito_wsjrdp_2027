@@ -1,0 +1,60 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+= render "fin/person_status_styles"
+- may_update = can?(:update, WsjrdpPersonalAccount)
+- denied = person_links.denied
+
+#main
+  %h1= t("fin.tabs.personal_account_people")
+  %p.text-muted= "Abstimmung der Kreditoren mit Namen „TN <Personen-ID>“ und der Person mit der entsprechenden ID"
+
+  %h2.mt-3= "Vorschläge (#{open_rows.total_count})"
+  - if open_rows.total_count.zero?
+    %p.text-muted Keine offenen Vorschläge.
+  - else
+    = wsjrdp_expandable_table do |t|
+      - t.rows open_rows, id: "po"
+      - t.paging
+      - t.columns personal_account_people_table_columns, menu: true
+      - t.gaps max: "4rem", grow_max: "8rem"
+      - t.row_key { |row| row.account.id }
+      - t.detail { |row| render "fin/personal_account_people/detail", row: row }
+      - if may_update
+        - t.selection({name: "ids[]", id_field: ->(row) { row.account.id }, form: "po-bulk",
+            total_count: open_rows.total_count, preselected_ids: preselected_ids})
+        - t.bulk_actions Fin::PersonalAccountPeopleController::OPEN_ACTIONS, url: bulk_reconciliation_personal_account_people_path,
+          inline: 2, before_toolbar: true
+
+  %h2.mt-4= "Verknüpft (#{linked_rows.total_count})"
+  - if linked_rows.total_count.zero?
+    %p.text-muted Noch kein Kreditor ist mit einer Person verknüpft.
+  - else
+    = wsjrdp_expandable_table do |t|
+      - t.rows linked_rows, id: "pl"
+      - t.paging
+      - t.columns personal_account_people_table_columns, menu: true
+      - t.gaps max: "4rem", grow_max: "8rem"
+      - t.row_key { |row| row.account.id }
+      - t.detail { |row| render "fin/personal_account_people/detail", row: row }
+      - if may_update
+        - t.selection({name: "linked_ids[]", id_field: ->(row) { row.account.id }, form: "pl-bulk",
+            total_count: linked_rows.total_count})
+        - t.bulk_actions Fin::PersonalAccountPeopleController::LINKED_ACTIONS,
+          url: bulk_linked_reconciliation_personal_account_people_path, inline: 1, before_toolbar: true
+
+  - if denied.any?
+    %details.small.mt-3
+      %summary= "Abgelehnt (#{denied.size})"
+      %ul
+        - denied.each do |row|
+          %li
+            = "#{row.account.number} #{row.account.name} ↛ #{row.person}"
+            - if may_update
+              = button_to "wiederherstellen", restore_reconciliation_personal_account_people_path,
+                params: {number: row.account.number}, class: "btn btn-link btn-sm p-0 ms-2",
+                form: {class: "d-inline"}

@@ -73,6 +73,7 @@ not a default makes row 1.
 | `form_sent_at`, `sent_form_document_id` | when the form first went out, and the form as sent (a document `deregistration` *number* / `form`, `key_ref` the row, origin `api`) | -- |
 | `signed_form_document_id`, `signed_form_received_at` | the form that came back signed (not used yet) | -- |
 | `status`, `closed_at` | the step reached (below); `closed_at` once final | `deregistration&.status` |
+| `refund_account_number`, `refund_account_type`, `refund_account_link_meta` | the Kreditor or the Sachkonto the refund is paid from, by number (polymorphic, both or neither set); carried into a new version and changeable after the form went out; not set by any page yet | -- |
 
 ### Steps
 

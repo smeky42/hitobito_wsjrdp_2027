@@ -1500,6 +1500,8 @@ The widget derives all of this from the state (`state.column_configs(configs)`,
                                      #   selection is cleared (default: state.wire(:filter))
       only_selected: true,           # (optional) the switch "nur Gewählte anzeigen" in
                                      #   the selection's line
+      preselected_ids: [12, 15],     # (optional) the ids that start selected, on every
+                                     #   page, while the table remembers no selection yet
     })
 ```
 
@@ -1603,6 +1605,7 @@ bottom:
 4. the table, then the bottom paging. It is always there, so selecting the first row or taking the
 last one off never moves the table: without a selection it says "0
 ausgewählt." without "Auswahl aufheben", and the actions are disabled.
+`before_toolbar: true` puts the bar (3.) above the toolbar (2.).
 It says how many rows are selected -- with `sum: true` also their sum, from
 the rows' `amount` (cents) or, for an all-pages selection, from `totals` --,
 offers "all pages" and "Auswahl aufheben", shows the first `inline` actions as buttons and the

@@ -52,6 +52,7 @@ class WsjrdpDeregistration < ActiveRecord::Base
   CARRIED_ATTRS = %w[
     kind issue requested_date effective_date reply_due_date actual_compensation
     actual_compensation_currency show_contractual_compensation comment
+    refund_account_number refund_account_type refund_account_link_meta
   ].freeze
   # The keys of form_snapshot: the made form's day and deadline, and the
   # person's bank data, role and team or unit as they stood then.
@@ -73,6 +74,9 @@ class WsjrdpDeregistration < ActiveRecord::Base
   belongs_to :replaces, class_name: "WsjrdpDeregistration", optional: true
   belongs_to :sent_form_document, class_name: "WsjrdpDocument", optional: true
   belongs_to :signed_form_document, class_name: "WsjrdpDocument", optional: true
+  # The Kreditor or the Sachkonto the refund is paid from, by its number.
+  belongs_to :refund_account, polymorphic: true, optional: true,
+    foreign_key: :refund_account_number, primary_key: :number
   has_many :events, -> { order(:occurred_at, :id) }, class_name: "WsjrdpDeregistrationEvent",
     foreign_key: :deregistration_id, inverse_of: :deregistration, dependent: :delete_all
 

@@ -127,6 +127,20 @@ describe Fin::PersonalAccountsController do
         name: "Kreditor 700101")
     end
 
+    it "stays on the edit page with the page the reader came from" do
+      patch :update, params: {number: "700101", stay: "1", return_url: "/fin/reconciliation",
+                              wsjrdp_personal_account: {is_unit_budget: "false"}}
+
+      expect(response).to redirect_to(edit_personal_account_path("700101", return_url: "/fin/reconciliation"))
+    end
+
+    it "goes back to the page the reader came from" do
+      patch :update, params: {number: "700101", return_url: "/fin/reconciliation",
+                              wsjrdp_personal_account: {is_unit_budget: "false"}}
+
+      expect(response).to redirect_to("/fin/reconciliation")
+    end
+
     it "is closed to the read tier" do
       sign_in(reader)
 
@@ -138,6 +152,27 @@ describe Fin::PersonalAccountsController do
 
     it "has no edit page for a number without master data" do
       expect { get :edit, params: {number: "700999"} }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "the person a Kreditor stands for" do
+    def account = WsjrdpPersonalAccount.find_by(number: "700101")
+
+    it "is set by hand, with who did it" do
+      patch :update, params: {number: "700101", represented_person_name: "Someone",
+                              wsjrdp_personal_account: {represented_person_id: people(:yp_a_1).id}}
+
+      expect(account.represented_person_id).to eq(people(:yp_a_1).id)
+      expect(account.represented_person_link_meta).to include("author_id" => person.id, "automatic_manual" => "manual")
+    end
+
+    it "is unlinked by an emptied name, with its provenance" do
+      account.update_columns(represented_person_id: people(:yp_a_1).id, represented_person_link_meta: {"author_id" => 1})
+
+      patch :update, params: {number: "700101", represented_person_name: "",
+                              wsjrdp_personal_account: {represented_person_id: people(:yp_a_1).id}}
+
+      expect(account).to have_attributes(represented_person_id: nil, represented_person_link_meta: {})
     end
   end
 end

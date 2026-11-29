@@ -13,13 +13,12 @@
 -#
 -#  Locals: rows, show_all_path, all_label; filter (optional): the table's filter
 -#  display config, handed to the widget; note (optional): muted words after
--#  the heading.
+-#  the heading; ctx (optional): the detail's Fin::AttrFormatContext, which
+-#  picks the heading's level (else an embedded one).
 .fin-embedded-bookings
   %hr.fin-embedded-rule
-  .fw-semibold.mb-1
-    Buchungen
-    - if local_assigns[:note].present?
-      %span.fw-light.text-muted.small= local_assigns[:note]
+  - note = (content_tag(:span, local_assigns[:note], class: "fw-light text-muted small") if local_assigns[:note].present?)
+  = fin_detail_heading(safe_join(["Buchungen", note].compact, " "), local_assigns[:ctx], level: (3 unless local_assigns[:ctx]), css: "mb-1")
   .d-flex.flex-wrap.justify-content-between.align-items-center.gap-2.mb-2
     %span.text-muted.small
       = rows.total_count

@@ -10,5 +10,5 @@
 -#  to the reading page.
 = wsjrdp_detail_frame("supplier", @account.number) do
   = render "fin/personal_accounts/detail", account: @account, ctx: @ctx, editing: true,
-    form_url: personal_account_path(@account.number),
-    cancel_url: personal_account_path(@account.number)
+    form_url: personal_account_path(@account.number, return_url: return_path),
+    cancel_url: personal_account_path(@account.number, return_url: return_path)

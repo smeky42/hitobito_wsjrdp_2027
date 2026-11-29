@@ -67,6 +67,20 @@ module Fin::PersonalAccountsHelper
     iban.scan(/.{1,4}/).join(" ")
   end
 
+  # The person search hitobito's forms offer: the name typed and found, the
+  # person's id in the hidden field. An emptied name unlinks the person. Below
+  # it, the person stored so far.
+  def fin_personal_account_person_input(f, _row)
+    stored = Person.find_by(id: f.object.represented_person_id_was)
+    safe_join([f.hidden_field(:represented_person_id),
+      text_field_tag(:represented_person_name, f.object.represented_person&.to_s,
+        id: "#{f.object_name}_represented_person_name", class: "form-control form-control-sm",
+        placeholder: t("global.search.placeholder_person"),
+        data: {provide: "entity", id_field: "#{f.object_name}_represented_person_id",
+               no_results_message: t("global.no_list_entries"), url: query_people_path}),
+      (tag.div(safe_join(["Bisher verknüpft: ", assoc_link_with_newtab(stored)]), class: "form-text") if stored)].compact)
+  end
+
   # The person this Kreditor stands for: a link to them, with the new-tab
   # companion icon of the finance rows.
   def fin_format_wsjrdp_personal_account_represented_person(account)
