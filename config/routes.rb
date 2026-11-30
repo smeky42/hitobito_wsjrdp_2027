@@ -24,6 +24,7 @@ Rails.application.routes.draw do
   language_scope do
     get "country_codes" => "country_codes#index", :as => :country_codes
     post "country_codes/migrate" => "country_codes#migrate", :as => :migrate_country_codes
+    get "background_jobs" => "background_jobs#index", :as => :background_jobs
     get "document_management" => "document_management#index", :as => :document_management
     scope "document_management/check_files", controller: "document_management" do
       post "/" => :check_files, :as => :document_management_check_files
@@ -221,6 +222,11 @@ Rails.application.routes.draw do
         get :buttons
         post :activate
         post :discard
+      end
+      resource :moss_supplier, controller: "person/moss_supplier", only: [:new, :create] do
+        get :cancel
+        get :refresh
+        post :complete
       end
       resource :bank_account, controller: "person/bank_account", only: [:edit, :update] do
         get :buttons

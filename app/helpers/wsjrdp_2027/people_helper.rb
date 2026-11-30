@@ -341,6 +341,19 @@ module Wsjrdp2027::PeopleHelper
     end
   end
 
+  # The rows of the person's bank account; with copyable, each value but the
+  # mandate date has the icon that copies it, the IBAN without its spaces.
+  def sepa_account_rows(person, copyable: false)
+    attrs = %i[sepa_name sepa_address sepa_mail sepa_iban sepa_bic sepa_mandate_id]
+    rows = attrs.map do |attr|
+      next labeled_attr(person, attr) unless copyable
+
+      value = (attr == :sepa_iban) ? Wsjrdp2027::SepaAccount.iban(person) : person.public_send(attr)
+      wsjrdp_labeled_copyable_attr(person, attr, value)
+    end
+    rows << labeled_attr(person, :sepa_mandate_date)
+  end
+
   # A mail to the finance team (Settings.email.finance) asking to
   # change the person's bank account.
   def sepa_account_change_mail_to(person)

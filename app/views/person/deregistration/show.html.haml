@@ -28,6 +28,27 @@
   .dereg-summary .labeled-grid {
     grid-template-columns: 12rem minmax(0, 1fr);
   }
+  /* #main is a Bootstrap row, whose gutter keeps the sections' boxes off the
+     edge; the head's box, which brings its own padding, keeps the same
+     distance by its margin. */
+  #main > .dereg-summary {
+    width: calc(100% - var(--bs-gutter-x));
+    margin-left: calc(var(--bs-gutter-x) * .5);
+    margin-right: calc(var(--bs-gutter-x) * .5);
+  }
+  /* The linked creditor in its section's bar: as quiet as the other bars'
+     summaries, a link only on hover. */
+  .dereg-creditor-link {
+    color: var(--bs-gray-600);
+    text-decoration: none;
+  }
+  .dereg-creditor-link:hover {
+    color: var(--bs-link-color);
+  }
+  /* The box frames the head already; the lists inside need no lines. */
+  .dereg-summary dl.dl-horizontal {
+    border: 0 !important;
+  }
   /* Hitobito's standard_form is a horizontal Bootstrap form: inside the section
      body its field rows keep their gutter within the body's padding instead of
      pulling out of it, so labels and inputs line up with the list they stand
@@ -106,8 +127,12 @@
     -# receipt's likewise (update.turbo_stream).
     = render layout: 'section', locals: {key: 'form', title: t('people.deregistration_form.title'), summary: nil} do
       #dereg-form-body= render 'deregistration_form'
-    -# The creditor's name is what is typed into Moss, so the bar carries it.
-    = render layout: 'section', locals: {key: 'creditor', title: t('people.refund_creditor.title'), summary: @refund_creditor.name} do
+    -# The creditor's name is what is typed into Moss, so the bar carries it;
+    -# a linked creditor as a link to its page, beside the head.
+    - creditor_link = @refund_creditor_account && link_to(personal_account_path(@refund_creditor_account.number), target: '_blank', rel: 'noopener', class: 'wsjrdp-section-action dereg-creditor-link', title: 'In neuem Tab öffnen') do
+      = moss_supplier_number_and_name(@refund_creditor_account.number, @refund_creditor_account.name)
+      %small= icon(:"external-link-alt")
+    = render layout: 'section', locals: {key: 'creditor', title: t('people.refund_creditor.title'), summary: (@refund_creditor.name unless creditor_link), action: creditor_link} do
       = render 'refund_creditor'
     = render layout: 'section', locals: {key: 'receipt', title: t('people.refund_receipt.title'), summary: nil} do
       #dereg-receipt-body= render 'refund_receipt'

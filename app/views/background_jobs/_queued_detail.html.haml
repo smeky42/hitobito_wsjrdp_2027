@@ -1,0 +1,18 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+-# Locals: job (Wsjrdp::BackgroundJobs::Queued)
+.small.py-2
+  %dl.dl-horizontal.m-0
+    = labeled("ID", job.id)
+    = labeled("Priorität", job.priority)
+    = labeled("Gesperrt von", job.locked_by.presence || "–")
+  - if job.last_error.present?
+    %strong Letzter Fehler
+    %pre.bg-light.p-2.mb-2{style: "max-height: 20rem; overflow: auto"}= job.last_error
+  %strong Handler
+  %pre.bg-light.p-2.mb-0{style: "max-height: 12rem; overflow: auto"}= job.handler

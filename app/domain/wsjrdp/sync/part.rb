@@ -18,6 +18,8 @@ module Wsjrdp::Sync
   # - apply(data, plan): writes the plan's changes and returns the rows
   #   written (Stats). The run calls it in a transaction, after planning
   #   again and comparing the digest.
+  # - applied: what follows once that transaction is committed; nothing by
+  #   default.
   class Part
     # source: what the part reads, e.g. "moss_api" (a run's source).
     class_attribute :key, :source, :depends_on, instance_writer: false
@@ -36,6 +38,9 @@ module Wsjrdp::Sync
     def plan(_data) = raise(NotImplementedError)
 
     def apply(_data, _plan) = raise(NotImplementedError)
+
+    def applied
+    end
 
     private
 

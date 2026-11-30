@@ -90,7 +90,35 @@ module Wsjrdp2027
 
     def address_uncertain? = address_notes.any?
 
+    # Where a creditor, as the last sync brought it, differs from what it
+    # should be: {field => what it should be}. Either cost center will do.
+    def deviations(account)
+      actual = {iban: account.iban, bic: account.bic, account_holder: account.moss_account_holder_name,
+                ledger_account: account.moss_default_ledger_account_number,
+                cost_center: account.moss_default_cost_center_number, sphere: account.moss_default_sphere_number,
+                team: account.moss_default_team_name, zip_code: account.post_code, town: account.city}
+      expected.reject do |field, value|
+        allowed = (field == :cost_center) ? [cost_center, cost_center_alternative] : [value]
+        value.blank? || allowed.any? { |option| comparable(option, field) == comparable(actual[field], field) }
+      end
+    end
+
     private
+
+    def expected
+      {iban: iban, bic: bic, account_holder: account_holder, ledger_account: ledger_account, cost_center: cost_center,
+       sphere: sphere, team: team, zip_code: zip_code, town: town}
+    end
+
+    # Numbered master data compares by its number, the rest without case and
+    # spacing, and as a SEPA message carries it: "Joerg Hediard" is
+    # "Jörg Hédiard".
+    def comparable(value, field)
+      text = value.to_s.squish
+      return text.split.first.to_s if %i[ledger_account cost_center sphere].include?(field)
+
+      SepaText.transliterate(text).downcase.delete(" ")
+    end
 
     def country_label(code)
       return "" if code.blank?

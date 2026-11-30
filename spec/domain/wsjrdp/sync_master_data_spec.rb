@@ -86,6 +86,22 @@ describe "Wsjrdp::Sync master data" do
     expect(MossTaxRate.sole).to have_attributes(rate: 19, reverse_charge: false, tax_type: "VAT")
   end
 
+  it "links a supplier created from a person's page once the sync has committed it" do
+    records = Pathname(Dir.mktmpdir)
+    allow(Wsjrdp2027::MossWriteRecord).to receive(:root).and_return(records)
+    person = people(:yp_a_1)
+    record = Wsjrdp2027::MossWriteRecord.start(person, action: Wsjrdp2027::MossSupplierCreation::ACTION,
+      data: {"actor_id" => admin.id, "supplier_id" => "5a000000-0000-4000-8000-000000700131"})
+    record.update("outcome" => "created_without_number")
+
+    apply(start)
+
+    expect(WsjrdpPersonalAccount.find_by!(number: "700131").represented_person_id).to eq(person.id)
+    expect(record.content).to include("outcome" => "created", "completed_by" => "sync")
+  ensure
+    FileUtils.remove_entry(records)
+  end
+
   it "keeps a record out whose UUID and number point at different rows, with both in the warning" do
     run = start
     conflict = notice(run, suppliers_key, "number_conflict")

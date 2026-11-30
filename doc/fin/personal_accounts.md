@@ -231,3 +231,48 @@ it. The tab Abstimmung › Kreditoren ↔ Personen
 
 Seeing the tab needs `:show` on `WsjrdpPersonalAccount`, changing anything
 `:update`.
+
+On a person's Beitrag page, Kontoverbindung shows the Kreditoren that stand
+for the person to whoever has `:show` on `WsjrdpPersonalAccount`. Where there
+is none, `:create` on it and `:update_finance` on the person offer
+„in Moss anlegen“; the Abmeldung page offers the same in its section
+„Kreditor für Rückzahlung“, and shows the linked Kreditor there instead, each
+value marked where it differs from what a refund creditor should be.
+
+The link opens a form, prefilled for its page: the Beitrag page takes the
+person's current bank account and cost center 8000, the Abmeldung page the
+refund account and cost center 8010; its head says so for the case at hand.
+Bank account, address, ledger account, cost center (the two refund ones
+first) and team can be changed, each from what Moss offers (active, with a
+Moss id); the sphere is fixed. Moss takes no account holder, so the form
+names the one to enter in Moss afterwards.
+
+„In Moss anlegen“ asks once more, then sends `POST v1/suppliers` with a
+write token (`Wsjrdp2027::MossSupplierDraft` builds it,
+`Wsjrdp2027::MossSupplierCreation` sends it). The button stays disabled,
+with the reason beside it, while no `moss_api` account has scope `write`
+or an earlier attempt for the person is open. What stops the call (a
+missing IBAN, a value Moss does not offer, …) shows above the form and at
+its field, and nothing is sent; so do Moss's errors when Moss refuses,
+each at the field its pointer names. An uncertain address only warns.
+
+* Moss answers with the new supplier's id. Its creditor number comes a moment
+  later: first Moss shows the name as a provisional code ("TN17"), then the
+  accounting link sets the number. `Wsjrdp2027::MossSupplierCompletion` reads
+  the supplier until it has its number, then stores it as a personal account
+  the way the supplier sync stores it, links it to the person, and from the
+  Abmeldung page as the refund account of the current deregistration.
+* It reads first from the page, after pauses of 1, 2, 3, 5 and then 8
+  seconds, with a spinner, for about a minute (Moss took 31 s once); then
+  `MossSupplierCompletionJob` goes on in the background after 30 s, 1, 2,
+  4, 8, 16 and 32 minutes. Each run is one read; the next run waits in
+  `delayed_jobs` and so survives a restart. „Kreditor aus Moss übernehmen“
+  on either page reads once more at once, and the supplier sync links a
+  supplier of an open attempt by its Moss id once it has committed it.
+  Einstellungen › Hintergrund-Jobs lists the queued runs and the logged ones.
+* Each attempt is a JSON file under `private/moss/writes/`
+  (`Wsjrdp2027::MossWriteRecord`): what was sent, every request and answer
+  (secrets cut out, personal data kept) and how it ended. A pending,
+  successful or unclear attempt stops further ones for the person until
+  someone has looked; a refused one does not, nor one that broke off in
+  Hitobito before the call.
