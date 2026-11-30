@@ -1,4 +1,16 @@
 de:
+  activemodel:
+    attributes:
+      moss_supplier:
+        iban: IBAN
+        bic: BIC
+        ledger_account: Sachkonto
+        cost_center: Kostenstelle
+        team: Team in Moss
+        street_and_number: Straße und Hausnummer
+        zip_code: PLZ
+        town: Ort
+        country: Land
   activerecord:
     models:
 
@@ -1544,10 +1556,10 @@ de:
       title: Kreditor für Rückzahlung
       moss_link: Kreditoren in Moss
       name: Name
-      ledger_account: Standard-Sachkonto
+      ledger_account: Standard Sachkonto
       cost_center: Standard Kostenstelle
       sphere: Standard Sphäre
-      team: Standard-Team
+      team: Standard Team
       bank_country: Land der Empfängerbank
       iban: IBAN
       bic: BIC
@@ -3062,6 +3074,7 @@ de:
     finance: Finanzen
     documents: Dokumente
     country_codes: Ländercodes
+    background_jobs: Hintergrund-Jobs
     contingent: Kontingent
     credentials: Zugangsdaten
 

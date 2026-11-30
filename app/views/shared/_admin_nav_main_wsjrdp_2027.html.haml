@@ -8,6 +8,9 @@
 - if can?(:country_codes, Person)
   = nav t('navigation.country_codes'), country_codes_path, %w(country_codes)
 
+- if can?(:background_jobs, Person)
+  = nav t('navigation.background_jobs'), background_jobs_path, %w(background_jobs)
+
 -# Einstellungen: the Dokumentenverwaltung (overview, registration uploads),
 -# for admins (Sheet::DocumentManagement); the kinds of document belong to the
 -# main section Dokumente.

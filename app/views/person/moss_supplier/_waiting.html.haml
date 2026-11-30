@@ -1,0 +1,41 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  A supplier created in Moss whose creditor number is still to come: while
+-#  the page waits, a spinner and the next read; after that, the background
+-#  job and the button.
+-#
+-#  Locals: person, origin, record (Wsjrdp2027::MossWriteRecord)
+- content = record.content
+- poll_in = local_assigns.fetch(:poll, true) && moss_supplier_poll_in(record)
+- waited = (Time.current - Time.zone.parse(content["started_at"])).round
+- code = content["last_code"] || content.dig("supplier", "code") || "?"
+- attempts = content["attempts"].to_i
+.alert.alert-info.mt-2.mb-2.py-2{data: {moss_supplier_waiting: record.name}}
+  - if poll_in
+    .d-flex.align-items-center.gap-2
+      .spinner-border.spinner-border-sm{role: "status"}
+      %div
+        In Moss angelegt; Moss vergibt die Kreditornummer.
+        .small= "Gefragt: #{attempts}-mal in #{waited} s, vorläufig „#{code}“; nächste Frage in #{poll_in} s."
+    :javascript
+      setTimeout(function () {
+        fetch("#{j refresh_person_moss_supplier_path(person, origin: origin)}",
+          {headers: {Accept: "text/vnd.turbo-stream.html"}, credentials: "same-origin"})
+          .then(function (response) { return response.text(); })
+          .then(function (html) { Turbo.renderStreamMessage(html); });
+      }, #{poll_in * 1000});
+  - else
+    %div= "In Moss angelegt (#{content["supplier_id"]}), noch ohne Kreditornummer (vorläufig „#{code}“)."
+    .small
+      - if attempts.positive?
+        = "Gefragt: #{attempts}-mal, zuletzt #{l(Time.zone.parse(content["last_attempt_at"]), format: :short)}."
+      = moss_supplier_background_text(record)
+    = button_to complete_person_moss_supplier_path(person, origin: origin), class: "btn btn-sm btn-outline-primary mt-2",
+        form: {class: "d-inline"} do
+      = icon(:download)
+      Kreditor aus Moss übernehmen

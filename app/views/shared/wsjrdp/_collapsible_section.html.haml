@@ -70,6 +70,16 @@
     .wsjrdp-section-body {
       padding: 4px 14px 10px;
     }
+    /* A list at the very top or bottom of the body, also inside the one
+       wrapper a body may have, would draw a line along the frame. */
+    .wsjrdp-section-body > dl.dl-horizontal:first-child,
+    .wsjrdp-section-body > :first-child > dl.dl-horizontal:first-child {
+      border-top: 0 !important;
+    }
+    .wsjrdp-section-body > dl.dl-horizontal:last-child,
+    .wsjrdp-section-body > :last-child > dl.dl-horizontal:last-child {
+      border-bottom: 0 !important;
+    }
     @media (prefers-reduced-motion: reduce) {
       .wsjrdp-section-head .fa-chevron-right { transition: none; }
     }

@@ -60,6 +60,8 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
   scope :active, -> { where(moss_status: STATUS_ACTIVE) }
   scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
   scope :deleted, -> { where(moss_status: STATUS_DELETED) }
+  # The accounts that stand for the person, by number.
+  scope :representing, ->(person) { where(represented_person_id: person.id).order(:number) }
 
   # Every personal account with its two-sided booking totals as REAL columns:
   #

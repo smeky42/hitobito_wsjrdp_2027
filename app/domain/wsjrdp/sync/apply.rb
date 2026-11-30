@@ -91,13 +91,13 @@ module Wsjrdp::Sync
     # True when written; the state goes with the data.
     def write(part, context)
       stale = nil
+      handler = part.part_class.new(context)
       Timing.record(part, "apply") do |timing|
         ActiveRecord::Base.transaction do
           lock(part.part_key)
           raise NewerWritten, I18n.t("fin.sync.run.newer_written") if newer_written?(part)
 
           data = context.data_of(part.part_key) || raise(Files::Missing, "the files of the part are gone")
-          handler = part.part_class.new(context)
           plan = handler.plan(data)
           if plan.digest == part.plan_digest
             stats = handler.apply(data, plan)
@@ -112,6 +112,7 @@ module Wsjrdp::Sync
       return mark_stale(part, stale) if stale
 
       part.save! # the timing
+      handler.applied
       true
     rescue => e
       Rails.logger.error("sync part #{part.part_key} of run #{@run.id} failed: #{e.class}: #{e.message}")

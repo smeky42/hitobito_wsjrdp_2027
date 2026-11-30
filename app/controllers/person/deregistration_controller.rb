@@ -333,9 +333,17 @@ class Person::DeregistrationController < ApplicationController
   def load_sections
     @recipients = Wsjrdp2027::DeregistrationMailRecipients.new(@person)
     @refund_creditor = Wsjrdp2027::RefundCreditor.new(@person)
+    @refund_creditor_account = refund_creditor_account
     @refund_receipt = Wsjrdp2027::RefundReceipt.new(@person, generated_by: current_user)
     @deregistration_form = Wsjrdp2027::DeregistrationForm.new(@person)
     @dereg_open_sections = remembered_sections
+  end
+
+  # The creditor linked to the person, for those who see creditors.
+  def refund_creditor_account
+    return unless can?(:show, WsjrdpPersonalAccount)
+
+    WsjrdpPersonalAccount.representing(@person).first
   end
 
   # What #discard_form forgets, the row read anew.

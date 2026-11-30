@@ -1,0 +1,26 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The creditor created in Moss and now in Hitobito, with what is left to
+-#  do in Moss by hand.
+-#
+-#  Locals: person, account, record (Wsjrdp2027::MossWriteRecord or nil)
+- holder = record&.content&.dig("account_holder")
+.alert.alert-success.mt-2.mb-2.py-2
+  %div= record&.content&.dig("message") || "Kreditor #{account} in Moss angelegt und mit der Person verknüpft."
+  = link_to "Kreditor #{account.number} öffnen", personal_account_path(account.number)
+  ·
+  = link_to "Seite neu laden", origin_path
+.alert.alert-warning.mb-2.py-2
+  = icon(:"exclamation-triangle")
+  = moss_supplier_holder_hint(holder)
+  = wsjrdp_copy_icon(holder)
+  = link_to Wsjrdp2027::RefundCreditor::MOSS_SUPPLIERS_URL, target: "_blank", rel: "noopener" do
+    Kreditoren in Moss
+    = icon(:"external-link-alt")
+- if record
+  .small.text-muted= "Aufzeichnung: #{record.path.relative_path_from(HitobitoWsjrdp2027::Wagon.root)}"

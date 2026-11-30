@@ -1,0 +1,70 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The creditor to create in Moss, prefilled for the page it opened on.
+-#  What stops the call shows above, and at the field it concerns; so do
+-#  Moss's errors when Moss refused.
+-#
+-#  Locals: draft (Wsjrdp2027::MossSupplierDraft), moss_problems (optional),
+-#  refusal (optional: what Moss said where it named no field)
+- person = draft.creditor.person
+- form = draft.form(moss_problems: local_assigns[:moss_problems] || [])
+- form.errors.add(:base, refusal) if local_assigns[:refusal].present? && form.errors.empty?
+- unavailable = moss_supplier_unavailable_reason(draft)
+.moss-supplier-form.alert.alert-warning.mt-2.mb-2.py-2
+  %h4.h6.mb-1 Kreditor in Moss anlegen
+  .form-text.mb-2= draft.prefill_note
+  = standard_form form, url: person_moss_supplier_path(person, origin: draft.origin), method: :post,
+      data: {turbo_confirm: moss_supplier_create_confirm(draft)} do |f|
+    = f.error_messages
+    = f.labeled(:name, "Name") do
+      .form-control-plaintext= draft.creditor.name
+    - %i[iban bic].each do |attr|
+      = f.labeled(attr) do
+        = f.input_field attr
+        = moss_supplier_field_errors(form, attr)
+    = f.labeled(:ledger_account) do
+      = f.select :ledger_account, moss_supplier_ledger_account_choices, {}, class: moss_supplier_select_class(form, :ledger_account)
+      = moss_supplier_field_errors(form, :ledger_account)
+    = f.labeled(:cost_center) do
+      = f.select :cost_center, moss_supplier_cost_center_choices(draft), {}, class: moss_supplier_select_class(form, :cost_center)
+      = moss_supplier_field_errors(form, :cost_center)
+    = f.labeled(:sphere, "Sphäre") do
+      .form-control-plaintext= Wsjrdp2027::RefundCreditor::SPHERE
+    = f.labeled(:team) do
+      = f.select :team, moss_supplier_team_choices, {include_blank: true}, class: moss_supplier_select_class(form, :team)
+      = moss_supplier_field_errors(form, :team)
+    = f.labeled(:payment_method, "Zahlungsmethode") do
+      .form-control-plaintext SEPA (Banküberweisung)
+    - %i[street_and_number zip_code town].each do |attr|
+      = f.labeled(attr) do
+        = f.input_field attr
+        = moss_supplier_field_errors(form, attr)
+    = f.labeled(:country) do
+      = f.country_select_field :country
+      = moss_supplier_field_errors(form, :country)
+    - draft.warnings.each do |warning|
+      .small.mb-1
+        = icon(:"exclamation-triangle")
+        = warning
+    .small.mb-2
+      = icon(:"exclamation-triangle")
+      = "Kontoinhaber „#{draft.account_holder}“ kann über die Moss-API nicht hinterlegt werden; nach dem Anlegen in Moss eintragen."
+    .d-flex.flex-wrap.align-items-center.gap-2
+      = f.submit "In Moss anlegen", class: "btn btn-sm btn-primary", disabled: unavailable.present?
+      = link_to "Abbrechen", cancel_person_moss_supplier_path(person, origin: draft.origin), class: "btn btn-sm btn-link",
+          data: {turbo_stream: true}
+      - if unavailable
+        %span.small
+          = icon(:ban)
+          = unavailable
+  -# Arriving by Turbo Stream, the selects miss the core's activation on
+  -# turbo:load; and each lists all its entries, not the first 50.
+  :javascript
+    document.querySelectorAll(".moss-supplier-form select.tom-select").forEach(function (select) {
+      if (!select.tomselect && window.TomSelect) new TomSelect(select, {create: false, maxOptions: null});
+    });

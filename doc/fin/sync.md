@@ -56,6 +56,8 @@ A part (`Wsjrdp::Sync::Part`) has three steps:
 - `apply(data, plan)` writes the plan and returns the rows written
   (`Wsjrdp::Sync::Stats`: inserted, updated, deleted, soft_deleted -- the
   last for rows marked as gone; marking rows seen does not count).
+- `applied` runs once the part's transaction is committed, for what must
+  not be undone by a rollback (a file written, say); nothing by default.
 
 A part that refers to another (a user to its team) checks against what the
 run fetched of it, else against the table; so writing an earlier part

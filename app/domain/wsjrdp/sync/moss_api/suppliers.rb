@@ -22,6 +22,20 @@ module Wsjrdp::Sync::MossApi
 
     def self.number(code) = super&.then { |number| number if WsjrdpPersonalAccount::CREDITOR_NUMBER.match?(number) }
 
+    # The columns one supplier fills, as a run writes them; also for a
+    # supplier read outside a run.
+    def account_attributes(record) = attributes(record)
+
+    # A supplier created from a person's page that the committed rows hold
+    # is linked to the person. One that fails stays open for the next try.
+    def applied
+      Wsjrdp2027::MossWriteRecord.open(Wsjrdp2027::MossSupplierCreation::ACTION).each do |record|
+        Wsjrdp2027::MossSupplierCompletion.new(record, actor: context.actor, by: "sync", read: false).call
+      rescue => e
+        Rails.logger.error("completing #{record.name} after the supplier sync failed: #{e.class}: #{e.message}")
+      end
+    end
+
     private
 
     def more_attributes(record)

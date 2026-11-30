@@ -14,7 +14,8 @@
   %h2.mt-3.mb-3 Kontoverbindung
   - if (notice = bank_account_notice(person)).present?
     .alert.alert-success.py-1.px-2.mb-2= notice
-  = render "people/sepa_account_attrs", person: person
+  - creditor_row = labeled("Kreditor") { render("person/moss_supplier/value", person: person) } if can?(:show, WsjrdpPersonalAccount)
+  = render "people/sepa_account_attrs", person: person, extra_rows: creditor_row, copyable: true
   -# The button, or the form in its place (Person::BankAccountController).
   - if can?(:update_finance, person)
     %div{id: bank_account_actions_id(person)}

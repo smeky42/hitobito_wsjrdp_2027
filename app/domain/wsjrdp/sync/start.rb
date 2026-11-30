@@ -90,13 +90,16 @@ module Wsjrdp::Sync
 
     # Nothing to change: applying the empty plans only marks the rows seen.
     def mark_seen(records, context)
-      ActiveRecord::Base.transaction do
-        records.each do |record|
+      handlers = ActiveRecord::Base.transaction do
+        records.map do |record|
           @current = record
-          Wsjrdp::Sync.part(record.part_key).new(context).apply(context.data_of(record.part_key), record.plan_object)
-          record.update!(status: WsjrdpSyncRunPart::UNCHANGED)
+          Wsjrdp::Sync.part(record.part_key).new(context).tap do |handler|
+            handler.apply(context.data_of(record.part_key), record.plan_object)
+            record.update!(status: WsjrdpSyncRunPart::UNCHANGED)
+          end
         end
       end
+      handlers.each(&:applied)
       true
     end
 

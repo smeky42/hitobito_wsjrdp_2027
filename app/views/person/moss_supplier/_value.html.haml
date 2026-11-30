@@ -1,0 +1,25 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The person's creditors, or the button to create one in Moss.
+-#
+-#  Locals: person
+- if (links = person_personal_account_links(person))
+  = links
+- elsif (record = moss_supplier_open_record(person))
+  %span.text-muted in Moss angelegt, wartet auf die Kreditornummer
+  - if moss_supplier_creatable?(person)
+    = button_to complete_person_moss_supplier_path(person, origin: "fee"),
+        class: "btn btn-link btn-sm p-0 ms-2 align-baseline", form: {class: "d-inline"} do
+      = icon(:download)
+      Kreditor aus Moss übernehmen
+  - if (background = moss_supplier_background_text(record))
+    .small.text-muted= background
+- else
+  %span.text-muted kein Kreditor verknüpft
+  - if moss_supplier_creatable?(person)
+    = moss_supplier_open_link(person, "fee", "in Moss anlegen", class: "ms-2")
