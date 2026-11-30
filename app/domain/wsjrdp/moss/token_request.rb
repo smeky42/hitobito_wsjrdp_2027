@@ -16,8 +16,9 @@ module Wsjrdp::Moss
   #     client_id: "kid_…", client_secret: "sk_…", scope: "read").call
   #
   # No retry, and no redirect is followed, so the secret only goes to
-  # base_url. Raises Wsjrdp::Moss::Error. A transcript, if given, records
-  # the request and its answer.
+  # base_url. A token whose scope, as Moss names it, does not cover the
+  # scope asked for is refused. Raises Wsjrdp::Moss::Error. A transcript,
+  # if given, records the request and its answer.
   class TokenRequest
     # The token; inspect never shows it.
     Token = Data.define(:access_token, :token_type, :scope, :expires_in) do
@@ -60,7 +61,12 @@ module Wsjrdp::Moss
       access_token = body["access_token"]
       raise Error.new("the answer holds no access token", status: response.status) unless access_token.is_a?(String)
 
-      Token.new(access_token: access_token, token_type: body["token_type"], scope: body["scope"],
+      granted = body["scope"]
+      if @scope && granted.is_a?(String) && granted.split.none? { |held| Wsjrdp::Moss.grants?(held, @scope) }
+        raise Error.new("Moss granted scope #{granted}, not #{@scope}", status: response.status)
+      end
+
+      Token.new(access_token: access_token, token_type: body["token_type"], scope: granted,
         expires_in: body["expires_in"])
     end
   end

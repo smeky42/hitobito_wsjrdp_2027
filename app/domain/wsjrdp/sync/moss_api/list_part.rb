@@ -42,10 +42,11 @@ module Wsjrdp::Sync::MossApi
     # records are missing, a pass in the other order fills in.
     def fetch(client)
       first, second = sort_orders
-      records = unique(client.all(path, {sort: first}, page_size: page_size))
-      total = client.total_items(path)
+      first_pass = client.list(path, params: {sort: first}, page_size: page_size)
+      records = unique(first_pass.to_a)
+      total = first_pass.total_items
       again = total && records.size < total
-      records = unique(records + client.all(path, {sort: second}, page_size: page_size)) if again
+      records = unique(records + client.all(path, params: {sort: second}, page_size: page_size)) if again
       {data_name => records, "paging" => {"total_items" => total, "received" => records.size, "passes" => again ? 2 : 1}}
     end
 

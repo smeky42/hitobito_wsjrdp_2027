@@ -68,6 +68,15 @@ describe Wsjrdp::Moss::ConnectionCheck do
     expect(a_request(:get, users_url)).not_to have_been_made
   end
 
+  it "refuses a token whose scope, as Moss names it, does not cover the scope asked for" do
+    stub_request(:post, token_url).to_return(json({access_token: access_token, expires_in: 3600, scope: "read"}))
+
+    result = check(scope: "write").call
+
+    expect(result).to have_attributes(ok: false, step: :token, message: "Moss granted scope read, not write")
+    expect(a_request(:get, users_url)).not_to have_been_made
+  end
+
   it "reads the OAuth form of an error" do
     stub_request(:post, token_url).to_return(json({error: "invalid_client", error_description: "bad"}, status: 400))
 

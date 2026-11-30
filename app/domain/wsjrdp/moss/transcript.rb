@@ -83,7 +83,8 @@ module Wsjrdp::Moss
     def answered(step, response, duration_ms)
       env = response.env
       Exchange.new(step: step, method: env.method.to_s.upcase, url: scrub(env.url.to_s),
-        request_headers: headers(env.request_headers), request_body: request_body(env.request_body),
+        request_headers: headers(env.request_headers),
+        request_body: request_body(env.request_body, env.request_headers["Content-Type"]),
         status: response.status, response_headers: headers(response.headers), response_body: body(response.body),
         duration_ms: duration_ms, error: nil)
     end
@@ -100,9 +101,10 @@ module Wsjrdp::Moss
       end
     end
 
-    # A form body as its fields; anything else as text.
-    def request_body(text)
+    # A JSON or form body as its fields; anything else as text.
+    def request_body(text, content_type)
       return nil if text.blank?
+      return body(text) if content_type.to_s.include?("json")
 
       fields = URI.decode_www_form(text.to_s).to_h
       deep_scrub(fields)

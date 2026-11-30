@@ -372,11 +372,11 @@ describe Wsjrdp::Sync do
 
     # Offset paging sorted by name: a record repeats, another is skipped.
     def answer(first, second = first, total: lists["users"].size)
+      allow(client).to receive(:list).and_call_original
+      allow(client).to receive(:list).with("v1/users", params: {sort: "name"}, page_size: 1000)
+        .and_return(SyncSpecHelpers::FakeMossClient::FakeList.new(records: first, total_items: total))
       allow(client).to receive(:all).and_call_original
-      allow(client).to receive(:all).with("v1/users", {sort: "name"}, page_size: 1000).and_return(first)
-      allow(client).to receive(:all).with("v1/users", {sort: "-name"}, page_size: 1000).and_return(second)
-      allow(client).to receive(:total_items).and_call_original
-      allow(client).to receive(:total_items).with("v1/users").and_return(total)
+      allow(client).to receive(:all).with("v1/users", params: {sort: "-name"}, page_size: 1000).and_return(second)
     end
 
     it "fills in with a second pass in the other order" do
@@ -402,14 +402,15 @@ describe Wsjrdp::Sync do
   end
 
   it "fails the run when Moss does not answer, and fetches nothing after" do
-    allow(client).to receive(:all).and_call_original
-    allow(client).to receive(:all).with("v1/teams", {sort: "name"}, page_size: 1000).and_raise(Wsjrdp::Moss::Error, "no answer in time")
+    allow(client).to receive(:list).and_call_original
+    allow(client).to receive(:list).with("v1/teams", params: {sort: "name"}, page_size: 1000)
+      .and_raise(Wsjrdp::Moss::Error, "no answer in time")
 
     run = start
 
     expect(run).to have_attributes(status: "failed", error_message: "no answer in time")
     expect(run.parts.map(&:status)).to eq(%w[skipped failed])
-    expect(client).not_to have_received(:all).with("v1/users", anything)
+    expect(client).not_to have_received(:list).with("v1/users", any_args)
   end
 
   it "deletes the files of old runs only, and notes it on their parts" do

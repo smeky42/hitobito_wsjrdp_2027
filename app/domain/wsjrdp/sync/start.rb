@@ -101,6 +101,8 @@ module Wsjrdp::Sync
     end
 
     # The meta file: what was asked and answered, the secrets cut out.
+    # "requests" keeps every request body in full: check what it carries
+    # (e.g. personal data) whenever a part is added or much changed.
     def meta(key, content, error_message: nil)
       Files.write(@run, key, Files::META, {
         "run_id" => @run.id, "part_key" => key, "source" => @source, "account_key" => @credential&.account_key,

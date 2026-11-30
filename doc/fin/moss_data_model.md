@@ -87,11 +87,25 @@ information from the Moss docs" above) — documented here only for its structur
 Source: local OpenAPI spec + <https://developers.getmoss.com/>
 
 - **Base URL:** `https://public-api.getmoss.com/v1`
+- **Answers:** `{data, meta: {apiVersion, tracingId, pagination}, errors}`;
+  a success has `errors: []`. Lists page by `page`/`pageSize` (in the
+  query for GET, under `pagination` in the body for a search by POST) and
+  say `hasMore`, `totalItems`, `totalPages`.
 - **Auth:** OAuth 2.0 *client credentials* (API key ID `kid_…` + secret `sk_…`
   → bearer token via `POST /oauth2/token`, token valid ~1 h). Only admins can
   create API keys.
-- **Methods:** `GET` (read), `POST` (create), `PATCH` (partial update).
-- **Rate limits:** 180 req/min reading, 20 req/min writing.
+- **Methods:** `GET` (read), `POST` (create, and searches that only read),
+  `PATCH` (partial update).
+- **Scopes:** a token is `read` or `write`; `write` includes `read`. A
+  search by POST works with a read token.
+- **Rate limits:** per token scope, named in every answer's
+  `X-RateLimit-*` headers. A read token has 360 per window of about 10
+  seconds, more than a client calling one request at a time uses.
+- **Page size:** a search by POST refuses a `pageSize` above 100 (400); a
+  GET list took `page_size=101`.
+- **Errors:** `type` (e.g. `ERR_VALIDATION_FAILED`), `title`, `detail`
+  (which often starts with the title), and `pointer` as a dotted path
+  (`#/filters.bookingDateTo`).
 - **Time filters** for incremental fetching, e.g. for suppliers
   `create_date__gte`, `create_date__lte`, `update_time__gte`, `update_time__lte`;
   expenses are paginated via `page` / `page_size`.
