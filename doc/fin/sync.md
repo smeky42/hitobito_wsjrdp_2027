@@ -237,10 +237,37 @@ then deletes the files of older runs; runs and plans stay.
 
 ## Moss
 
-`Wsjrdp::Moss::Client` reads every page of a list (`each`, `all`), renews
-its token before it runs out or once after a 401, tries a read again after
-no answer or 429/502/503/504 (twice, after `Retry-After` or 1, 2 seconds),
-and keeps every request and answer in its transcript. A run reads with the
-newest usable version of the chosen `moss_api` account.
+`Wsjrdp::Moss::Client` reads every page of a list: `list` gives a
+`Wsjrdp::Moss::List` that keeps its own `total_items`, so searches with
+other filters do not mix; `each` and `all` are short for it. Query and
+body are named (`params:`, `body:`); a search by POST (`method: :post`)
+pages in its body. The client renews its token before it runs out or
+once after a 401, and keeps every request and answer in its transcript. A run reads with the newest usable version of the chosen
+`moss_api` account, whether its scope is `read` or `write`; it asks for
+read tokens only.
+
+The client keeps a read token and a write token apart. Each call says
+which one it needs: `get` defaults to read, `post`, `put` and `patch` to
+write, and `scope:` overrides that, e.g. for a search that is a POST but
+only reads. A write token is fetched only when the account's `scope` is
+`write`; `write` includes `read`. A token whose scope, as Moss names it,
+does not cover the scope asked for is refused.
+
+Every call is tried again after a 429 (twice, after `Retry-After`, at
+most 10 seconds). A GET and a POST with a read token are also tried again
+after no answer or 502/503/504 (after 1, 2 seconds); any other write that
+got no answer or a 5xx raises `Wsjrdp::Moss::UnclearOutcome`, as Moss may
+have done it. Every other error means Moss did not.
+
+Moss counts a call against the rate limit of its token's scope (a search
+by POST with a read token against `read`). When an answer says none are
+left, the next call with that scope waits until the window resets, at
+most a minute; a longer wait raises instead.
+
+Every call takes `headers:` for headers of its own, e.g. `moss-trace-id`;
+they cannot replace `Authorization`, `Accept` or `Content-Type`. `post`
+returns the answer's body and its `Location` header, where Moss names a
+new record. A `Wsjrdp::Moss::Error` keeps each of Moss's errors
+in `problems`, with `type` and `pointer` (the field at fault).
 
 AI agents never start a run (it calls Moss) unless the user asks for it.

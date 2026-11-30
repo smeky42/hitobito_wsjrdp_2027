@@ -188,8 +188,10 @@ describe "Wsjrdp::Sync master data" do
   end
 
   it "clears no status while a list is short" do
-    allow(client).to receive(:total_items).and_call_original
-    allow(client).to receive(:total_items).with(Wsjrdp::Sync::MossApi::CostCenters.path).and_return(5)
+    path = Wsjrdp::Sync::MossApi::CostCenters.path
+    allow(client).to receive(:list).and_call_original
+    allow(client).to receive(:list).with(path, params: {sort: anything}, page_size: anything)
+      .and_return(SyncSpecHelpers::FakeMossClient::FakeList.new(records: lists.fetch(path.delete_prefix("v1/")), total_items: 5))
     key = Wsjrdp::Sync::MossApi::CostCenters.key
     run = start([key])
 

@@ -14,6 +14,12 @@ module Wsjrdp::Moss
   TIMEOUT = 10
   # Stands in for a secret or a token in any text shown or kept.
   REDACTED = "[entfernt]"
+  # The token scopes a scope covers: "write" includes "read".
+  SCOPE_GRANTS = {"read" => %w[read], "write" => %w[read write]}.freeze
+
+  # Whether a held scope (of credentials, or as Moss granted it) covers the
+  # scope wanted.
+  def self.grants?(held, wanted) = SCOPE_GRANTS.fetch(held.to_s, []).include?(wanted.to_s)
 
   # A connection to base_url: short timeouts, no retry, no redirects.
   # Paths are relative ("oauth2/token"), so a path in base_url stays.

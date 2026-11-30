@@ -25,11 +25,19 @@ module SyncSpecHelpers
       @transcript = Wsjrdp::Moss::Transcript.new
     end
 
-    def all(path, _params = {}, page_size: 100) = lists.fetch(path.delete_prefix("v1/")).deep_dup
+    # A list read at once: its records and the total Moss would name.
+    FakeList = Data.define(:records, :total_items) do
+      def to_a = records.deep_dup
+    end
 
-    def total_items(path) = lists.fetch(path.delete_prefix("v1/")).size
+    def list(path, params: {}, page_size: 100)
+      records = lists.fetch(path.delete_prefix("v1/"))
+      FakeList.new(records: records, total_items: records.size)
+    end
 
-    def get(path, _params = {}) = {"data" => lists.fetch(path.delete_prefix("v1/")).deep_dup}
+    def all(path, **) = list(path, **).to_a
+
+    def get(path, params: {}) = {"data" => lists.fetch(path.delete_prefix("v1/")).deep_dup}
   end
 
   def self.included(group)
