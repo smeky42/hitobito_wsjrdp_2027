@@ -29,6 +29,12 @@ module Wsjrdp2027::PaperTrail::VersionDecorator
   # Who made the change, as plain text.
   def author_name = h.strip_tags(author.to_s).presence
 
+  # The author as the core's event texts name them ("Account wurde von
+  # %{user} übernommen."): the person's name where an id is stored.
+  def whodunnit
+    model.perpetrator&.to_s || super
+  end
+
   # A debit's change in a person's log names the debit by its id; a family
   # link's names the other person as the person page does.
   def association_change
