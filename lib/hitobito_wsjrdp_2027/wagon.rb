@@ -79,6 +79,7 @@ module HitobitoWsjrdp2027
       ServiceToken.prepend Wsjrdp2027::ServiceToken
       Authenticatable::Tokens.prepend Wsjrdp2027::Authenticatable::Tokens
       FamilyMember.prepend Wsjrdp2027::FamilyMember
+      PaperTrail::Version.prepend Wsjrdp2027::PaperTrail::Version
       HouseholdAsideMemberComponent.prepend Wsjrdp2027::HouseholdAsideMemberComponent
 
       # Concerns

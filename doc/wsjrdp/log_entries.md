@@ -13,7 +13,9 @@ group's log page), whatever their `item` is.
 - `additional_info` (jsonb, not null, default `{}`): metadata of any entry,
   the same for all events, e.g. the script that wrote it.
 - `item`, `main`, `whodunnit`, `whodunnit_type`, `created_at` as for any
-  version.
+  version. `whodunnit` is the author's id as text; a person given there is
+  stored by id. Older entries of the core's login block and impersonation
+  hold the author's name instead.
 
 `wsjrdp_data` has a GIN index (`jsonb_path_ops`). It serves containment
 queries, not `->>` or `?`:

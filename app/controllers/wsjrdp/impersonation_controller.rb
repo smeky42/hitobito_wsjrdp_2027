@@ -54,14 +54,14 @@ class Wsjrdp::ImpersonationController < ApplicationController
     previous_user = current_user
     sign_in(actor)
     PaperTrail::Version.create(main: previous_user, item: previous_user,
-      whodunnit: actor, event: :impersonation_done)
+      whodunnit: actor.id, event: :impersonation_done)
     session[:origin_user] = nil
   end
 
   def start_impersonation(person)
     session[:origin_user] = actor.id
     sign_in(person)
-    PaperTrail::Version.create(main: person, item: person, whodunnit: actor, event: :impersonate)
+    PaperTrail::Version.create(main: person, item: person, whodunnit: actor.id, event: :impersonate)
 
     if person.password? && person.email? && Settings.impersonate.notify
       Person::UserImpersonationMailer.completed(person, actor.full_name).deliver_later
