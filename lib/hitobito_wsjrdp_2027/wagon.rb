@@ -92,6 +92,7 @@ module HitobitoWsjrdp2027
         controller.prepend Wsjrdp2027::Person::PageInPrimaryGroup
       end
       Person::SecurityToolsController.prepend Wsjrdp2027::Person::SecurityToolsController
+      Person::BlockService.prepend Wsjrdp2027::Person::BlockService
       # group_person_path/_url of the primary group: the person's page at
       # /people/:id (the route below, Wsjrdp2027::GroupPersonPaths).
       Rails.application.routes.named_routes.path_helpers_module.prepend Wsjrdp2027::GroupPersonPaths::Path
