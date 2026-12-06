@@ -232,7 +232,7 @@ describe Wsjrdp2027::DeregistrationFormSent do
   end
 
   describe Wsjrdp2027::DeregistrationConfirmationSent do
-    it "records a confirmation of a termination without a person note, and moves the row on" do
+    it "records a confirmation of a termination without a person note, moves the row on and blocks the login" do
       person.update!(deregistration_kind: "termination")
 
       expect { record(report(state).merge("email_subject" => "WSJ27 Bestätigung"), klass: described_class) }
@@ -241,9 +241,21 @@ describe Wsjrdp2027::DeregistrationFormSent do
       answered = state
       expect(answered["confirmation_mailings"].sole).to include("email_subject" => "WSJ27 Bestätigung")
       expect(answered["form_mailings"]).to eq([])
+      expect(answered["login_blocked_at"]).to be_present
       expect(person.deregistration.status).to eq("confirmation_sent")
       expect(PaperTrail::Version.where(event: "wsjrdp_note").last.wsjrdp_data)
         .to include("category" => "deregistration_confirmation")
+      expect(PaperTrail::Version.where(item: person, event: "block_person").sole.perpetrator).to eq(acting_person)
+    end
+
+    it "leaves a login blocked before as it was" do
+      person.update!(deregistration_kind: "termination")
+      blocked_at = 1.day.ago.change(usec: 0)
+      person.update_columns(blocked_at: blocked_at)
+
+      expect { record(report(state), klass: described_class) }
+        .not_to change { PaperTrail::Version.where(event: "block_person").count }
+      expect(person.reload.blocked_at).to eq(blocked_at)
     end
   end
 end

@@ -14,7 +14,7 @@ module Wsjrdp2027
   # event (notify, action ACTION) holding the mail, and the row moves on to
   # confirmation_sent. No person note -- the script writes its own -- and no
   # form needs to be made: a confirmation also ends a termination or a
-  # cancelled registration.
+  # cancelled registration. The person's login is blocked with it.
   class DeregistrationConfirmationSent < DeregistrationFormSent
     CATEGORY = "deregistration_confirmation"
     ACTION = "confirmation_sent"
@@ -35,13 +35,17 @@ module Wsjrdp2027
     def form_required? = false
 
     def recorded!
+      block_login!
       return unless OPEN_STATUSES.include?(row.status)
 
       row.status = "confirmation_sent"
       ::PaperTrail.request(enabled: false) { row.save!(validate: false) }
     end
 
-    def after_recorded!
+    def block_login!
+      return if person.blocked_at
+
+      ::Person::BlockService.new(person, current_user: acting_person).block!
     end
   end
 end

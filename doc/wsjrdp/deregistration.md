@@ -175,7 +175,7 @@ fetches the Abmelde-Formular and everything its mail needs from the app
 | `storno_registrierung.py` | Stornierungs-Formular for a registration that is not yet a contract | `amount_paid_cents`, `sepa_iban`, `sepa_name`; `--issue` and `--refund-amount` from the command line | nothing on `people` |
 | `bestätigung_storno_registrierung.py` | confirmation of that cancellation | `--issue` from the command line | nothing on `people` |
 | `create_deregistration_form.py` | Abmelde-Formular, made and answered by the app | the API below (`deregistration.json`, `form.pdf`) | through the API: status `deregistration_noted` and the form (`prepare_form.json`), the report of the mail (`form_sent.json`) |
-| `bestätigung_abmeldung.py` | confirmation of the deregistration with the account statement (Kontoauszug) | ticket and effective date from `deregistration.json`, the accounting entries | `status = 'deregistered'`, a note, with `--group` the primary group; through the API the report of the mail (`confirmation_sent.json`) |
+| `bestätigung_abmeldung.py` | confirmation of the deregistration with the account statement (Kontoauszug) | ticket and effective date from `deregistration.json`, the accounting entries | `status = 'deregistered'`, a note, with `--group` the primary group; through the API the report of the mail (`confirmation_sent.json`), which blocks the login |
 
 The two Storno scripts take the ticket from `--issue` as a static column
 of the mailing; they write no deregistration row yet. The scripts'
@@ -305,7 +305,7 @@ other JSON answer -- the POSTs, and an error of `form.pdf` -- has one shape:
 | `GET /people/:id/deregistration/form.pdf` (`.png`: the first page) | the kept PDF of the made form (for `.png` its kept first page), for the page and an API key alike, so the script attaches exactly that PDF -- before the form went out only while it is fresh; drawn from the data otherwise; 422 where there is no form, 409 before it is made |
 | `POST /people/:id/deregistration/form_sent.json` | records a mail the form went out with (API key only), with `form_mailing` and `duplicate`; 409 `form_document_missing` while there is no kept form (nothing is kept here), 409 `other_form_document` where the report's `deregistration.form.document_id` is not the row's; a row whose form went out before forms were kept (migrated: its `create` event has action `migrated`, no document) records its further mails without the check; reports of one row are recorded one at a time (`Wsjrdp::SessionLock`, an advisory lock of the session that "Formular verwerfen" takes too; 503 `busy` after 8 s); a Message-ID recorded already is answered as a duplicate before either check; an EML a failed report left in its slot is replaced on the next report |
 | `GET /people/:id/deregistration/mail_file?document_id=` | a kept mail of the person's deregistrations (`form_mail` / `confirmation_mail`) as an EML to save, for whoever may see the page, whatever the document's own lists say; 404 for any other document |
-| `POST /people/:id/deregistration/confirmation_sent.json` | records the confirmation `bestätigung_abmeldung.py` sent (API key only, `Wsjrdp2027::DeregistrationConfirmationSent`): a log entry of category `deregistration_confirmation`, an event `confirmation_sent`, the row moves on to `confirmation_sent`; no person note (the script writes one); answered like `form_sent.json` with `confirmation_mailing` |
+| `POST /people/:id/deregistration/confirmation_sent.json` | records the confirmation `bestätigung_abmeldung.py` sent (API key only, `Wsjrdp2027::DeregistrationConfirmationSent`): a log entry of category `deregistration_confirmation`, an event `confirmation_sent`, the row moves on to `confirmation_sent`, and the person's login is blocked unless it is already, logged as a block by the API key's acting person; no person note (the script writes one); answered like `form_sent.json` with `confirmation_mailing` |
 
 A report names the row it was built from (`deregistration.deregistration_id`);
 one for another version is refused with 409.
@@ -338,6 +338,7 @@ The deregistration:
   "deregistration_status": "form_created", "kind": "withdrawal", "available": true,
   "not_available_reason": null, "issue": "HELP-123",
   "status": "deregistration_noted", "contract_status": "confirmed",
+  "login_blocked_at": null,
   "role_id_name": "YP 1234 Max Muster", "birthday": "2010-06-01",
   "deregistration_requested_date": "2026-11-10",
   "deregistration_effective_date": "2026-12-31",
