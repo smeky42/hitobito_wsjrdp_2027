@@ -45,6 +45,7 @@ module Wsjrdp2027
         "issue" => person.deregistration_issue.presence,
         "status" => person.status,
         "contract_status" => person.contract_status,
+        "login_blocked_at" => person.blocked_at&.iso8601,
         "role_id_name" => form.role_id_name,
         "birthday" => person.birthday&.iso8601,
         "deregistration_requested_date" => person.deregistration_requested_date&.iso8601,
