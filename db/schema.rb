@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_27_000200) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_29_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1515,6 +1515,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_000200) do
     t.string "headgear"
     t.string "patrol"
     t.date "sepa_mandate_date", comment: "date of the SEPA mandate"
+    t.integer "wsj_registration_number"
     t.virtual "search_column", type: :tsvector, as: "to_tsvector('simple'::regconfig, ((((((((((((((((((((((((((((((((((((((((((((((COALESCE((first_name)::text, ''::text) || ' '::text) || COALESCE((last_name)::text, ''::text)) || ' '::text) || COALESCE((company_name)::text, ''::text)) || ' '::text) || COALESCE((nickname)::text, ''::text)) || ' '::text) || COALESCE((email)::text, ''::text)) || ' '::text) || COALESCE((street)::text, ''::text)) || ' '::text) || COALESCE((housenumber)::text, ''::text)) || ' '::text) || COALESCE((zip_code)::text, ''::text)) || ' '::text) || COALESCE((town)::text, ''::text)) || ' '::text) || COALESCE((country)::text, ''::text)) || ' '::text) || COALESCE(additional_information, ''::text)) || ' '::text) || COALESCE((id)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_name_a)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_adress_a)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_email_a)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_phone_a)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_name_b)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_adress_b)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_email_b)::text, ''::text)) || ' '::text) || COALESCE((additional_contact_phone_b)::text, ''::text)) || ' '::text) || COALESCE((sepa_name)::text, ''::text)) || ' '::text) || COALESCE((sepa_address)::text, ''::text)) || ' '::text) || COALESCE((sepa_mail)::text, ''::text)) || ' '::text) || COALESCE((sepa_iban)::text, ''::text)))", stored: true
     t.index ["authentication_token"], name: "index_people_on_authentication_token"
     t.index ["confirmation_token"], name: "index_people_on_confirmation_token", unique: true
@@ -2019,6 +2020,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_000200) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.datetime "updated_at"
+    t.string "refund_account_number"
+    t.string "refund_account_type"
+    t.jsonb "refund_account_link_meta", default: {}, null: false
     t.index ["person_id", "number"], name: "index_wsjrdp_deregistrations_on_person_id_and_number", unique: true
     t.index ["replaces_id"], name: "index_wsjrdp_deregistrations_on_replaces_id"
     t.index ["sent_form_document_id"], name: "index_wsjrdp_deregistrations_on_sent_form_document_id"
@@ -2426,6 +2430,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_000200) do
     t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Moss organisation (API field `organisationId`)"
     t.uuid "default_moss_payment_term_uuid", comment: "Moss supplier API field `paymentTermId`"
     t.uuid "default_moss_vat_rate_uuid", comment: "Moss supplier API field `defaultVatRateId`"
+    t.jsonb "represented_person_link_meta", default: {}, null: false
     t.index ["default_moss_cost_carrier_uuid"], name: "index_personal_accounts_on_default_moss_cost_carrier_uuid", where: "(default_moss_cost_carrier_uuid IS NOT NULL)"
     t.index ["default_moss_cost_center_uuid"], name: "index_personal_accounts_on_default_moss_cost_center_uuid", where: "(default_moss_cost_center_uuid IS NOT NULL)"
     t.index ["default_moss_expense_account_uuid"], name: "index_personal_accounts_on_default_moss_expense_account_uuid", where: "(default_moss_expense_account_uuid IS NOT NULL)"
