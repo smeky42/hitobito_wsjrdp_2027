@@ -15,7 +15,7 @@ module Fin::PersonalAccountPeopleHelper
   def personal_account_people_table_columns
     cells = {
       "match" => ->(row) { personal_account_iban_match(row) },
-      "account" => ->(row) { link_to(row.account.number, personal_account_path(row.account.number)) },
+      "account" => ->(row) { link_to(row.account.number, personal_account_page_path(row.account)) },
       "name" => ->(row) { row.account.name },
       "iban" => ->(row) { row.account.iban },
       "person" => ->(row) { personal_account_person(row.person) },
@@ -46,7 +46,7 @@ module Fin::PersonalAccountPeopleHelper
 
   # The shared cell of number and name: those of them that are shown.
   def personal_account_number_and_name(account, keys)
-    safe_join([(link_to(account.number, personal_account_path(account.number)) if keys.include?("account")),
+    safe_join([(link_to(account.number, personal_account_page_path(account)) if keys.include?("account")),
       (account.name if keys.include?("name"))].compact, " ")
   end
 

@@ -1,0 +1,46 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The warning under an aliases input: which entered alias another account
+-#  goes by too, from the names the page carries as JSON.
+- return if @fin_account_aliases_js_emitted
+- @fin_account_aliases_js_emitted = true
+:javascript
+  (function () {
+    if (window.FinAccountAliases) return
+
+    const key = (text) => text.trim().replace(/\s+/g, " ").toLowerCase()
+
+    function show(select) {
+      const names = document.getElementById(`${select.id}_names`)
+      const box = document.querySelector(`[data-fin-alias-clashes="${select.id}"]`)
+      if (!names || !box) return
+      const index = JSON.parse(names.textContent)
+      const lines = Array.from(select.selectedOptions)
+        .map((option) => option.value)
+        .filter((text) => text && index[key(text)])
+        .map((text) => `„${text}“ heißt auch: ${index[key(text)].join(", ")}`)
+      box.className = lines.length ? "alert alert-warning py-1 px-2 mt-1 mb-0 small" : ""
+      box.replaceChildren(...lines.map((line) => Object.assign(document.createElement("div"), {textContent: line})))
+    }
+
+    function activate(root) {
+      (root || document).querySelectorAll("[data-fin-alias-clashes]").forEach((box) => {
+        const select = document.getElementById(box.dataset.finAliasClashes)
+        if (!select || select.dataset.finAliasesWatched) return
+        select.dataset.finAliasesWatched = "true"
+        select.addEventListener("change", () => show(select))
+        show(select)
+      })
+    }
+
+    window.FinAccountAliases = {activate}
+    document.addEventListener("turbo:load", () => activate(document))
+    document.addEventListener("turbo:frame-load", (event) => activate(event.target))
+    if (document.readyState !== "loading") activate(document)
+    else document.addEventListener("DOMContentLoaded", () => activate(document))
+  })()

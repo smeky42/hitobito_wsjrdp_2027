@@ -19,6 +19,22 @@ describe Fin::PersonalAccountsHelper do
 
   def account(**attrs) = WsjrdpPersonalAccount.new(number: "700000", **attrs)
 
+  describe "the page path" do
+    def stored(number) = WsjrdpPersonalAccount.instantiate("id" => 5, "number" => number)
+
+    it "takes the number when it fits a path segment, else the id" do
+      aggregate_failures do
+        expect(helper.personal_account_page_path(account)).to eq(personal_account_path("700000"))
+        expect(helper.personal_account_page_path(stored("~a.b/c"))).to eq(personal_account_by_id_path(5))
+        expect(helper.edit_personal_account_page_path(stored("~a"))).to eq(edit_personal_account_by_id_path(5))
+      end
+    end
+
+    it "has none for an unsaved account whose number does not fit" do
+      expect(helper.personal_account_page_path(account(number: "~a"))).to be_nil
+    end
+  end
+
   # The tinted status word of the summary lists (Fin::BookkeepingHelper
   # #moss_status_cell): the word says it, the class tints it.
   describe "the Moss status" do
@@ -66,12 +82,11 @@ describe Fin::PersonalAccountsHelper do
   describe "the IBAN" do
     def iban(value) = helper.fin_format_wsjrdp_personal_account_iban(account(iban: value))
 
-    it "groups it in blocks of four" do
-      expect(iban("XX11TEST0000000000")).to eq("XX11 TEST 0000 0000 00")
-    end
-
-    it "regroups a string that already carries spaces" do
-      expect(iban("XX11 TEST00 0000000000")).to eq("XX11 TEST 0000 0000 0000")
+    it "groups it in blocks of four, whatever spaces it carried, and copies it without", :aggregate_failures do
+      expect(Nokogiri::HTML.fragment(iban("XX11TEST0000000000")).text).to eq("XX11 TEST 0000 0000 00")
+      grouped = Nokogiri::HTML.fragment(iban("XX11 TEST00 0000000000"))
+      expect(grouped.text).to eq("XX11 TEST 0000 0000 0000")
+      expect(grouped.at_css("a.fin-copy")["data-copy-to-clipboard"]).to eq("XX11TEST000000000000")
     end
 
     it "stays blank without an IBAN" do
@@ -100,24 +115,25 @@ describe Fin::PersonalAccountsHelper do
       WsjrdpCostCenter.create!(number: "1000", name: "Testkostenstelle")
     end
 
-    it "shows the standard ledger account as code and name" do
-      value = helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account_number(
+    it "shows the standard ledger account and cost center as linked code and name, and copies the code",
+      :aggregate_failures do
+      ledger = Nokogiri::HTML.fragment(helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account_number(
         account(moss_default_ledger_account_number: "66500")
-      )
-      expect(Nokogiri::HTML.fragment(value).text).to eq("66500 Testaufwand")
-    end
-
-    it "shows the standard cost center as code and name" do
-      value = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
+      ))
+      cost_center = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
         account(moss_default_cost_center_number: "1000")
       )
-      expect(Nokogiri::HTML.fragment(value).text).to eq("1000 Testkostenstelle")
+      expect(ledger.text).to eq("66500 Testaufwand")
+      expect(ledger.css("a[href='#{ledger_account_path("66500")}']").size).to eq(2)
+      expect(ledger.at_css("a.fin-copy")["data-copy-to-clipboard"]).to eq("66500")
+      expect(Nokogiri::HTML.fragment(cost_center).text).to eq("1000 Testkostenstelle")
     end
 
     it "keeps the bare code when no record carries that number" do
-      expect(helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
+      value = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
         account(moss_default_cost_center_number: "9999")
-      )).to eq("9999")
+      )
+      expect(Nokogiri::HTML.fragment(value).text).to eq("9999")
     end
 
     it "is blank without a default" do
@@ -128,10 +144,7 @@ describe Fin::PersonalAccountsHelper do
     end
   end
 
-  # Two fields of the detail have no formatter of their own: the type rules of
-  # Fin::AttrFormatHelper already answer for them. What the partial gets is
-  # asserted through the lookup, not through a method of this module.
-  describe "the fields the type rules answer for" do
+  describe "the aliases" do
     def value_of(attr, **attrs) = helper.fin_format_attr(account(**attrs), attr, ctx)
 
     it "lists the aliases one after the other" do
@@ -144,9 +157,29 @@ describe Fin::PersonalAccountsHelper do
       expect(value_of(:aliases, aliases: [""])).to be_blank_value
     end
 
-    it "shows the sphere by its number" do
-      expect(value_of(:moss_default_sphere_number, moss_default_sphere_number: "3").value)
-        .to eq("3")
+    it "names the other accounts that go by an alias too" do
+      WsjrdpLedgerAccount.create!(number: "66500", name: "Testaufwand")
+      html = helper.fin_format_wsjrdp_personal_account_aliases(account(aliases: ["Neu", "testaufwand"]))
+
+      expect(Nokogiri::HTML.fragment(html).text).to include("Sachkonto 66500")
+    end
+  end
+
+  describe "the copyable values" do
+    def copied(attr, value)
+      html = helper.public_send(:"fin_format_wsjrdp_personal_account_#{attr}", account(attr => value))
+      Nokogiri::HTML.fragment(html).at_css("a.fin-copy")&.[]("data-copy-to-clipboard")
+    end
+
+    it "copies name, BIC, sphere and team as they stand", :aggregate_failures do
+      expect(copied(:name, "Test Kreditor")).to eq("Test Kreditor")
+      expect(copied(:bic, "TESTDEFF")).to eq("TESTDEFF")
+      expect(copied(:moss_default_sphere_number, "3")).to eq("3")
+      expect(copied(:moss_default_team_name, "Test Team")).to eq("Test Team")
+    end
+
+    it "is blank without a value" do
+      expect(helper.fin_format_wsjrdp_personal_account_bic(account)).to be_nil
     end
   end
 
@@ -164,11 +197,8 @@ describe Fin::PersonalAccountsHelper do
       helper.fin_raw_format_other_wsjrdp_personal_account(record, key, context)
     end
 
-    it "names the Adressattyp behind its code" do
+    it "names the Adressattyp and the Zahlungsträger behind their codes", :aggregate_failures do
       expect(raw("Adressattyp")).to eq("2 Unternehmen")
-    end
-
-    it "names the Zahlungsträger behind its code" do
       expect(raw("Zahlungsträger")).to eq("7 SEPA-Überweisung mit einer Rechnung")
     end
 

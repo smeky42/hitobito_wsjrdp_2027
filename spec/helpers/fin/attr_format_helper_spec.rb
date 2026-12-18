@@ -177,7 +177,7 @@ describe Fin::AttrFormatHelper do
     end
 
     it "formats a plain string column" do
-      expect(helper.fin_format_attr(account, :name, ctx).value).to eq("Testkreditor")
+      expect(helper.fin_format_attr(account, :datev_short_name, ctx).value).to eq("TESTKRED")
     end
   end
 

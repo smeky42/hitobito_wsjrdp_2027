@@ -174,19 +174,29 @@ module Fin::DetailHelper
     toolbar.present? ? safe_join([button, toolbar], " ") : button
   end
 
+  # The record's own columns from one source system, e.g. "moss": moss_uuid,
+  # default_moss_team_uuid -- in table order, without the jsonb catch-all.
+  def fin_source_columns(record, source)
+    record.class.column_names.grep(/(\A|_)#{source}_/).reject { |col| col.start_with?("other_") }
+  end
+
   # The [key, content] lines of one entries block: the entries of the jsonb
   # column in stored order, keys verbatim and without the exclude: ones, then
   # its also: columns keyed by column name.
   def fin_detail_raw_entries(record, entries, ctx)
     source = entries.source
-    return [] unless fin_attr_visible?(record, source, ctx)
+    return [] if source && !fin_attr_visible?(record, source, ctx)
 
-    raw_ctx = ctx.with_raw_source(source)
-    lines = record.public_send(source).to_h.keys
-      .reject { |key| entries.exclude.include?(key.to_s) }
-      .map { |key| [key.to_s, fin_raw_format(record, key, raw_ctx)] }
+    lines = source ? fin_detail_raw_source_lines(record, entries, ctx) : []
     lines += entries.also.map { |col| [col.to_s, fin_raw_format(record, col, ctx)] }
     fin_detail_raw_lines(lines, entries.blank || :hide)
+  end
+
+  def fin_detail_raw_source_lines(record, entries, ctx)
+    raw_ctx = ctx.with_raw_source(entries.source)
+    record.public_send(entries.source).to_h.keys
+      .reject { |key| entries.exclude.include?(key.to_s) }
+      .map { |key| [key.to_s, fin_raw_format(record, key, raw_ctx)] }
   end
 
   # The entries blocks of a raw area that carry something: [title, lines] per

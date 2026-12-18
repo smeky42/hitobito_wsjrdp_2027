@@ -228,38 +228,41 @@ describe Fin::LedgerAccountsController do
         end
       end
 
-      it "offers the read tier no way to edit" do
+      it "offers the read tier no way to edit, and no comment" do
+        WsjrdpLedgerAccount.find_by(number: "1200").update!(description: "Zweck", comment: "Notiz")
         sign_in(reader)
         get :show, params: {number: "1200"}
 
-        expect(link("Bearbeiten")).to be_nil
+        aggregate_failures do
+          expect(link("Bearbeiten")).to be_nil
+          expect(doc.text).to include("Zweck")
+          expect(doc.text).not_to include("Notiz")
+        end
       end
     end
   end
 
-  # Whether a booking on this account belongs to a unit's budget: the one field
-  # of a Sachkonto Hitobito owns. It is edited on a page of its own.
-  describe "editing the Unit-Budget" do
+  describe "editing the fields Hitobito owns" do
     it "renders the edit page for the write tier" do
       get :edit, params: {number: "1200"}
       expect(response).to be_successful
     end
 
-    it "flips the flag and goes on to the reading page" do
-      patch :update, params: {number: "1200", wsjrdp_ledger_account: {is_unit_budget: "false"}}
+    it "saves them, not the short name from DATEV, and goes on to the reading page" do
+      patch :update, params: {number: "1200", wsjrdp_ledger_account: {
+        is_unit_budget: "false", description: "Zweck", comment: "Notiz", aliases: ["Alt"],
+        visibility: "hidden", short_name: "X"
+      }}
 
       expect(response).to redirect_to(ledger_account_path("1200"))
-      expect(WsjrdpLedgerAccount.find_by(number: "1200").is_unit_budget).to be false
+      expect(WsjrdpLedgerAccount.find_by(number: "1200")).to have_attributes(is_unit_budget: false,
+        description: "Zweck", comment: "Notiz", aliases: ["Alt"], visibility: "hidden", short_name: "Bankkonto")
     end
 
-    it "refuses the read tier the edit page" do
+    it "refuses the read tier the edit page and the update" do
       sign_in(reader)
+
       expect { get :edit, params: {number: "1200"} }.to raise_error(CanCan::AccessDenied)
-    end
-
-    it "refuses the read tier the update" do
-      sign_in(reader)
-
       expect do
         patch :update, params: {number: "1200", wsjrdp_ledger_account: {is_unit_budget: "false"}}
       end.to raise_error(CanCan::AccessDenied)

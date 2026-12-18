@@ -29,7 +29,7 @@ module Fin::FinAccountsHelper
 
     safe_join([shown, link_to(icon(:copy, filled: false), "#", class: "fin-copy text-muted",
       title: t("global.button.copy"), "aria-label": t("global.button.copy"),
-      data: {copy_to_clipboard: value.delete(" ")})])
+      data: {copy_to_clipboard: value})])
   end
 
   # The columns of the account list (Fin::FinAccountsColumns) with their cells.
@@ -66,11 +66,11 @@ module Fin::FinAccountsHelper
   end
 
   def fin_format_wsjrdp_fin_account_iban(account)
-    fin_account_copyable(fin_account_iban_display(account.iban), account.iban)
+    fin_account_copyable(fin_account_iban_display(account.iban), account.iban.to_s.delete(" "))
   end
 
   def fin_format_wsjrdp_fin_account_top_up_iban(account)
-    fin_account_copyable(fin_account_iban_display(account.top_up_iban), account.top_up_iban)
+    fin_account_copyable(fin_account_iban_display(account.top_up_iban), account.top_up_iban.to_s.delete(" "))
   end
 
   def fin_format_wsjrdp_fin_account_servicer_bic(account)
@@ -148,7 +148,7 @@ module Fin::FinAccountsHelper
 
     case target
     when WsjrdpLedgerAccount then ledger_account_path(target.number)
-    when WsjrdpPersonalAccount then personal_account_path(target.number)
+    when WsjrdpPersonalAccount then personal_account_page_path(target)
     end
   end
 end

@@ -23,7 +23,10 @@ class WsjrdpLedgerAccount < ActiveRecord::Base
   # DATEV's Sachkontenlänge (SKR 42); personal accounts have one digit more.
   NUMBER_LENGTH = 5
 
+  include WsjrdpListVisibility
+
   validates :number, presence: true, uniqueness: true
+  normalizes :aliases, with: ->(aliases) { aliases.map(&:squish).compact_blank.uniq }
 
   # Digits padded with leading zeros to NUMBER_LENGTH (Moss and Excel drop
   # them); nil for anything else.

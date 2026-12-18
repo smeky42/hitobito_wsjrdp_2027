@@ -19,7 +19,10 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
   # The people that were rejected as the person this account stands for.
   DENIED_PEOPLE_KEY = "denylist_represented_person_candidates"
 
+  include WsjrdpListVisibility
+
   validates :number, presence: true, uniqueness: true
+  normalizes :aliases, with: ->(aliases) { aliases.map(&:squish).compact_blank.uniq }
 
   belongs_to :represented_person, class_name: "Person", optional: true,
     inverse_of: :personal_accounts
@@ -60,6 +63,10 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
   scope :active, -> { where(moss_status: STATUS_ACTIVE) }
   scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
   scope :deleted, -> { where(moss_status: STATUS_DELETED) }
+  # The Kreditoren the list shows and its name search finds.
+  scope :listed, -> {
+    where(visibility: "visible").or(where(visibility: "auto", moss_status: STATUS_ACTIVE))
+  }
   # The accounts that stand for the person, by number.
   scope :representing, ->(person) { where(represented_person_id: person.id).order(:number) }
 
@@ -94,6 +101,8 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
       AS wsjrdp_personal_accounts
     SQL
   }
+
+  def number_in_url? = number.to_s.match?(/\A[A-Za-z0-9]+\z/)
 
   def active?
     moss_status == STATUS_ACTIVE

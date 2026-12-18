@@ -22,9 +22,10 @@
 -#          edit_url:   the edit page the reading page's "Bearbeiten" points at
 -#          cancel_url: the reading page the edit page's "Abbrechen" returns to
 -#
--#  Unit-Budget is the one field of a Sachkonto Hitobito owns: whether a booking
--#  on this account belongs to a unit's budget. It is read everywhere and
--#  editable for the write tier, which is what the edit page is for.
+-#  Aliases, Unit-Budget, visibility, description and comment are the fields of
+-#  a Sachkonto Hitobito owns.
+-#  The write tier edits them on the edit page. Comment and visibility are
+-#  shown to the write tier only.
 - editing = local_assigns.fetch(:editing, nil)
 - form_url = local_assigns.fetch(:form_url, nil)
 = render "shared/wsjrdp/moss_status_styles"
@@ -32,14 +33,22 @@
     edit_url: local_assigns[:edit_url], cancel_url: local_assigns[:cancel_url]) do |d|
   - d.header back: ledger_accounts_path, back_label: "Zurück zu Sachkonten",
       label: "Sachkonto #{account.number}", title: account.name
-  - d.attrs :name, :short_name, :account_kind, :moss_status
-  - d.attrs :is_unit_budget,
-      is_unit_budget: {input: :select, options: fin_account_unit_budget_options,
-                       editable: can?(:update, WsjrdpLedgerAccount)}
-  - d.attrs :description, :comment
+  - may_edit = can?(:update, WsjrdpLedgerAccount)
+  - d.attrs :name, :short_name, :aliases, :account_kind, :moss_status,
+      short_name: {help: ("Der Wert kommt aus DATEV." if editing)},
+      aliases: {editable: may_edit, input: :helper, options: :fin_account_aliases_input}
+  - d.attrs :description, :comment,
+      description: {input: :textarea, editable: may_edit, help: (fin_account_description_help if editing)},
+      comment: {input: :textarea, editable: may_edit, hide: !may_edit, help: fin_account_comment_help}
+  - d.attrs :is_unit_budget, :visibility,
+      is_unit_budget: {input: :select, options: fin_account_unit_budget_options, editable: may_edit},
+      visibility: {input: :select, options: fin_account_visibility_options, editable: may_edit, hide: !may_edit,
+                   help: fin_account_visibility_help(account, "steht in der Sachkonten-Liste, wenn es in Moss aktiv ist oder Buchungen hat.", editing)}
   - d.raw_data do
-    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten"
-    - d.raw_entries :other_moss_columns, title: "Moss Rohdaten"
+    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten",
+        also: fin_source_columns(account, "datev")
+    - d.raw_entries :other_moss_columns, title: "Moss Rohdaten",
+        also: fin_source_columns(account, "moss")
   - d.bookings account_bookings(account.number),
       show_all_path: bookings_filter_path([[["any_account", "in", account.number]]]),
       all_label: "In Buchungen-Ansicht öffnen"

@@ -448,8 +448,10 @@ become its **entries blocks**:
       exclude: %w[Sprache]
 ```
 
-The area's `title:` heads it; without one it is "Rohdaten"
-(`fin.detail.raw_title`). Its `open:` decides the state: `nil` follows the mode
+The area's `title:` heads it, as a heading one level below the group headings
+inside the `summary`; without one it is "Rohdaten" (`fin.detail.raw_title`).
+Open, the area has a soft edge on the left, an end line and a shadow; the
+title keeps its place when it opens or closes. Its `open:` decides the state: `nil` follows the mode
 — open on the record's own page, collapsed in an embedded pane — `true` /
 `false` force it. The header and the field groups render first (they are what
 an editable partial wraps in its form); the raw areas, custom sections and the
@@ -458,14 +460,18 @@ several areas and they keep their order among themselves. A `d.raw_entries`
 outside a `d.raw_data` raises, as does a nested `d.raw_data` and one opened
 inside a `d.section`.
 
-An entries block puts its `title:` as a heading one level below the group
-headings (`fin_detail_heading(title, ctx, depth: 1)`, without the rule — `.fin-detail-heading-sub`), under it
+An entries block puts its `title:` as a heading two levels below the group
+headings (`fin_detail_heading(title, ctx, depth: 2)`, without the rule — `.fin-detail-heading-sub`), under it
 the entries of one jsonb column as monospace `Schlüssel: Wert` lines — one line
 per entry, keys **verbatim** as the export wrote them, in stored order. `also:`
 appends regular columns to the block, keyed by their **column name** (raw
 semantics: the technical name, not the label). `exclude:` leaves keys of the
 source out — compared verbatim against its keys — for entries a regular field
 already shows or that are pure noise; it does not touch the `also:` columns.
+`fin_source_columns(record, "moss")` lists a record's own columns of one
+source system (`moss_uuid`, `default_moss_team_uuid`, …) for `also:`.
+A record without a jsonb column of a source passes `nil` as the source; the
+block then lists its `also:` columns only.
 
 A block without a single shown entry renders nothing, and neither does an area
 without a single such block.

@@ -40,6 +40,26 @@ rare comments:
   comments MUST be shorter and rarer than the existing ones. MAXIMUM
   BREVITY.
 
+# Language of commit messages
+
+- ALWAYS write commit messages in English.
+- Also use English for terms that the app shows in German. This includes
+  bookkeeping terms, role names, page titles and all other labels.
+  Examples: "personal account" for Kreditor, "ledger account" for
+  Sachkonto, "cost center" for Kostenstelle, "booking" for Buchung.
+- Use a German term only if it has no fixed English form. Put it in
+  quotes.
+- Write simple technical English. Use ASD-STE100 Simplified Technical
+  English as a guide. Follow its main rules about 80% of the time:
+  - Write short sentences. Use 20 words or fewer.
+  - Write one topic in each sentence.
+  - Use the active voice.
+  - Use the simple present or the simple past tense.
+  - Use common words. Give each word one meaning only.
+  - Use the same word for the same thing every time.
+  - Do not use idioms, figures of speech or filler words.
+  - Use "the" and "a" when they make a sentence clearer.
+
 # Writing tests (specs)
 
 The whole suite must stay fast. Write few specs, and cheap ones. Measured

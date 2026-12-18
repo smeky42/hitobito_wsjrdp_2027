@@ -75,6 +75,9 @@ de:
 
       ### FINANZEN
 
+      wsjrdp_ledger_account:
+        one: Sachkonto
+        other: Sachkonten
       wsjrdp_personal_account:
         one: Kreditor
         other: Kreditoren
@@ -995,6 +998,7 @@ de:
         name: Name
         short_name: Kurzname
         aliases: Aliasse
+        visibility: Sichtbarkeit
         description: Beschreibung
         comment: Kommentar
         represented_person: Vertretene Person
@@ -1028,6 +1032,7 @@ de:
         explicit_total_budget: Gesamtbudget (explizit)
         effective_total_budget: Gesamtbudget
         is_unit_cost_center: Unit-Kostenstelle
+        visibility: Sichtbarkeit
         description: Beschreibung
         comment: Kommentar
 
@@ -1057,9 +1062,11 @@ de:
         number: Nummer
         name: Bezeichnung
         short_name: Kurzname
+        aliases: Aliasse
         account_kind: Kontoart
         moss_status: Moss Status
         is_unit_budget: Unit-Budget?
+        visibility: Sichtbarkeit
         description: Beschreibung
         comment: Kommentar
 

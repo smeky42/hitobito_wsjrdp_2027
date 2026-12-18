@@ -376,10 +376,16 @@ Rails.application.routes.draw do
           end
         end
         resources :personal_accounts, param: :number, only: [:index, :show, :edit, :update],
-          constraints: {number: /\d+/} do
+          constraints: {number: /[A-Za-z0-9]+/} do
           collection do
             post :apply
           end
+        end
+        scope "personal_accounts/by_id/:id", controller: "personal_accounts", constraints: {id: /\d+/} do
+          get "", action: :show, as: :personal_account_by_id
+          get "edit", action: :edit, as: :edit_personal_account_by_id
+          patch "", action: :update
+          put "", action: :update
         end
         resources :booking_batches, only: [:index, :show] do
           collection do

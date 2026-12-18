@@ -33,6 +33,12 @@
   .fin-detail-heading-embedded { font-size: .875rem; font-weight: 600; line-height: 1.4;
     color: var(--bs-secondary-color, #6c757d); }
   .fin-detail-heading-sub { border-bottom: 0; padding-bottom: 0; }
+  /* An open raw area gets a soft edge, end line and shadow. Edge and padding
+     are there when closed too, so the title stays put. */
+  .fin-detail-raw { padding: .5rem .75rem; border-left: 4px solid transparent;
+    border-bottom: 1px solid transparent; }
+  .fin-detail-raw[open] { border-color: color-mix(in srgb, var(--bs-primary, #21697c) 35%, transparent);
+    box-shadow: 0 8px 8px -6px rgba(16, 32, 38, .28); }
   [data-fin-editing="false"] .fin-edit-input,
   [data-fin-editing="false"] .fin-edit-actions { display: none !important; }
   [data-fin-editing="true"] .fin-edit-display,

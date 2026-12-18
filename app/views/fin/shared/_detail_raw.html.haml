@@ -20,13 +20,13 @@
 -#  Locals: record, ctx, section (the :raw_data section)
 - blocks = fin_detail_raw_blocks(record, section, ctx)
 - if blocks.any?
-  .mt-3.pt-2.border-top
+  .border-top.mt-3.pt-3
     %details.fin-detail-raw{open: fin_detail_raw_area_open?(section, ctx)}
-      %summary.booking-detail-label.text-muted
-        = section.title || t("fin.detail.raw_title")
+      %summary
+        = fin_detail_heading(section.title || t("fin.detail.raw_title"), ctx, depth: 1, css: "d-inline mb-0")
       - blocks.each do |title, entries|
-        .mt-2
-          = fin_detail_heading(title, ctx, depth: 1, css: "mb-1")
+        .mt-3
+          = fin_detail_heading(title, ctx, depth: 2, css: "mb-1")
           .small.font-monospace
             - entries.each do |key, value|
               .text-break

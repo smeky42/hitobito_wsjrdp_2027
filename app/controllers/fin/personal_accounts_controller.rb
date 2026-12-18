@@ -48,7 +48,7 @@ class Fin::PersonalAccountsController < Fin::FinController
     filter: {policy: :remember, schema: Fin::PersonalAccountsFilterSchema, presets: PRESETS},
     pane: {default: 1}
   ITEM_BOOKINGS_POLICY = wsjrdp_expandable_table_policy(**Fin::BookkeepingSummaries
-    .item_bookings_policy_options(row_param: :number, nested: true))
+    .item_bookings_policy_options(row_param: -> { @account&.number }, nested: true))
 
   helper_method :personal_accounts, :supplier_bookings, :shown_booking_count
 
@@ -56,9 +56,9 @@ class Fin::PersonalAccountsController < Fin::FinController
 
   def item_bookings_table_state = wsjrdp_expandable_table_state(ITEM_BOOKINGS_POLICY)
 
-  # The Kreditoren list: every supplier the filter leaves, ordered and paged by
-  # the summary table's state. Shows ALL known suppliers when nothing is
-  # filtered -- those without any booking appear with 0/0.
+  # The Kreditoren list: every listed supplier the filter leaves, ordered and
+  # paged by the summary table's state. Those without any booking appear with
+  # 0/0.
   def personal_accounts
     @personal_accounts ||= Wsjrdp::ExpandableTableRows.new(summary_table_state, filtered_accounts,
       sort: Fin::BookkeepingSummaryColumns::PERSONAL_ACCOUNTS.sort_expressions,
@@ -79,8 +79,7 @@ class Fin::PersonalAccountsController < Fin::FinController
   # A number without master data still shows its bookings, so an account the
   # DATEV export never described is a stub record carrying just its number.
   def show
-    @account = WsjrdpPersonalAccount.find_by(number: params[:number]) ||
-      WsjrdpPersonalAccount.new(number: params[:number])
+    @account = requested_account_or_stub
     @ctx = detail_format_context
     render_item_detail
   end
@@ -91,13 +90,13 @@ class Fin::PersonalAccountsController < Fin::FinController
   # without master data has nothing to edit -- #show invents a stub record for
   # it, #edit does not.
   def edit
-    @account = WsjrdpPersonalAccount.find_by!(number: params[:number])
+    @account = requested_account
     authorize!(:update, @account)
     @ctx = Fin::AttrFormatContext.regular
   end
 
   def update
-    @account = WsjrdpPersonalAccount.find_by!(number: params[:number])
+    @account = requested_account
     authorize!(:update, @account)
     @account.assign_attributes(account_params)
     unlink_person_if_name_emptied
@@ -105,7 +104,7 @@ class Fin::PersonalAccountsController < Fin::FinController
     if @account.save
       redirect_to after_save_path, notice: "Kreditor #{@account.number} aktualisiert."
     else
-      redirect_to edit_personal_account_path(@account.number, return_url: return_path),
+      redirect_to helpers.edit_personal_account_page_path(@account, return_url: return_path),
         alert: "Fehler: #{@account.errors.full_messages.join(", ")}"
     end
   end
@@ -122,20 +121,32 @@ class Fin::PersonalAccountsController < Fin::FinController
     authorize!(:show, WsjrdpPersonalAccount)
   end
 
-  # The fields of a Kreditor Hitobito owns: whether a booking on it belongs to
-  # a unit's budget, and the person it stands for. Everything else on the
-  # record comes from the DATEV or the Moss export and is rewritten by the
-  # next import.
+  # Reached by number or, for a number a URL cannot carry, by id.
+  def requested_account
+    return WsjrdpPersonalAccount.find(params[:id]) if params[:id]
+
+    WsjrdpPersonalAccount.find_by!(number: params[:number])
+  end
+
+  def requested_account_or_stub
+    return requested_account if params[:id]
+
+    WsjrdpPersonalAccount.find_by(number: params[:number]) || WsjrdpPersonalAccount.new(number: params[:number])
+  end
+
+  # The fields of a Kreditor Hitobito owns. Everything else on the record comes
+  # from the DATEV or the Moss export and is rewritten by the next import.
   def account_params
-    params.require(:wsjrdp_personal_account).permit(:is_unit_budget, :represented_person_id)
+    params.require(:wsjrdp_personal_account).permit(:short_name, :is_unit_budget, :visibility,
+      :description, :comment, :represented_person_id, aliases: [])
   end
 
   # "Speichern und weiter bearbeiten" stays on the edit page; "Speichern" goes
   # back where the reader came from, else to the reading page.
   def after_save_path
-    return edit_personal_account_path(@account.number, return_url: return_path) if params[:stay].present?
+    return helpers.edit_personal_account_page_path(@account, return_url: return_path) if params[:stay].present?
 
-    return_path || personal_account_path(@account.number)
+    return_path || helpers.personal_account_page_path(@account)
   end
 
   # The person search sends the id of the person last chosen; an emptied name
@@ -158,7 +169,7 @@ class Fin::PersonalAccountsController < Fin::FinController
   # (state.filter.scope), and what both footer totals aggregate over.
   def filtered_accounts
     @filtered_accounts ||=
-      summary_table_state.filter.scope(WsjrdpPersonalAccount.with_booking_summary)
+      summary_table_state.filter.scope(WsjrdpPersonalAccount.with_booking_summary.listed)
   end
 
   # Supplier detail lists show every booking that touches the account -- on

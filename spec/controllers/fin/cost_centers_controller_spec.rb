@@ -160,15 +160,16 @@ describe Fin::CostCentersController do
   end
 
   describe "PATCH update" do
-    it "stores budgets typed in German format, and the Unit-Kostenstelle flag" do
+    it "stores budgets typed in German format, and the other fields Hitobito owns" do
       patch :update, params: {number: "K100",
                               wsjrdp_cost_center: {budget_2025: "1.234,56", budget_2026: "2.000", budget_2027: "",
-                                                   explicit_total_budget: "99,5", is_unit_cost_center: "true"}}
+                                                   explicit_total_budget: "99,5", is_unit_cost_center: "true",
+                                                   visibility: "hidden", description: "Zweck", comment: "Notiz"}}
 
       expect(response).to redirect_to(cost_center_path("K100"))
       expect(cost_center("K100")).to have_attributes(budget_2025: BigDecimal("1234.56"),
         budget_2026: BigDecimal(2000), budget_2027: nil, explicit_total_budget: BigDecimal("99.5"),
-        is_unit_cost_center: true)
+        is_unit_cost_center: true, visibility: "hidden", description: "Zweck", comment: "Notiz")
     end
 
     # "1,234.56" is not German; read with String#to_d it would become 1.

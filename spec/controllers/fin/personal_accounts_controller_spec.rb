@@ -19,12 +19,14 @@ describe Fin::PersonalAccountsController do
 
   # 700101 aktiv, balance 30 over 2 bookings; 700102 inaktiv, balance -50 over
   # 1; 700103 Moss-unknown (NULL -> inaktiv), no booking; 700104 aktiv, no
-  # booking. Order by number, by sum and by count all differ. The creditor is
-  # the Konto, so the leg is +amount for "D", -amount for "C".
+  # booking. Order by number, by sum and by count all differ. The two inaktiv
+  # ones are set visible; 700105 is inaktiv on auto and stays out of the list.
+  # The creditor is the Konto, so the leg is +amount for "D", -amount for "C".
   before_all do
-    {"700101" => "active", "700102" => "deactivated", "700103" => nil, "700104" => "active"}.each do |number, status|
+    {"700101" => "active", "700102" => "deactivated", "700103" => nil, "700104" => "active",
+     "700105" => "deactivated"}.each do |number, status|
       WsjrdpPersonalAccount.create!(number: number, name: "Kreditor #{number}", account_kind: "CREDITOR",
-        moss_status: status)
+        moss_status: status, visibility: %w[700102 700103].include?(number) ? "visible" : "auto")
     end
     [["700101", 100, "D"], ["700101", 70, "C"], ["700102", 50, "C"]].each do |number, amount, debit_credit|
       DatevBooking.create!(buchungs_guid: SecureRandom.uuid, account_number: number, account_kind: "CREDITOR",
@@ -41,7 +43,7 @@ describe Fin::PersonalAccountsController do
   def unit_budget(number) = WsjrdpPersonalAccount.find_by(number: number).is_unit_budget
 
   describe "GET index" do
-    it "lists every Kreditor by number and counts their bookings" do
+    it "lists the Kreditoren by number, not the inaktiv one on auto, and counts their bookings" do
       get :index
 
       expect(listed).to eq(%w[700101 700102 700103 700104])
@@ -110,6 +112,15 @@ describe Fin::PersonalAccountsController do
       expect(assigns(:account).number).to eq("799999")
     end
 
+    it "routes a number and an id to the same page" do
+      aggregate_failures do
+        expect(get: "/fin/bookkeeping/personal_accounts/7001a").to route_to(controller: "fin/personal_accounts",
+          action: "show", number: "7001a")
+        expect(patch: "/fin/bookkeeping/personal_accounts/by_id/5").to route_to(controller: "fin/personal_accounts",
+          action: "update", id: "5")
+      end
+    end
+
     it "lets the read tier read" do
       sign_in(reader)
       get :show, params: {number: "700101"}
@@ -118,12 +129,16 @@ describe Fin::PersonalAccountsController do
     end
   end
 
-  describe "the Unit-Budget flag" do
-    it "flips and goes on to the reading page" do
-      patch :update, params: {number: "700101", wsjrdp_personal_account: {is_unit_budget: "false", name: "Neu"}}
+  describe "editing the fields Hitobito owns" do
+    it "saves them, not the imported name, and goes on to the reading page" do
+      patch :update, params: {number: "700101", wsjrdp_personal_account: {
+        is_unit_budget: "false", description: "Zweck", comment: "Notiz", short_name: "Kurz",
+        aliases: ["Alt"], visibility: "hidden", name: "Neu"
+      }}
 
       expect(response).to redirect_to(personal_account_path("700101"))
       expect(WsjrdpPersonalAccount.find_by(number: "700101")).to have_attributes(is_unit_budget: false,
+        description: "Zweck", comment: "Notiz", short_name: "Kurz", aliases: ["Alt"], visibility: "hidden",
         name: "Kreditor 700101")
     end
 
@@ -148,6 +163,14 @@ describe Fin::PersonalAccountsController do
       expect { patch :update, params: {number: "700101", wsjrdp_personal_account: {is_unit_budget: "false"}} }
         .to raise_error(CanCan::AccessDenied)
       expect(unit_budget("700101")).to be true
+    end
+
+    it "saves by id and goes on to the reading page" do
+      patch :update, params: {id: WsjrdpPersonalAccount.find_by(number: "700101").id,
+                              wsjrdp_personal_account: {is_unit_budget: "false"}}
+
+      expect(response).to redirect_to(personal_account_path("700101"))
+      expect(unit_budget("700101")).to be false
     end
 
     it "has no edit page for a number without master data" do
