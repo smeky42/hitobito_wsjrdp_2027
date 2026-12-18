@@ -21,8 +21,8 @@
     - t.rows   personal_accounts, id: "supplier"
     - t.columns kreditoren_columns, menu: true
     - t.row_key { |a| a.number }
-    - t.detail_page { |a| personal_account_path(a.number) }
-    - t.detail_src { |a| personal_account_path(a.number) }
+    - t.detail_page { |a| personal_account_page_path(a) }
+    - t.detail_src { |a| personal_account_page_path(a) }
     - t.paging  per_options: [10, 25, 50, 100, :all]
     - t.filter  apply_url: apply_personal_accounts_path
 

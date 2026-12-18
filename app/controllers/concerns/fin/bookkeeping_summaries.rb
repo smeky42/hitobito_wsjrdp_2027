@@ -51,7 +51,8 @@ module Fin::BookkeepingSummaries
 
   # The bookings table embedded in one item's detail (prefix "b"). It remembers
   # per ITEM (D2 -- two cost centers keep separate column/sort memory), which is
-  # what `row_param` keys: the path segment identifying one item.
+  # what `row_param` keys: the path segment identifying one item, or a lambda
+  # run on the controller.
   #
   # `nested: true` says that this table sits inside a SUMMARY LIST's detail row:
   # it then inherits the nesting depth that list put into the detail's frame URL,
@@ -65,7 +66,7 @@ module Fin::BookkeepingSummaries
                sort: {hidden: [["booking_date", "desc"]]},
                cols: {default: Fin::DatevBookingsColumns.default_keys},
                per_page: {default: CONDENSED_DEFAULT_PER},
-               store_key: -> { "#{controller_path}##{action_name}:#{params[row_param]}" }}
+               store_key: -> { "#{controller_path}##{action_name}:#{item_row_key(row_param)}" }}
     return options unless nested
 
     options.merge(level: {default: -> { summary_table_state.level }})
@@ -76,6 +77,10 @@ module Fin::BookkeepingSummaries
   end
 
   private
+
+  def item_row_key(row_param)
+    row_param.respond_to?(:call) ? instance_exec(&row_param) : params[row_param]
+  end
 
   # The detail views are shown both as a full page (the "Detailseite" link of
   # the detail row's header line) and lazy-loaded into

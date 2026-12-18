@@ -276,3 +276,32 @@ each at the field its pointer names. An uncertain address only warns.
   successful or unclear attempt stops further ones for the person until
   someone has looked; a refused one does not, nor one that broke off in
   Hitobito before the call.
+
+## Page URLs
+
+A Kreditor's page has two URLs, both answered directly by the same
+controller:
+
+- `/fin/bookkeeping/personal_accounts/:number` for a number of letters and
+  digits only. This also works for a number without master data.
+- `/fin/bookkeeping/personal_accounts/by_id/:id` for any other number, such
+  as `~<moss-uuid>`.
+
+Links are built with `personal_account_page_path` (and
+`edit_personal_account_page_path`), which picks the number form when it can.
+An unsaved account whose number does not fit has no page URL.
+
+## Visibility in the list
+
+The Kreditoren list shows a Kreditor set to "immer anzeigen", never one set to
+"ausblenden", and one on "automatisch" while it is active in Moss. A Kreditor
+the list leaves out is not found by its name search either; its own page stays
+reachable.
+
+## Aliases
+
+A Sachkonto and a Kreditor may carry aliases, entered one by one on the edit
+page. An alias that is also the name, short name or alias of another
+Sachkonto or Kreditor -- or this account's own name -- is warned about while
+typed and on the reading page; it is not refused. Case and repeated spaces do
+not count.

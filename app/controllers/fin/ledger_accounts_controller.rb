@@ -117,11 +117,10 @@ class Fin::LedgerAccountsController < Fin::FinController
     authorize!(:show, WsjrdpLedgerAccount)
   end
 
-  # The one field of a Sachkonto Hitobito owns: whether a booking on it belongs
-  # to a unit's budget. Everything else on the record comes from the DATEV or the
-  # Moss export and is rewritten by the next import.
+  # The fields of a Sachkonto Hitobito owns. Everything else on the record comes
+  # from the DATEV or the Moss export and is rewritten by the next import.
   def account_params
-    params.require(:wsjrdp_ledger_account).permit(:is_unit_budget)
+    params.require(:wsjrdp_ledger_account).permit(:is_unit_budget, :visibility, :description, :comment, aliases: [])
   end
 
   def detail_format_context

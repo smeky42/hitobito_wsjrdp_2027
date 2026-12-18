@@ -59,6 +59,10 @@ module Fin::CostCentersHelper
     fin_unit_cost_center_label(cost_center.is_unit_cost_center)
   end
 
+  def fin_format_wsjrdp_cost_center_visibility(cost_center)
+    fin_account_visibility_label(cost_center.visibility)
+  end
+
   # The views of the Kostenstellen list (WsjrdpCostCenter::VIEWS): the label of
   # its segment, the words under a detail's "Buchungen" heading, and the
   # bookings filter attribute its "open in the bookings view" link uses.

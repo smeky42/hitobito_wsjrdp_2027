@@ -19,6 +19,8 @@ class WsjrdpCostCenter < ActiveRecord::Base
   belongs_to :manager, class_name: "Person", optional: true,
     foreign_key: :manager_person_id, inverse_of: :managed_cost_centers
 
+  include WsjrdpListVisibility
+
   validates :number, presence: true, uniqueness: true
 
   # The sub cost centers below this cost center, linked by its number (there is

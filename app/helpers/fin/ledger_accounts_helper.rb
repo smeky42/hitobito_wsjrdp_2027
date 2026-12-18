@@ -33,4 +33,10 @@ module Fin::LedgerAccountsHelper
   def fin_format_wsjrdp_ledger_account_is_unit_budget(account)
     account_unit_budget_label(account.is_unit_budget)
   end
+
+  def fin_format_wsjrdp_ledger_account_aliases(account) = fin_account_aliases_value(account)
+
+  def fin_format_wsjrdp_ledger_account_visibility(account)
+    fin_account_visibility_label(account.visibility)
+  end
 end

@@ -44,7 +44,7 @@ module MossSupplierHelper
   # Links to the creditors that stand for the person; nil where there is none.
   def person_personal_account_links(person)
     links = WsjrdpPersonalAccount.representing(person).map do |account|
-      link_to(account.to_s, personal_account_path(account.number))
+      link_to(account.to_s, personal_account_page_path(account))
     end
     safe_join(links, ", ").presence
   end

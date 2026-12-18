@@ -12,7 +12,7 @@
 - holder = record&.content&.dig("account_holder")
 .alert.alert-success.mt-2.mb-2.py-2
   %div= record&.content&.dig("message") || "Kreditor #{account} in Moss angelegt und mit der Person verknüpft."
-  = link_to "Kreditor #{account.number} öffnen", personal_account_path(account.number)
+  = link_to "Kreditor #{account.number} öffnen", personal_account_page_path(account)
   ·
   = link_to "Seite neu laden", origin_path
 .alert.alert-warning.mb-2.py-2

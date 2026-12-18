@@ -12,7 +12,7 @@
 .alert.mt-2.mb-2.py-2{class: css.fetch(result.outcome, "alert-warning")}
   %div= result.message
   - if result.account
-    = link_to "Kreditor #{result.account.number} öffnen", personal_account_path(result.account.number)
+    = link_to "Kreditor #{result.account.number} öffnen", personal_account_page_path(result.account)
     ·
   = link_to "Seite neu laden", origin_path
   - if result.record

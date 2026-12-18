@@ -46,6 +46,6 @@ module Fin::MossTeamsHelper
     label = [account.number, account.name].compact_blank.join(" ")
     return label unless can?(:show, account)
 
-    moss_org_link(label, personal_account_path(account.number))
+    moss_org_link(label, personal_account_page_path(account))
   end
 end

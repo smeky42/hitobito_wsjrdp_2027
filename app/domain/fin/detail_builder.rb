@@ -165,15 +165,15 @@ class Fin::DetailBuilder
     nil
   end
 
-  # One entries block of the open #raw_data area, over one jsonb column: its
-  # entries as monospace `key: value` lines, keys verbatim as the export wrote
-  # them. `also:` appends regular columns to the block, keyed by their column
-  # name; `exclude:` names keys of the source the block leaves out, compared
-  # verbatim against its keys.
+  # One entries block of the open #raw_data area, over one jsonb column (or
+  # none, for a record without one): its entries as monospace `key: value`
+  # lines, keys verbatim as the export wrote them. `also:` appends regular
+  # columns to the block, keyed by their column name; `exclude:` names keys of
+  # the source the block leaves out, compared verbatim against its keys.
   def raw_entries(source, title:, also: [], exclude: [], blank: :hide)
     raise ArgumentError, "d.raw_entries belongs inside d.raw_data" unless @open_raw
 
-    @open_raw.items << RawEntries.new(source: source.to_sym, title: title,
+    @open_raw.items << RawEntries.new(source: source&.to_sym, title: title,
       also: Array(also).map(&:to_sym), exclude: Array(exclude).map(&:to_s),
       blank: check_blank(blank))
     nil

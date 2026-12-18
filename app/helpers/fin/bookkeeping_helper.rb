@@ -195,6 +195,55 @@ module Fin::BookkeepingHelper
   # and the Kreditoren detail.
   def fin_account_unit_budget_options = [["ja", "true"], ["nein", "false"]]
 
+  def fin_account_description_help = "Für alle sichtbar, die dieses Konto sehen."
+
+  def fin_account_comment_help = "Nur sichtbar für Personen mit Finanz-Schreibrechten."
+
+  FIN_ACCOUNT_VISIBILITIES = {"auto" => "automatisch", "visible" => "immer anzeigen",
+                              "hidden" => "ausblenden"}.freeze
+
+  def fin_account_visibility_label(value) = FIN_ACCOUNT_VISIBILITIES.fetch(value.to_s, value)
+
+  def fin_account_visibility_options = FIN_ACCOUNT_VISIBILITIES.map { |value, label| [label, value] }
+
+  def fin_account_visibility_help(record, auto_rule, editing)
+    if editing then "Bei „automatisch“: #{auto_rule}"
+    elsif record.visibility == "auto" then auto_rule.upcase_first
+    end
+  end
+
+  # The aliases of a Sachkonto or Kreditor, each with the other accounts it
+  # names as well.
+  def fin_account_aliases_value(account)
+    return nil if account.aliases.blank?
+
+    clashes = Fin::AccountNames.clashes(account)
+    return account.aliases.join(", ") if clashes.empty?
+
+    safe_join([account.aliases.join(", "), fin_account_alias_clashes(clashes)])
+  end
+
+  # Chips, one per alias, warned about while typed when another account goes
+  # by the same name.
+  def fin_account_aliases_input(f, _row)
+    id = "#{f.object_name}_aliases"
+    safe_join([
+      render("shared/wsjrdp/tag_select_js"),
+      render("fin/shared/account_aliases_js"),
+      wsjrdp_tag_select("#{f.object_name}[aliases][]", [], f.object.aliases, create: "\\S", id: id,
+        placeholder: "Alias eingeben, mit Enter übernehmen"),
+      content_tag(:script, Fin::AccountNames.index(except: f.object).to_json.html_safe,
+        type: "application/json", id: "#{id}_names"),
+      content_tag(:div, "", data: {fin_alias_clashes: id})
+    ])
+  end
+
+  def fin_account_alias_clashes(clashes)
+    content_tag(:div, class: "alert alert-warning py-1 px-2 mt-1 mb-0 small") do
+      safe_join(clashes.map { |text, places| content_tag(:div, "„#{text}“ heißt auch: #{places.join(", ")}") })
+    end
+  end
+
   # Pairs each described column with its cell. `cells` is keyed by column key and
   # is fetched, so a column without a cell (or a cell without a column) raises
   # here instead of rendering an empty table cell.

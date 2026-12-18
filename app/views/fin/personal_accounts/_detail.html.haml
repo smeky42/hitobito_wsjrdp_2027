@@ -26,9 +26,10 @@
 -#          edit_url:   the edit page the reading page's "Bearbeiten" points at
 -#          cancel_url: the reading page the edit page's "Abbrechen" returns to
 -#
--#  Unit-Budget is the one field of a Kreditor Hitobito owns: whether a booking
--#  on this account belongs to a unit's budget. It is read everywhere and
--#  editable for the write tier, which is what the edit page is for.
+-#  Short name, aliases, Unit-Budget, visibility, description, comment and the
+-#  represented person are the fields of a Kreditor Hitobito owns.
+-#  The write tier edits them on the edit page. Comment and visibility are
+-#  shown to the write tier only.
 - editing = local_assigns.fetch(:editing, nil)
 - form_url = local_assigns.fetch(:form_url, nil)
 = render "shared/wsjrdp/moss_status_styles"
@@ -37,21 +38,30 @@
   - d.header back: (return_path || personal_accounts_path),
       back_label: (return_path ? t("global.button.back") : "Zurück zu Kreditoren"),
       label: "Kreditor #{account.number}", title: account.name
-  - d.attrs :name, :short_name, :aliases, :moss_status
-  - d.attrs :is_unit_budget,
-      is_unit_budget: {input: :select, options: fin_account_unit_budget_options,
-                       editable: can?(:update, WsjrdpPersonalAccount)}
+  - may_edit = can?(:update, WsjrdpPersonalAccount)
+  - d.attrs :name, :short_name, :aliases, :moss_status,
+      short_name: {editable: may_edit, input: :text},
+      aliases: {editable: may_edit, input: :helper, options: :fin_account_aliases_input}
+  - d.attrs :description, :comment,
+      description: {input: :textarea, editable: may_edit, help: (fin_account_description_help if editing)},
+      comment: {input: :textarea, editable: may_edit, hide: !may_edit, help: fin_account_comment_help}
+  - d.attrs :is_unit_budget, :visibility,
+      is_unit_budget: {input: :select, options: fin_account_unit_budget_options, editable: may_edit},
+      visibility: {input: :select, options: fin_account_visibility_options, editable: may_edit, hide: !may_edit,
+                   help: fin_account_visibility_help(account, "steht in der Kreditoren-Liste und wird dort per Name gefunden, solange der Kreditor in Moss aktiv ist.", editing)}
   - d.attrs :moss_account_holder_name, :iban, :bic, :moss_vat_id,
       :moss_default_payment_method, :address,
       iban: {blank: :unset}, bic: {blank: :unset}
   - d.attrs :moss_default_ledger_account_number, :moss_default_cost_center_number,
       :moss_default_sphere_number, :moss_default_team_name, blank: :unset
-  - d.attrs :description, :comment, :represented_person,
-      represented_person: {editable: can?(:update, WsjrdpPersonalAccount), input: :helper,
+  - d.attrs :represented_person,
+      represented_person: {editable: may_edit, input: :helper,
                            options: :fin_personal_account_person_input}
   - d.raw_data do
-    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten"
-    - d.raw_entries :other_moss_columns, title: "Moss Rohdaten"
+    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten",
+        also: fin_source_columns(account, "datev")
+    - d.raw_entries :other_moss_columns, title: "Moss Rohdaten",
+        also: fin_source_columns(account, "moss")
   - d.bookings supplier_bookings(account.number),
       show_all_path: bookings_filter_path([[["any_account", "in", account.number]]]),
       all_label: "In Buchungen-Ansicht öffnen"

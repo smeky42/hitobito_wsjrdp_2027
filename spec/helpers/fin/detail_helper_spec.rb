@@ -224,7 +224,7 @@ describe Fin::DetailHelper do
     it "renders no header in an embedded pane" do
       doc = with_header(embedded)
       expect(doc.at_css("h1")).to be_nil
-      expect(doc.at_css("a")).to be_nil
+      expect(doc.at_css("a[href='/fin/bookkeeping/personal_accounts']")).to be_nil
     end
   end
 
@@ -259,7 +259,7 @@ describe Fin::DetailHelper do
     end
 
     # The titles of the entries blocks; the area's own summary is no div.
-    def block_titles(doc) = doc.css("details.fin-detail-raw .fin-detail-heading").map(&:text)
+    def block_titles(doc) = doc.css("details.fin-detail-raw > div .fin-detail-heading").map(&:text)
 
     it "renders one collapsible area for the blocks declared inside it" do
       doc = two_blocks
@@ -328,6 +328,19 @@ describe Fin::DetailHelper do
       end
       raw_detail(exclude: %w[Zahlungsträger Leer])
       expect(asked).to eq(["Kurzbezeichnung"])
+    end
+
+    it "finds a source's own columns, prefixed or not, without its jsonb catch-all" do
+      columns = helper.fin_source_columns(account, "moss")
+      expect(columns).to include("moss_uuid", "default_moss_team_uuid")
+      expect(columns).not_to include("other_moss_columns", "datev_short_name")
+    end
+
+    it "lists only the also: columns of a block without a jsonb column" do
+      doc = detail(regular) do |d|
+        d.raw_data { |r| r.raw_entries nil, title: "Moss Rohdaten", also: [:datev_short_name] }
+      end
+      expect(doc.css(".text-break").map { |l| l.text.squish }).to eq(["datev_short_name: TESTKRED"])
     end
 
     it "appends the also: columns, keyed by their column name" do
