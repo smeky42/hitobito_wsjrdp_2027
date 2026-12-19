@@ -42,8 +42,8 @@ module Wsjrdp::Sync::MossApi
       address = record["address"] || {}
       {account_kind: "CREDITOR", moss_default_currency: text(record["currency"]), moss_vat_id: text(record["vatIdNo"]),
        iban: text(record["iban"]), bic: text(record["bic"]), moss_default_payment_method: text(record["defaultPaymentMethod"]),
-       street: text(address["streetAddress"]), post_code: text(address["postCode"]), city: text(address["city"]),
-       country: text(address["country"]),
+       street: text(address["streetAddress"]), address_second_line: text(address["addressLine2"]),
+       post_code: text(address["postCode"]), city: text(address["city"]), country: text(address["country"]),
        default_moss_team_uuid: record["defaultTeamId"], moss_default_team_name: team_names[record["defaultTeamId"]],
        default_moss_expense_account_uuid: record["defaultExpenseAccountId"],
        moss_default_ledger_account_number: references[LedgerAccounts][record["defaultExpenseAccountId"]],

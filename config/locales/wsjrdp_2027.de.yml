@@ -1007,6 +1007,8 @@ de:
         represented_person: Vertretene Person
         moss_status: Moss Status
         moss_account_holder_name: Kontoinhaber
+        moss_type: Moss-Typ
+        other_moss_columns: Weitere Moss-Spalten
         iban: IBAN
         bic: BIC
         moss_vat_id: USt-IdNr.
@@ -2864,6 +2866,8 @@ de:
           _label: "Moss CSV"
           users:
             _label: "Benutzer"
+          suppliers:
+            _label: "Lieferanten (Kreditoren)"
       # What a run synchronises (WsjrdpSyncRun#source).
       sources:
         moss_api: "Moss API"
@@ -2953,6 +2957,12 @@ de:
         several_moss_users: "mehrere Moss-Benutzer"
         invalid_bank_account: "Bankverbindung unklar"
         moss_user_with_other_email: "Moss-Benutzer mit anderer E-Mail"
+        csv_invalid_number: "Nummer passt nicht"
+        csv_duplicate_number: "Nummer doppelt"
+        supplier_not_looked_up: "nicht nachgeschlagen"
+        no_moss_supplier: "kein Moss-Lieferant"
+        several_moss_suppliers: "mehrere Moss-Lieferanten"
+        moss_supplier_with_other_number: "Moss-Lieferant mit anderer Nummer"
       # Why a Moss record does not fit its row (number_conflict).
       conflicts:
         duplicate_number: "Nummer zweimal in Moss"
@@ -2990,16 +3000,17 @@ de:
           invalid_filename: "Dateiname nicht erlaubt: %{files}."
       moss_csv:
         choose: "Exporte aus Moss hochladen"
-        known: "Diese Exporte werden erkannt, mit deutscher oder englischer Kopfzeile:"
+        known: "Diese Exporte werden erkannt:"
         kinds:
-          moss_users: "Benutzerliste (users.csv)"
+          moss_users: "Benutzerliste (users.csv), deutsche oder englische Kopfzeile"
+          moss_suppliers: "Lieferantenliste (suppliers.csv), nur englische Kopfzeile"
         files: "Dateien"
         files_hint: "Eine oder mehrere CSV-Dateien, höchstens eine je Art. Andere Dateien werden genannt und verworfen."
         drop: "Dateien hierher ziehen oder auswählen. Jede Auswahl kommt zu den gewählten Dateien dazu; im Dialog lassen sich mit Strg- oder ⌘-Klick mehrere auf einmal wählen."
         remove_file: "entfernen"
         account: "Moss-Zugang zum Nachschlagen"
         no_account: "ohne Moss-API"
-        account_hint: "Nur für Benutzer, die es in Hitobito noch nicht gibt: Hitobito liest sie dann aus der Moss-API, nur lesend."
+        account_hint: "Nur für Benutzer und Lieferanten, die es in Hitobito noch nicht gibt: Hitobito liest sie dann aus der Moss-API, nur lesend."
         upload: "Hochladen und Vorschau zeigen"
         uploading: "Lade hoch …"
         no_file: "Keine Datei gewählt."
@@ -3125,6 +3136,24 @@ de:
         moss_user_with_other_email:
           one: "1 Benutzer steht in Hitobito schon mit einer anderen E-Mail. Er wird nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
           other: "%{count} Benutzer stehen in Hitobito schon mit einer anderen E-Mail. Sie werden nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
+        csv_invalid_number:
+          one: "1 Zeile hat keine gültige Kreditorennummer; sie wird übergangen."
+          other: "%{count} Zeilen haben keine gültige Kreditorennummer; sie werden übergangen."
+        csv_duplicate_number:
+          one: "1 Nummer steht mehrmals in der Datei; nur die erste Zeile zählt."
+          other: "%{count} Nummern stehen mehrmals in der Datei; nur die jeweils erste Zeile zählt."
+        supplier_not_looked_up:
+          one: "1 Lieferant ist nicht in Hitobito. Ohne gewählten Moss-Zugang wurde er nicht in Moss nachgeschlagen und wird nicht angelegt."
+          other: "%{count} Lieferanten sind nicht in Hitobito. Ohne gewählten Moss-Zugang wurden sie nicht in Moss nachgeschlagen und werden nicht angelegt."
+        no_moss_supplier:
+          one: "1 Lieferant ist nicht in Hitobito, und Moss kennt keinen Lieferanten mit dieser Nummer. Er wird nicht angelegt."
+          other: "%{count} Lieferanten sind nicht in Hitobito, und Moss kennt keinen Lieferanten mit ihrer Nummer. Sie werden nicht angelegt."
+        several_moss_suppliers:
+          one: "1 Lieferant ist nicht in Hitobito, und Moss kennt mehrere Lieferanten mit dieser Nummer. Er wird nicht angelegt."
+          other: "%{count} Lieferanten sind nicht in Hitobito, und Moss kennt mehrere Lieferanten mit ihrer Nummer. Sie werden nicht angelegt."
+        moss_supplier_with_other_number:
+          one: "1 Lieferant steht in Hitobito schon unter einer anderen Nummer. Er wird nicht angelegt; bitte in Moss oder Hitobito klären."
+          other: "%{count} Lieferanten stehen in Hitobito schon unter einer anderen Nummer. Sie werden nicht angelegt; bitte in Moss oder Hitobito klären."
         invalid_bank_account:
           one: "1 Zeile hat bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."
           other: "%{count} Zeilen haben bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."

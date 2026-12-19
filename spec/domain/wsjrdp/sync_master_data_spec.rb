@@ -80,7 +80,7 @@ describe "Wsjrdp::Sync master data" do
       default_moss_vat_rate_uuid: "f2000000-0000-4000-8000-000000000019", moss_type: nil)
     matched = WsjrdpPersonalAccount.find_by!(number: "700043")
     expect(matched).to have_attributes(moss_uuid: "5a000000-0000-4000-8000-000000700043", iban: "DE02120300000000202051",
-      city: "Stuttgart", moss_account_holder_name: "VUJ e.V.", moss_type: "COMPANY",
+      address_second_line: "Hinterhaus", city: "Stuttgart", moss_account_holder_name: "VUJ e.V.", moss_type: "COMPANY",
       datev_nummer_fremdsystem: "5a000000-0000-4")
     expect(MossPaymentTerm.sole).to have_attributes(net_due_days: 14, lines: [include("discountPercentage" => 2.0)])
     expect(MossTaxRate.sole).to have_attributes(rate: 19, reverse_charge: false, tax_type: "VAT")

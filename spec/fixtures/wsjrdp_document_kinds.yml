@@ -152,3 +152,16 @@ sync_upload_moss_users:
   deletable_by: []
   role_rules: []
   position: 200
+
+# Created by hand, not by a migration.
+sync_upload_moss_suppliers:
+  subject_type: WsjrdpSyncRun
+  key: sync_upload
+  secondary_key: moss_suppliers
+  label: "Moss-Export: Lieferantenliste"
+  description: "Hochgeladen in einen Lauf der Synchronisation (Moss CSV)."
+  readable_by: ["finance"]
+  writable_by: []
+  deletable_by: []
+  role_rules: []
+  position: 210

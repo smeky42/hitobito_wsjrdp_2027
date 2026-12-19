@@ -18,6 +18,13 @@ module Wsjrdp::MossCsv::Kinds
       "team" => {titles: %w[team Team], required: true},
       "role" => {titles: %w[role Rolle], required: true},
       "bank_account" => {titles: %w[Bankverbindung], required: false}
+    }),
+    Wsjrdp::MossCsv::Kind.build(:moss_suppliers, {
+      "number" => {titles: ["Supplier Number"], required: true},
+      "name" => {titles: ["Supplier Name"], required: true},
+      "account_holder_name" => {titles: ["Account Holder Name"], required: true},
+      "type" => {titles: %w[Type], required: true},
+      "verifier" => {titles: %w[Verifier], required: false}
     })
   ].freeze
 

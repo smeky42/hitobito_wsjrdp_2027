@@ -48,6 +48,7 @@ More than one match is an error.
 | Kind | Required fields | Optional fields |
 | --- | --- | --- |
 | `moss_users` | `name`, `status`, `email`, `phone`, `team`, `role` | `bank_account` (`Bankverbindung`, German export only) |
+| `moss_suppliers` | `number`, `name`, `account_holder_name`, `type` (English titles only) | `verifier` |
 
 Values stay text as Moss wrote them (`ACTIVE`, `TEAMLEAD USER`, `Ja`).
 What they mean is decided by the sync part that uses the file.

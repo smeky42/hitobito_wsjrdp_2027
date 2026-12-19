@@ -54,7 +54,7 @@ describe DocumentManagement::DocumentKindsController, type: :controller do
 
     labels = controller.send(:kinds).page.map(&:label)
     expect(labels.first).to eq("Vertrag (Anmeldung)")
-    expect(labels.last(2)).to eq(["SEPA-Mandat", "Moss-Export: Benutzerliste"])
+    expect(labels.last(2)).to eq(["Moss-Export: Benutzerliste", "Moss-Export: Lieferantenliste"])
   end
 
   it "answers a row's frame with the form alone, saving back to the list it was opened in" do
