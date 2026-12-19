@@ -15,20 +15,26 @@ module Wsjrdp2027
   #   (Wsjrdp2027::DocumentAccess); the finance tiers mean something for
   #   every kind.
   #
-  # Only Person is a kind so far; a document of another subject is refused
-  # (WsjrdpDocument validates subject_type). A new kind also needs what
+  # - temporary: whether its documents may be temporary, and so be deleted
+  #   with their files.
+  #
+  # A document of another subject is refused (WsjrdpDocument validates
+  # subject_type). A new kind also needs what
   # Person#soft_delete_wsjrdp_documents does for a person: hide its documents
   # when the subject is destroyed. Its subject_id must stay a non-negative
   # integer, as the file name holds it (Wsjrdp2027::DocumentFilename).
   module DocumentSubjects
-    Kind = Data.define(:type, :folder, :entries) do
+    Kind = Data.define(:type, :folder, :entries, :temporary) do
       def folder_for(subject_id) = format(folder, id: Integer(subject_id))
     end
 
     # The folder of a person is the one of the registration uploads; it holds
-    # files of every type, not only PDFs.
+    # files of every type, not only PDFs. A run of the Synchronisation keeps
+    # the files it was started with; deleting the run deletes them.
     KINDS = {
-      "Person" => Kind.new(type: "Person", folder: "person/pdf/%<id>d", entries: %w[person log update])
+      "Person" => Kind.new(type: "Person", folder: "person/pdf/%<id>d", entries: %w[person log update],
+        temporary: false),
+      "WsjrdpSyncRun" => Kind.new(type: "WsjrdpSyncRun", folder: "sync/run/%<id>d", entries: [], temporary: true)
     }.freeze
 
     module_function

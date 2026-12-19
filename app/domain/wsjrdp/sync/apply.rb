@@ -24,9 +24,12 @@ module Wsjrdp::Sync
     # Another run already wrote the part with data fetched later.
     class NewerWritten < StandardError; end
 
-    def initialize(run, actor:, confirmed:, warnings_confirmed:, now: Time.current)
+    # expected_digest: the run's plan_digest as the caller saw it; the run is
+    # refused if its plans have changed since.
+    def initialize(run, actor:, confirmed:, warnings_confirmed:, expected_digest: nil, now: Time.current)
       @run = run
       @actor = actor
+      @expected_digest = expected_digest
       @confirmed = confirmed
       @warnings_confirmed = warnings_confirmed
       @now = now
@@ -38,10 +41,12 @@ module Wsjrdp::Sync
       error = nil
       begin
         Timing.record(@run, "apply") { status = write_parts }
+      rescue Superseded
+        return @run
       rescue => e # never leave the run "applying"
         error = Wsjrdp::Sync.error_text(e)
       end
-      @run.update!(status: status, error_message: error, finished_at: (Time.current unless status == WsjrdpSyncRun::STOPPED),
+      finish(status: status, error_message: error, finished_at: (Time.current unless status == WsjrdpSyncRun::STOPPED),
         stats: Stats.sum(@run.parts.reload.map(&:modified_rows)).to_stats)
       @run
     end
@@ -51,13 +56,24 @@ module Wsjrdp::Sync
     # Takes the run for this request, or refuses.
     def claim
       @run.with_lock do
+        raise Refused, :dry_run if @run.dry_run?
         raise Refused, :not_open unless @run.open?
         raise Refused, :not_confirmed unless @confirmed
+        raise Refused, :changed if @expected_digest && @expected_digest != @run.plan_digest
         warnings = @run.warnings?
         raise Refused, :warnings_not_confirmed if warnings && !@warnings_confirmed
 
         @run.update!(status: WsjrdpSyncRun::APPLYING, confirmed_by: @actor, confirmed_at: @now,
+          progress_deadline_at: Deadline.from,
           **(warnings ? {warnings_confirmed_by: @actor, warnings_confirmed_at: @now} : {}))
+      end
+    end
+
+    # Only while the run is still this request's: a cancel or delete wins.
+    def finish(**attributes)
+      WsjrdpSyncRun.transaction do
+        status = WsjrdpSyncRun.lock.where(id: @run.id).pick(:status)
+        @run.update!(**attributes) if status == WsjrdpSyncRun::APPLYING
       end
     end
 
@@ -81,7 +97,7 @@ module Wsjrdp::Sync
           next skip(part, blocked) if part.part_class.depends_on.any? { |key| blocked.include?(key) }
           return WsjrdpSyncRun::STOPPED unless write(part, context)
 
-          @run.touch # progress: Cancel judges a run stuck by updated_at
+          Deadline.progress(@run)
         end
       end
       done = @run.parts.reload.all? { |part| part.status == WsjrdpSyncRunPart::APPLIED }
@@ -100,6 +116,7 @@ module Wsjrdp::Sync
           data = context.data_of(part.part_key) || raise(Files::Missing, "the files of the part are gone")
           plan = handler.plan(data)
           if plan.digest == part.plan_digest
+            @run.make_permanent!(while_status: WsjrdpSyncRun::APPLYING)
             stats = handler.apply(data, plan)
             part.update!(status: WsjrdpSyncRunPart::APPLIED, applied_at: Time.current, error_message: nil, stats: stats.to_stats)
           else
@@ -114,6 +131,8 @@ module Wsjrdp::Sync
       part.save! # the timing
       handler.applied
       true
+    rescue Superseded
+      raise
     rescue => e
       Rails.logger.error("sync part #{part.part_key} of run #{@run.id} failed: #{e.class}: #{e.message}")
       part.update!(status: WsjrdpSyncRunPart::FAILED,

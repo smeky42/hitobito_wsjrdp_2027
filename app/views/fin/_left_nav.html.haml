@@ -28,8 +28,8 @@
   = nav t("fin.nav.accounting"), bookkeeping_path, %w[fin/bookkeeping]
   = nav t("fin.nav.reconciliation"), reconciliation_path, %w[fin/reconciliation]
   = nav t("fin.nav.controlling"), controlling_path, %w[fin/controlling]
-  -# Writes data from Moss: Admin and the manage tier only.
-  - if can?(:configure_finance, Group)
+  -# Writes data from Moss: the write tier and up.
+  - if can?(:import_finance, Group)
     = nav t("fin.nav.sync"), fin_sync_path, %w[fin/sync]
   -# The area configures the Finanzen section itself, so only Admin and the
   -# manage tier see it (Wsjrdp2027::GroupAbility -> :configure_finance) --

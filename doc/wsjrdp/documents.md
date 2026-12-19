@@ -20,8 +20,10 @@ upload root, next to the registration uploads; there is no ActiveStorage.
 
 A document belongs to a subject (`subject_type`, `subject_id`). The register
 `Wsjrdp2027::DocumentSubjects` names the kinds of subject and per kind its
-folder and the access entries that mean something for it. Only `Person` is a
-kind; a document of another subject is refused.
+folder, the access entries that mean something for it and whether its
+documents may be temporary. The kinds are `Person` and `WsjrdpSyncRun` (the
+files a run of the Synchronisation was started with, doc/fin/sync.md); a
+document of another subject is refused.
 
 A new kind needs:
 
@@ -59,7 +61,12 @@ it.
   split up. The replacement takes the keys and lists of the document it
   replaces.
 - Hiding sets `deleted` and `deleted_at` (`DocumentStore.hide!`); the file
-  stays. Nothing deletes files.
+  stays.
+- `retention` is `permanent` (the default) or `temporary`. Only a subject
+  kind that allows it has temporary documents (`WsjrdpSyncRun`). Only
+  `DocumentStore.delete_temporary!` deletes files: those of temporary
+  documents and their derivations, then the rows. It refuses a permanent
+  document. Nothing else deletes files.
 - A derivation (`derived_from_id`, `derivation_key`, e.g. a preview) takes the
   subject and keys of its original and is deleted with it.
 
@@ -168,7 +175,8 @@ the root (`relative_storage_file_path`, unique) and the full path it was
 written to (`absolute_storage_file_path`).
 
 The folder of a person is `person/pdf/<id>/`, the folder of the registration
-uploads. It holds files of every type, not only PDFs.
+uploads. It holds files of every type, not only PDFs. The folder of a run of
+the Synchronisation is `sync/run/<id>/`; deleting the run deletes it.
 
 ## File names
 

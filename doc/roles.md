@@ -333,6 +333,12 @@ its own `authorize!`. The views ask the same question before they
 render a control: `can?(:update, …)`, and `#permitted_attrs` answers
 `[]` without the write tier.
 
+`:import_finance` on `Group` (class side, `if_finance_write`) opens the
+Synchronisation (`/fin/sync`): from the write tier up, the external
+`FinanceAccountant` included. A service token gets it with `finance:write`,
+capped by its acting person. `:configure_finance` (below) stays Admin and
+the manage tier only.
+
 ### Finance on a group's page
 
 A group's page carries a "Finanzen" tab with its own sub-tabs. Two actions on

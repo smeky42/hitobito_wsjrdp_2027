@@ -4,5 +4,30 @@
 -#  Affero General Public License version 3 or later.
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  Moss CSV: upload exports, preview them as a run, and the runs of this
+-#  source.
+- scope = "fin.sync.moss_csv"
+- account_keys = Wsjrdp::Sync::MossCsv.account_keys
 
 #main
+  %h2.h4= t("#{scope}.choose")
+  %p= t("#{scope}.known")
+  %ul.ps-4
+    - Wsjrdp::MossCsv::Kinds::ALL.each do |kind|
+      %li= fin_sync_kind_label(kind.key)
+  = form_tag(fin_sync_moss_csv_runs_path, multipart: true, id: "sync-upload") do
+    = render("fin/sync/file_drop", name: "files[]", id: "files", accept: ".csv,text/csv",
+      label: t("#{scope}.files"), hint: t("#{scope}.files_hint"))
+    .mb-3
+      = label_tag(:account_key, t("#{scope}.account"), class: "form-label")
+      = select_tag(:account_key, options_for_select([[t("#{scope}.no_account"), ""]] + account_keys, account_keys.first),
+        class: "form-select form-select-sm w-auto mw-100")
+      %p.form-text= t("#{scope}.account_hint")
+    .form-check.mb-3
+      = check_box_tag(:dry_run, "1", false, class: "form-check-input")
+      = label_tag(:dry_run, t("fin.sync.dry_run"), class: "form-check-label")
+    = submit_tag(t("#{scope}.upload"), class: "btn btn-primary btn-sm", id: "sync-upload-submit",
+      data: {disable_with: t("#{scope}.uploading")})
+  %h2.h4.mt-4= t("fin.sync.runs.title")
+  = render("fin/sync/runs", rows: sync_runs(Wsjrdp::Sync::MossCsv::KIND))

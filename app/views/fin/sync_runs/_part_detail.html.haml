@@ -40,10 +40,14 @@
       - t.detail { |row, ctx| render("fin/sync_runs/change_detail", row: row, fields: fields, people: people,
           records: records, model: model, ctx: Fin::AttrFormatContext.embedded(ctx)) }
       - t.paging if rows.total_count > 25
+- if (document = fin_sync_part_document(part))
+  %p.small.mb-1
+    = t("#{scope}.uploaded_file")
+    = link_to(document.filename, wsjrdp_document_path(document), class: "ms-2")
 - if part.files.any? && part.files_purged_at.nil?
   %p.small.mb-0
     = t("#{scope}.files")
     - part.files.each do |entry|
-      = link_to(entry["file"], fin_sync_moss_api_run_file_path(part.run_id, name: entry["name"]), class: "ms-2")
+      = link_to(entry["file"], fin_sync_run_file_path(part.run_id, name: entry["name"]), class: "ms-2")
 - elsif part.files_purged_at
   %p.small.text-muted.mb-0= t("#{scope}.files_purged", time: fin_sync_time(part.files_purged_at))

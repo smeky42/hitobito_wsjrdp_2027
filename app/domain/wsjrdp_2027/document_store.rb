@@ -165,6 +165,21 @@ module Wsjrdp2027
           .first
       end
 
+      # Deletes temporary documents with their files and their derivations:
+      # the files first, then the rows in one transaction. Raises
+      # ArgumentError before anything is deleted when a document is
+      # permanent. Answers how many files were deleted.
+      def delete_temporary!(documents)
+        documents = documents.to_a
+        permanent = documents.reject(&:temporary?)
+        raise ArgumentError, "documents #{permanent.map(&:id).join(", ")} are permanent" if permanent.any?
+
+        all = documents + WsjrdpDocument.where(derived_from_id: documents.map(&:id)).to_a
+        files = all.count { |document| delete_file(document) }
+        WsjrdpDocument.where(id: all.map(&:id)).delete_all
+        files
+      end
+
       # Marks a document deleted, as #hide! does, in the caller's
       # transaction and under the caller's locks (DocumentWrite).
       def mark_deleted!(document, reason: nil, by: nil)
@@ -172,6 +187,12 @@ module Wsjrdp2027
         document.update!(status: WsjrdpDocument::DELETED, deleted_at: Time.current, additional_info: info)
       end
     end
+
+    def self.delete_file(document)
+      path = path_for(document)
+      File.exist?(path).tap { FileUtils.rm_f(path) }
+    end
+    private_class_method :delete_file
 
     # Builds the document and writes io into a temporary file of its folder:
     # everything but its name and row. Refuses (RecordInvalid, TooLarge)

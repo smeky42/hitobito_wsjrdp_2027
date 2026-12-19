@@ -139,3 +139,16 @@ letter:
   deletable_by: ["log"]
   role_rules: []
   position: 100
+
+# As migration 20261219000200 inserts it.
+sync_upload_moss_users:
+  subject_type: WsjrdpSyncRun
+  key: sync_upload
+  secondary_key: moss_users
+  label: "Moss-Export: Benutzerliste"
+  description: "Hochgeladen in einen Lauf der Synchronisation (Moss CSV)."
+  readable_by: ["finance"]
+  writable_by: []
+  deletable_by: []
+  role_rules: []
+  position: 200

@@ -12,9 +12,11 @@
 -#
 -#  Locals: run (WsjrdpSyncRun)
 - scope = "fin.sync.run"
-- if run.open?
-  .mt-3
-    = form_tag(fin_sync_moss_api_run_apply_path(run), id: "sync-apply", class: "mb-2") do
+- if run.dry_run?
+  .alert.alert-secondary.mt-3= t("#{scope}.dry_run_notice")
+.mt-3
+  - if run.can_be_applied?
+    = form_tag(fin_sync_run_apply_path(run), id: "sync-apply", class: "mb-2") do
       = hidden_field_tag(:confirmed, "1")
       - if run.warnings?
         .form-check.mb-2
@@ -22,5 +24,11 @@
           = label_tag(:warnings_confirmed, t("#{scope}.warnings_confirmed"), class: "form-check-label")
       = submit_tag(t("#{scope}.#{run.status == WsjrdpSyncRun::STOPPED ? "go_on" : "apply"}"), class: "btn btn-primary btn-sm",
         data: {turbo_confirm: t("#{scope}.apply_confirm")})
-    = button_to(t("#{scope}.cancel"), fin_sync_moss_api_run_cancel_path(run), class: "btn btn-outline-secondary btn-sm",
-      form: {id: "sync-cancel", data: {turbo_confirm: t("#{scope}.cancel_confirm")}})
+  .d-flex.flex-wrap.gap-2
+    - if run.can_be_cancelled?
+      = button_to(t("#{scope}.cancel"), fin_sync_run_cancel_path(run), class: "btn btn-outline-secondary btn-sm",
+        form: {id: "sync-cancel", data: {turbo_confirm: t("#{scope}.cancel_confirm")}})
+    - if run.can_be_deleted?
+      = button_to(t("#{scope}.delete"), fin_sync_run_path(run), method: :delete,
+        class: "btn btn-outline-danger btn-sm",
+        form: {id: "sync-delete", data: {turbo_confirm: t("#{scope}.delete_confirm")}})

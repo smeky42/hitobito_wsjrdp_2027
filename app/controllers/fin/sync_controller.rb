@@ -7,9 +7,8 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# "Synchronisation" (doc/fin/sync.md): the overview and the two sources,
-# Moss API and Moss CSV. Only Admin and the manage tier may use it, because
-# it writes data from Moss into the database.
+# "Synchronisation": the overview and the two sources, Moss API and Moss CSV.
+# The write tier and up may use it (:import_finance).
 class Fin::SyncController < Fin::FinController
   include Fin::SyncTables
 
@@ -26,7 +25,7 @@ class Fin::SyncController < Fin::FinController
 
   helper_method :sync_runs
 
-  before_action { authorize!(:configure_finance, Group) }
+  before_action { authorize!(:import_finance, Group) }
 
   def index
   end
@@ -37,16 +36,18 @@ class Fin::SyncController < Fin::FinController
   def moss_csv
   end
 
-  # Deletes the files of old runs (Wsjrdp::Sync::Purge).
+  # Deletes old temporary runs and dry runs, and old files.
   def purge
-    redirect_to fin_sync_path, notice: t("fin.sync.overview.purged", count: Wsjrdp::Sync::Purge.call)
+    result = Wsjrdp::Sync::Purge.call
+    redirect_to fin_sync_path, notice: t("fin.sync.overview.purged", runs: result.runs, files: result.files)
   end
 
   private
 
   # The newest runs, of one source or all, newest first until a header sorts.
   def sync_runs(source = nil)
-    runs = WsjrdpSyncRun.newest_first.includes(:started_by, :confirmed_by, :warnings_confirmed_by, :parts).limit(RUNS_SHOWN)
+    runs = WsjrdpSyncRun.newest_first.includes(:started_by, :confirmed_by, :warnings_confirmed_by, :parts, :documents)
+      .limit(RUNS_SHOWN)
     runs = runs.where(source: source) if source
     Wsjrdp::ExpandableTableRows.new(wsjrdp_expandable_table_state(RUNS_POLICY), runs.to_a,
       sort: Fin::SyncRunsColumns::COLUMNS.sort_expressions, tiebreaker: ->(run) { -run.id })

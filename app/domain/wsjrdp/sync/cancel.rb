@@ -8,16 +8,12 @@
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 module Wsjrdp::Sync
   # Ends a run that has not finished: the parts not yet written are skipped.
-  # A run "applying" that has not moved on for STUCK (its request died; Apply
-  # touches it after each part) may be cancelled too. Returns whether it was
-  # cancelled.
+  # A starting or applying run whose request died (its progress deadline has
+  # passed) may be cancelled too. Returns whether it was cancelled.
   module Cancel
-    STUCK = 10.minutes
-
     def self.call(run)
       run.with_lock do
-        stuck = run.status == WsjrdpSyncRun::APPLYING && run.updated_at < STUCK.ago
-        if run.open? || stuck
+        if run.can_be_cancelled?
           run.parts.select(&:writable?).each { |part| part.update!(status: WsjrdpSyncRunPart::SKIPPED) }
           run.update!(status: WsjrdpSyncRun::CANCELLED, finished_at: Time.current)
         end

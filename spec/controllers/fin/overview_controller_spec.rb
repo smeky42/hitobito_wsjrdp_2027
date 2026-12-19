@@ -28,9 +28,9 @@ describe Fin::OverviewController do
 
   # The areas in the order of the left sub-navigation, by the key their texts
   # live under (fin.nav.<key>, fin.areas.<key>.purpose). The write tier sees
-  # the Verwaltung for its Zahlungscodes tab.
+  # the Synchronisation, and the Verwaltung for its Zahlungscodes tab.
   def area_keys
-    %w[accounts payments fees moss accounting reconciliation controlling admin]
+    %w[accounts payments fees moss accounting reconciliation controlling sync admin]
   end
 
   # [label, href] of every link inside #main.

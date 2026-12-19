@@ -7,10 +7,11 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# The pages of the Synchronisation (doc/fin/sync.md).
+# The pages of the Synchronisation.
 module Fin::SyncHelper
   STATE_CLASSES = {
-    "planned" => "text-bg-primary", "applying" => "text-bg-info", "stopped" => "text-bg-warning",
+    "starting" => "text-bg-info", "deleting" => "text-bg-dark", "planned" => "text-bg-primary",
+    "applying" => "text-bg-info", "stopped" => "text-bg-warning",
     "applied" => "text-bg-success", "partly_applied" => "text-bg-warning", "failed" => "text-bg-danger",
     "cancelled" => "text-bg-secondary", "stale" => "text-bg-warning", "skipped" => "text-bg-secondary",
     "unchanged" => "text-bg-light border"
@@ -19,6 +20,39 @@ module Fin::SyncHelper
   # The look of a notice per level: warning yellow, important blue, hint grey.
   NOTICE_ALERTS = {"warning" => "alert-warning", "important" => "alert-info", "hint" => "alert-secondary"}.freeze
   NOTICE_BADGES = {"warning" => "text-bg-warning", "important" => "text-bg-info", "hint" => "text-bg-secondary"}.freeze
+
+  LIFECYCLE_CLASSES = {"temporary" => "text-bg-light border", "dry_run" => "text-bg-secondary",
+                       "permanent" => "text-bg-success"}.freeze
+
+  # The page of a source, where its runs are listed.
+  def fin_sync_source_path(source)
+    case source.to_s
+    when Wsjrdp::Sync::MossApi::KIND then fin_sync_moss_api_path
+    when Wsjrdp::Sync::MossCsv::KIND then fin_sync_moss_csv_path
+    else fin_sync_path
+    end
+  end
+
+  # The file a part of a CSV run read, nil for any other part.
+  def fin_sync_part_document(part)
+    kind = fin_sync_part_class(part).try(:csv_kind)
+    kind && part.run.documents.find { |document| document.secondary_key == kind.to_s }
+  end
+
+  # The part that read a file of the run.
+  def fin_sync_document_part(run, document)
+    run.parts.find { |part| fin_sync_part_class(part).try(:csv_kind).to_s == document.secondary_key }
+  end
+
+  # "52,2 KB"
+  def fin_sync_size(bytes) = number_to_human_size(bytes, separator: ",", delimiter: ".")
+
+  def fin_sync_kind_label(kind) = t("fin.sync.moss_csv.kinds.#{kind}", default: kind.to_s)
+
+  def fin_sync_lifecycle(run)
+    content_tag(:span, t("fin.sync.lifecycles.#{run.lifecycle}"),
+      class: "badge #{LIFECYCLE_CLASSES.fetch(run.lifecycle, "text-bg-light")}")
+  end
 
   def fin_sync_notice_class(notice) = NOTICE_ALERTS.fetch(notice.level, "alert-info")
 
@@ -57,7 +91,7 @@ module Fin::SyncHelper
       "id" => ->(run) { run.id },
       "started_at" => ->(run) { fin_sync_time(run.started_at) },
       "source" => ->(run) { fin_format_wsjrdp_sync_run_source(run) },
-      "status" => ->(run) { fin_sync_state(run.status) },
+      "status" => ->(run) { safe_join([fin_sync_state(run.status), (fin_sync_lifecycle(run) unless run.permanent?)].compact, " ") },
       "parts" => ->(run) { fin_sync_selected_parts(run.selected_parts) },
       "started_by" => ->(run) { run.started_by.to_s },
       "duration" => ->(run) { fin_sync_duration(run.duration_ms) },
@@ -299,6 +333,8 @@ module Fin::SyncHelper
 
   def fin_format_wsjrdp_sync_run_status(run) = fin_sync_state(run.status)
 
+  def fin_format_wsjrdp_sync_run_lifecycle(run) = fin_sync_lifecycle(run)
+
   def fin_format_wsjrdp_sync_run_selected_parts(run) = fin_sync_selected_parts(run.selected_parts)
 
   # "moss_api / wsjrdp_read · YAML", with the version when it is one.
@@ -307,6 +343,11 @@ module Fin::SyncHelper
 
     version = t("fin.sync.run.version", id: run.credential_id) if run.credential_id
     [[run.credential_kind, run.account_key].compact.join(" / "), run.credential_source, version].compact.join(" · ")
+  end
+
+  # The deadline matters only while a request works on the run.
+  def fin_format_wsjrdp_sync_run_progress_deadline_at(run)
+    fin_sync_time(run.progress_deadline_at) if [*WsjrdpSyncRun::BUSY, WsjrdpSyncRun::DELETING].include?(run.status)
   end
 
   %i[started_at confirmed_at warnings_confirmed_at finished_at].each do |attr|

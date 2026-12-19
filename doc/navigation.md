@@ -63,7 +63,7 @@ Das Sheet rendert links ein Partial (siehe §4). Für Finanzen ist das
   = nav t("fin.nav.accounting"), bookkeeping_path,       %w[fin/bookkeeping]
   = nav t("fin.nav.reconciliation"), reconciliation_path, %w[fin/reconciliation]
   = nav t("fin.nav.controlling"), controlling_path,      %w[fin/controlling]
-  - if can?(:configure_finance, Group)
+  - if can?(:import_finance, Group)
     = nav t("fin.nav.sync"), fin_sync_path,               %w[fin/sync]
   - if can?(:configure_finance, Group) || can?(:show, WsjrdpPaymentReference)
     = nav t("fin.nav.admin"), fin_admin_path,             %w[fin/admin]
@@ -74,10 +74,10 @@ Der Übersichts-Eintrag braucht keine Fragmente (`current_page?` matcht
 — alle Seiten seines Bereichs, nicht mehr —, deshalb kommt keiner ohne
 `inactive_for` in die Quere (§3).
 
-Zwei Einträge haben eine Bedingung, beide für Admins und die Manage-Stufe: die
-Verwaltung, weil ihre Seiten den Finanzen-Bereich selbst konfigurieren (§8),
-und die Synchronisation, weil sie Daten aus Moss in die Datenbank schreibt
-([`doc/fin/sync.md`](fin/sync.md)).
+Zwei Einträge haben eine Bedingung: die Verwaltung für Admins und die
+Manage-Stufe, weil ihre Seiten den Finanzen-Bereich selbst konfigurieren (§8),
+und die Synchronisation ab der Schreibstufe (`:import_finance`), weil sie Daten
+aus Moss in die Datenbank schreibt ([`doc/fin/sync.md`](fin/sync.md)).
 
 Die **Reihenfolge im Partial = Reihenfolge im Menü**. „Moss" steht zwischen
 Beiträge und Buchhaltung, weil die `nav`-Zeile dort steht.
