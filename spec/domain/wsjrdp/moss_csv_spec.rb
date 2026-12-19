@@ -103,6 +103,18 @@ describe Wsjrdp::MossCsv do
     end
   end
 
+  it "reads the supplier export" do
+    result = read("Supplier Name,Supplier Number,IBAN,Status,Type,Account Holder Name,Verifier\n" \
+      "Verein,700043,,ACTIVE,COMPANY,Verein e.V.,\n")
+
+    aggregate_failures do
+      expect(result.kind).to eq(:moss_suppliers)
+      expect(result.rows).to eq([{"name" => "Verein", "number" => "700043", "type" => "COMPANY",
+                                  "account_holder_name" => "Verein e.V.", "verifier" => ""}])
+      expect(result.ignored_columns).to eq(%w[IBAN Status])
+    end
+  end
+
   it "gives an unknown file no kind and no rows, but counts its rows" do
     result = read("Zeilennummer;Letzten vier Ziffern;Karteninhaber\n1;1234;Erika Muster\n")
 

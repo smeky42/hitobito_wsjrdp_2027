@@ -43,7 +43,7 @@ describe Wsjrdp::Sync do
       api, csv = described_class.tree.children
       organisation, master_data = api.children
 
-      expect([csv.label, csv.children.map(&:label)]).to eq(["Moss CSV", ["Benutzer"]])
+      expect([csv.label, csv.children.map(&:label)]).to eq(["Moss CSV", ["Benutzer", "Lieferanten (Kreditoren)"]])
       expect([api.label, organisation.label, master_data.label]).to eq(["Moss API", "Organisationsstruktur", "Stammdaten"])
       expect((organisation.children + master_data.children).map(&:part)).to eq(described_class.parts_of(:moss_api))
     end

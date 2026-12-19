@@ -16,7 +16,7 @@ module Wsjrdp::Sync
   def self.parts
     [MossApi::Departments, MossApi::Teams, MossApi::Users, MossApi::Dimensions, MossApi::CostCenters,
       MossApi::Spheres, MossApi::LedgerAccounts, MossApi::PaymentTerms, MossApi::TaxRates, MossApi::Suppliers,
-      MossApi::BankAccounts, MossCsv::Users]
+      MossApi::BankAccounts, MossCsv::Users, MossCsv::Suppliers]
   end
 
   # Fails the part that raises it while planning; the run goes on without it.

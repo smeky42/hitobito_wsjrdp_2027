@@ -35,6 +35,7 @@ chosen at once; `source` says what a part reads (`moss_api`, `moss_csv`):
 | `moss_api.master_data.suppliers` | `/v1/suppliers` | `wsjrdp_personal_accounts` |
 | `moss_api.master_data.bank_accounts` | `/v1/bank-accounts` and each `/balance` | `wsjrdp_fin_accounts` |
 | `moss_csv.users` | the user list export (`users.csv`) | `moss_users` |
+| `moss_csv.suppliers` | the supplier list export (`suppliers.csv`) | `wsjrdp_personal_accounts` |
 
 - A key never changes: the history and the file names rely on it.
 - Labels: `fin.sync.parts.<key>._label`.
@@ -128,7 +129,7 @@ keyed by number and written by the DATEV and CSV imports too:
 A supplier keeps each Moss reference as a UUID (`default_moss_*_uuid`)
 and, next to it, what it names: the account, cost center and sphere
 number, the team name. A reference no list has is an important hint.
-Account holder, type, the second address line and `other_moss_columns`
+Account holder, type and `other_moss_columns`
 come from the CSV export only; the ledger accounts' category and the cost
 centers' manager too. A new ledger account keeps `account_kind` UNKNOWN
 until DATEV sets it.
@@ -179,6 +180,23 @@ e-mail, ignoring case; a later row of the same e-mail is left out.
   several are important hints. Without an account nothing is looked up
   (a hint). A deactivated user is never created (a hint).
 - The run keeps the account only when a lookup used it.
+
+The supplier list (`moss_csv.suppliers`) matches its rows to
+`wsjrdp_personal_accounts` by number; a later row of the same number and a
+row without a valid creditor number are important hints and left out.
+
+- A known account gets only what the API does not give: account holder,
+  type and the verifier (`Verifier` in `other_moss_columns`, its other keys
+  stay; a file without that column keeps it, a blank cell clears it).
+  Everything else comes from the Moss API part.
+- A number not in the table is looked up as for users, in the list the
+  Moss API part reads (`GET /v1/suppliers`; a second pass in the other sort
+  order when the first misses records). Exactly one supplier of that
+  number creates the account with the columns the Moss API part writes,
+  plus those of the file. None, several, one whose UUID Hitobito has under
+  another number, or no Moss account chosen are important hints.
+- After writing, it completes the open supplier creations of persons, as
+  the Moss API part does: each one is stored and linked to its person.
 
 ## A run
 

@@ -50,7 +50,7 @@
     {"id": "5a000000-0000-4000-8000-000000700043", "organisationId": "ee55d234-7890-4bd2-8617-5f2f4c1d605a",
      "status": "ACTIVE", "name": "Verein Stuttgart", "code": "700043", "currency": "EUR", "vatIdNo": "DE123456789",
      "iban": "DE02120300000000202051", "bic": "BYLADEM1001", "defaultPaymentMethod": "SEPA",
-     "address": {"streetAddress": "Burgenlandstr. 15", "city": "Stuttgart", "postCode": "70469", "country": "DE"},
+     "address": {"streetAddress": "Burgenlandstr. 15", "addressLine2": "Hinterhaus", "city": "Stuttgart", "postCode": "70469", "country": "DE"},
      "defaultExpenseAccountId": "ea000000-0000-4000-8000-000000066600",
      "defaultCostCarrierId": "e2000000-0000-4000-8000-000000000003",
      "createTime": "2026-05-05T08:01:22Z", "updateTime": "2026-11-25T18:33:03Z"},
