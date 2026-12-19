@@ -22,12 +22,21 @@ module MossSupplierHelper
   end
 
   # Where the background job stands, for a line on the page; nil without one.
-  def moss_supplier_background_text(record)
-    background = record.content["background"] or return
+  def moss_supplier_background_text(content)
+    background = content["background"] or return
     if background["given_up_at"]
       "Der Hintergrund-Job hat aufgegeben; der nächste Stammdaten-Sync verknüpft den Kreditor, sobald er eine Nummer hat."
     elsif background["next_at"]
       "Hitobito fragt im Hintergrund weiter, nächster Versuch #{l(Time.zone.parse(background["next_at"]), format: :short)}."
+    end
+  end
+
+  # Where several personal accounts fit an attempt, the hint names them and
+  # links the reconciliation page.
+  def moss_supplier_hint(content)
+    hint = content["hint"] or return
+    tag.div(class: "small text-warning") do
+      safe_join([hint, " ", link_to("Abstimmung › Kreditoren ↔ Personen", reconciliation_personal_account_people_path)])
     end
   end
 
@@ -41,12 +50,34 @@ module MossSupplierHelper
     (origin == "deregistration") ? "moss_supplier_area_#{person.id}" : bank_account_actions_id(person)
   end
 
-  # Links to the creditors that stand for the person; nil where there is none.
-  def person_personal_account_links(person)
-    links = WsjrdpPersonalAccount.representing(person).map do |account|
+  # Links to the personal accounts that stand for the person; nil where there is none.
+  def person_personal_account_links(person, accounts = WsjrdpPersonalAccount.representing(person))
+    links = accounts.map do |account|
       link_to(account.to_s, personal_account_page_path(account))
     end
     safe_join(links, ", ").presence
+  end
+
+  # A warning for each personal account whose bank details differ from the
+  # refund account, with its values, and a hint for each one deleted in
+  # Moss; nil where all match.
+  def personal_account_bank_warnings(person, accounts)
+    stored = Wsjrdp2027::DeregistrationSnapshot.for(person).refund_stored?
+    reference = stored ? "den Bankdaten der Abmeldung" : "der Kontoverbindung der Person"
+    warnings = accounts.filter_map do |account|
+      next deleted_personal_account_hint(account, "small") if account.deleted?
+
+      fields = Wsjrdp2027::PersonalAccountBankDeviations.for_refund(account, person).keys
+      next if fields.empty?
+
+      values = Wsjrdp2027::PersonalAccountBankDeviations.actual(account)
+      details = fields.map { |field| "#{t("people.refund_creditor.#{field}")}: #{values[field].presence || "nicht gesetzt"}" }
+      tag.div(class: "small text-warning") do
+        safe_join([icon(:"exclamation-triangle"), " Kreditor #{account.number} weicht von #{reference} ab: ",
+          details.join(" · ")])
+      end
+    end
+    safe_join(warnings).presence
   end
 
   def moss_supplier_creatable?(person)
@@ -76,6 +107,27 @@ module MossSupplierHelper
     return value.presence || moss_supplier_unknown unless model
 
     moss_supplier_number_and_name(value, value.presence && model.find_by(number: value)&.name)
+  end
+
+  # The warning above a refund personal account whose values differ from
+  # what they should be, or a hint that it is deleted in Moss; nil where all
+  # match.
+  def refund_creditor_deviation_warning(account, deviations)
+    return deleted_personal_account_hint(account, "mb-2") if account.deleted?
+    return if deviations.empty?
+
+    fields = deviations.keys.map { |field| t("people.refund_creditor.#{field}") }
+    tag.div(class: "alert alert-warning py-2") do
+      safe_join([icon(:"exclamation-triangle"), " Kreditor #{account.number} weicht ab bei: #{fields.join(", ")}"])
+    end
+  end
+
+  def deleted_personal_account_hint(account, css)
+    tag.div("Kreditor #{account.number} ist in Moss gelöscht und wird nicht verglichen.", class: "#{css} text-muted")
+  end
+
+  def refund_creditor_deviation_summary
+    tag.span(safe_join([icon(:"exclamation-triangle"), " weicht ab"]), class: "text-warning")
   end
 
   # The mark of a creditor value that differs from what it should be.

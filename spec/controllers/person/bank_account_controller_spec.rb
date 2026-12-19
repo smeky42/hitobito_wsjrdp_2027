@@ -48,6 +48,42 @@ describe Person::BankAccountController, type: :controller do
 
   def person_errors = assigns(:person).errors
 
+  context "for the finance tier, starting from a personal account" do
+    before { sign_in(finance) }
+
+    it "fills only the chosen values of a personal account named after the person, and keeps the stored IBAN" do
+      yp.update_columns(sepa_name: "Erika Muster", sepa_iban: "DE02120300000000202051")
+      personal_account = WsjrdpPersonalAccount.create!(number: "700901", name: "TN #{yp.id}",
+        iban: "de89 3704 0044 0532 0130 00", moss_account_holder_name: "Kim Muster", street: "Weg 1", city: "Ort")
+      get :edit, params: {person_id: yp.id, personal_account: personal_account.number,
+                          pick: {iban: "personal_account", address: "personal_account"}}
+
+      aggregate_failures do
+        expect(assigns(:person)).to have_attributes(sepa_iban: "DE89370400440532013000", sepa_address: "Weg 1, Ort")
+        expect(assigns(:person).sepa_name).to eq("Erika Muster")
+        expect(assigns(:stored_account)[:iban]).to eq("DE02120300000000202051")
+      end
+    end
+
+    it "ignores the personal account for a viewer who may not see personal accounts" do
+      allow(controller).to receive(:can?).and_call_original
+      allow(controller).to receive(:can?).with(:show, WsjrdpPersonalAccount).and_return(false)
+      account = WsjrdpPersonalAccount.create!(number: "700902", name: "TN #{yp.id}", iban: "DE89370400440532013000")
+      get :edit, params: {person_id: yp.id, personal_account: account.number, pick: {iban: "personal_account"}}
+
+      expect(assigns(:person)).not_to be_sepa_iban_changed
+    end
+
+    it "reports a save from a panel on the reconciliation page in the page notice" do
+      update(target: "bank_takeover_700901x1a")
+
+      aggregate_failures do
+        expect(flash[:notice]).to start_with(yp.full_name)
+        expect(flash[:bank_account_notice]).to be_nil
+      end
+    end
+  end
+
   context "for the finance tier, in the form" do
     render_views
 
@@ -69,6 +105,17 @@ describe Person::BankAccountController, type: :controller do
         expect(html).to have_css("[data-sepa-mandate-date-past][hidden]", visible: :all)
         expect(html).to have_css("[data-sepa-mandate-id-hint][hidden]", visible: :all)
         expect(html).to have_css("input[data-sepa-iban='DE02120300000000202051']")
+      end
+    end
+
+    it "locks the account fields in a reconciliation panel and gives them ids of the panel" do
+      yp.update_columns(sepa_mandate_date: Date.new(2025, 9, 1))
+      get :edit, params: {person_id: yp.id, target: "bank_takeover_1x2", format: :turbo_stream}
+
+      aggregate_failures do
+        expect(template_html).to have_field("bank_takeover_1x2_person_sepa_iban", readonly: true)
+        expect(template_html).to have_field("bank_takeover_1x2_person_comment")
+        expect(template_html).to have_no_css("button[data-copy-from-participant]", visible: :all)
       end
     end
 

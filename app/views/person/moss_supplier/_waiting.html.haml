@@ -34,7 +34,8 @@
     .small
       - if attempts.positive?
         = "Gefragt: #{attempts}-mal, zuletzt #{l(Time.zone.parse(content["last_attempt_at"]), format: :short)}."
-      = moss_supplier_background_text(record)
+      = moss_supplier_background_text(content)
+    = moss_supplier_hint(content)
     = button_to complete_person_moss_supplier_path(person, origin: origin), class: "btn btn-sm btn-outline-primary mt-2",
         form: {class: "d-inline"} do
       = icon(:download)

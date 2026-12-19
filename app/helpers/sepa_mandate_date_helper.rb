@@ -8,6 +8,26 @@
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
 module SepaMandateDateHelper
+  SEPA_COMPACT_ATTRS = %i[sepa_iban sepa_bic].freeze
+
+  # The stored value of a bank account field under it, shown while the field
+  # holds another one.
+  def sepa_previous_value_hint(person, attr)
+    stored = person.attribute_in_database(attr).to_s
+    content_tag(:span, hidden: !sepa_value_changed?(person, attr),
+      data: {sepa_was: sepa_comparable(stored, attr), sepa_compact: (true if SEPA_COMPACT_ATTRS.include?(attr))}) do
+      safe_join(["Bisher: ", stored.presence || content_tag(:em, "nicht gesetzt")])
+    end
+  end
+
+  def sepa_value_changed?(person, attr)
+    sepa_comparable(person.attribute_in_database(attr), attr) != sepa_comparable(person.public_send(attr), attr)
+  end
+
+  def sepa_comparable(value, attr)
+    SEPA_COMPACT_ATTRS.include?(attr) ? value.to_s.gsub(/\s+/, "").upcase : value.to_s.strip
+  end
+
   # The collection dates of the person's announced direct debits, formatted:
   # pre-notified and not to be skipped. A debit already in a SEPA file
   # (xml_generated) no longer counts.

@@ -200,6 +200,7 @@ Rails.application.routes.draw do
       end
       resource :spend, controller: "person/spend", only: [:show]
       get :moss_sso_login, path: "person/spend/moss_sso_login", to: "person/spend#moss_sso_login"
+      resource :refund_bank, controller: "person/refund_bank", only: [:edit, :update]
       resource :deregistration, controller: "person/deregistration", only: [:show, :edit, :update] do
         member do
           get :form

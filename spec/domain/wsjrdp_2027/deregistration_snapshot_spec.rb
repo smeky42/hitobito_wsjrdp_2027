@@ -23,7 +23,7 @@ describe Wsjrdp2027::DeregistrationSnapshot do
   it "reads the current values while nothing is captured" do
     snapshot = described_class.for(person.reload)
 
-    expect(snapshot).not_to be_stored
+    expect(snapshot).not_to be_refund_stored
     expect(snapshot.role).to eq("YP")
     expect(snapshot.sepa.sepa_iban).to eq("DE02120300000000202051")
   end
@@ -34,7 +34,7 @@ describe Wsjrdp2027::DeregistrationSnapshot do
     person.reload.update!(sepa_iban: "DE89370400440532013000")
 
     snapshot = described_class.for(person.reload)
-    expect(snapshot).to be_stored
+    expect(snapshot).to be_refund_stored
     expect(snapshot.sepa.sepa_iban).to eq("DE02120300000000202051")
 
     snapshot.capture!
@@ -65,5 +65,21 @@ describe Wsjrdp2027::DeregistrationSnapshot do
     person.save!
 
     expect(person.reload.additional_info).not_to have_key("deregistration_record")
+  end
+
+  it "captures each part that is not stored yet and keeps the other" do
+    person.reload.deregistration_refund_iban = "DE89370400440532013000"
+    described_class.for(person).capture!
+    other = people(:yp_a_2)
+    other.sepa_iban = "DE02120300000000202051"
+    other.deregistration_person_role = "IST"
+    described_class.for(other).capture!
+
+    aggregate_failures do
+      expect(person.deregistration_person_role).to eq("YP")
+      expect(person.deregistration_refund_iban).to eq("DE89370400440532013000")
+      expect(other.deregistration_person_role).to eq("IST")
+      expect(other.deregistration_refund_iban).to eq("DE02120300000000202051")
+    end
   end
 end

@@ -18,18 +18,24 @@ class Fin::PersonalAccountPeopleController < Fin::FinController
   before_action :authorize_show
   before_action :authorize_update, only: %i[bulk bulk_linked restore]
 
-  helper_method :person_links, :open_rows, :linked_rows, :link_authors, :preselected_ids
+  helper_method :person_links, :deviating_rows, :open_rows, :linked_rows, :link_authors, :preselected_ids
+
+  DEVIATING_POLICY = wsjrdp_expandable_table_policy prefix: "pd",
+    columns: Fin::PersonalAccountPeopleColumns::COLUMNS,
+    cols: {default: %w[account name bank person status moss datev]},
+    sort: {default: [["account", "desc"]]},
+    per_page: {default: 50}
 
   OPEN_POLICY = wsjrdp_expandable_table_policy prefix: "po",
     columns: Fin::PersonalAccountPeopleColumns::COLUMNS,
     cols: {default: Fin::PersonalAccountPeopleColumns::COLUMNS.default_keys},
-    sort: {default: [["match", "asc"], ["account", "asc"]]},
+    sort: {default: [["match", "asc"], ["account", "desc"]]},
     per_page: {default: 50}
 
   LINKED_POLICY = wsjrdp_expandable_table_policy prefix: "pl",
     columns: Fin::PersonalAccountPeopleColumns::COLUMNS,
     cols: {default: %w[match account name iban person status linked moss datev]},
-    sort: {default: [["account", "asc"]]},
+    sort: {default: [["account", "desc"]]},
     per_page: {default: 50}
 
   OPEN_ACTIONS = Wsjrdp::BulkActions.define(noun: {one: "Kreditor", many: "Kreditoren"}) do |a|
@@ -73,6 +79,12 @@ class Fin::PersonalAccountPeopleController < Fin::FinController
 
   private
 
+  def deviating_rows
+    @deviating_rows ||= Wsjrdp::ExpandableTableRows.new(wsjrdp_expandable_table_state(DEVIATING_POLICY),
+      person_links.deviating, sort: Fin::PersonalAccountPeopleColumns.sort_lambdas,
+      tiebreaker: ->(row) { row.account.number })
+  end
+
   def linked_rows
     @linked_rows ||= Wsjrdp::ExpandableTableRows.new(wsjrdp_expandable_table_state(LINKED_POLICY), person_links.linked,
       sort: Fin::PersonalAccountPeopleColumns.sort_lambdas, tiebreaker: ->(row) { row.account.number })
@@ -90,8 +102,11 @@ class Fin::PersonalAccountPeopleController < Fin::FinController
 
   def open_person_links = person_links.matching + person_links.not_matching
 
-  # The suggestions whose IBAN matches start selected, on every page.
-  def preselected_ids = person_links.matching.map { |row| row.account.id }
+  # Suggestions whose IBAN matches and whose bank details equal the refund
+  # account's start selected, unless the account is deleted in Moss.
+  def preselected_ids
+    person_links.matching.select { |row| row.bank_deviations.empty? && !row.account.deleted? }.map { |row| row.account.id }
+  end
 
   def open_rows
     @open_rows ||= Wsjrdp::ExpandableTableRows.new(wsjrdp_expandable_table_state(OPEN_POLICY), open_person_links,

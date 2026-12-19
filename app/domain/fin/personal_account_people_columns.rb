@@ -7,9 +7,8 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# Column definitions of the two tables of "Kreditoren ↔ Personen", the
-# suggestions and the linked accounts: one account with its person per row,
-# array-backed.
+# Column definitions of the tables of the reconciliation page of personal
+# accounts and people: one account with its person per row, array-backed.
 module Fin::PersonalAccountPeopleColumns
   # The merge key of number and name: one cell, a sortable header each.
   ACCOUNT = "Kreditor"
@@ -21,11 +20,14 @@ module Fin::PersonalAccountPeopleColumns
       sort: ->(row) { row.iban_match? ? 0 : 1 }, default: true
     c.column key: "account", abbr: "ac", label: "Kreditor", merge: ACCOUNT, width: "4.5rem",
       tabular_nums: true, sort: ->(row) { row.account.number.to_i }, default: true
-    c.column key: "name", abbr: "nm", label: "Name", merge: ACCOUNT, width: "4rem", target_width: "6rem",
+    c.column key: "name", abbr: "nm", label: "Name", merge: ACCOUNT, width: "5.75rem", target_width: "6rem",
       grow: 1, tabular_nums: true, sort: ->(row) { Fin::PersonalAccountPeopleColumns.natural_key(row.account.name) },
       default: true
+    c.merge_header ACCOUNT, [{cells: %w[account name], flow: true, justify: "start"}]
     c.column key: "iban", abbr: "ib", label: "IBAN", width: "15rem", tabular_nums: true,
       sort: ->(row) { row.account.iban.to_s }, default: true
+    c.column key: "bank", abbr: "bk", label: "Abweichung", width: "14rem", target_width: "24rem", grow: 3,
+      sort: ->(row) { row.bank_deviations.keys.join(" ") }
     c.column key: "person", abbr: "ps", label: "Person", width: "11rem", target_width: "18rem", grow: 3,
       truncate: true, sort: ->(row) { row.person.to_s.downcase }, default: true
     c.column key: "status", abbr: "st", label: "Status", width: "7rem", grow: 1,
@@ -33,9 +35,9 @@ module Fin::PersonalAccountPeopleColumns
     c.column key: "linked", abbr: "lk", label: "Verknüpft", width: "8rem", target_width: "16rem", grow: 1,
       truncate: true,
       sort: ->(row) { row.account.represented_person_link_meta.to_h["created_at"].to_s }, sort_first: "desc"
-    c.column key: "moss", abbr: "ms", label: "Moss", numeric: true, width: "4.5rem",
+    c.column key: "moss", abbr: "ms", label: "Moss", group: "Buchungen", numeric: true, width: "4.5rem",
       sort: ->(row) { row.moss_count }, sort_first: "desc", default: true
-    c.column key: "datev", abbr: "dv", label: "DATEV", numeric: true, width: "4.5rem",
+    c.column key: "datev", abbr: "dv", label: "DATEV", group: "Buchungen", numeric: true, width: "4.5rem",
       sort: ->(row) { row.account.booking_count }, sort_first: "desc", default: true
   end
 

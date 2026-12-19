@@ -1,0 +1,83 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+
+-# Locals: row
+- account = row.account
+- person = row.person
+- sources = Wsjrdp2027::BankDetailSources.new(account, person)
+- deregistration = person.deregistration
+- columns = sources.columns
+- rows = columns.to_h { |column| [column, sources.rows(column)] }
+- may_person = can?(:update_finance, person)
+- may_deregistration = deregistration.present? && can?(:update_deregistration, person)
+- choice_fields = (may_person || may_deregistration) ? sources.choice_fields : []
+- panel_id = "bank_takeover_#{account.number}x#{SecureRandom.hex(3)}"
+- unset = bank_detail_unset
+%div{data: {bank_takeover: true}}
+  %table.table.table-sm.small.mb-2.w-auto.bank-comparison
+    %thead
+      %tr
+        %th
+        %th
+          = bank_detail_source_label("personal_account", account, person)
+          - if account.deleted?
+            %span.fw-normal.text-muted{title: "Ein in Moss gelöschter Kreditor wird nicht verglichen und nicht übernommen."} (in Moss gelöscht)
+        %th= bank_detail_source_label("person", account, person)
+        - if deregistration
+          %th
+            = link_to bank_detail_source_label("deregistration", account, person), person_deregistration_path(person),
+              data: {turbo_frame: "_top"}
+            - unless sources.refund_stored?
+              %span.fw-normal.text-muted{title: "An der Abmeldung sind noch keine Bankdaten festgehalten; es gilt die Kontoverbindung der Person."} (wie Person)
+    %tbody
+      - rows["personal_account"].each_key do |field|
+        - group = Wsjrdp2027::BankDetailSources.field_group(field)
+        - first_of_group = group != "address" || field == :street_and_number
+        %tr{class: ("table-warning" if row.bank_deviations.key?(field))}
+          %th.text-muted.fw-normal{scope: "row"}= t("people.refund_creditor.#{field}")
+          - columns.each do |column|
+            - value = rows[column][field]
+            - other = column == "person" && sources.person_differs_from_refund?(field)
+            %td{class: ("bank-cell-other" if other),
+              title: ("Weicht von den Bankdaten der Abmeldung ab. Kein Fehler, denn die Rückzahlung geht an diese." if other),
+              data: {bank_cell: column, bank_group: group, bank_cmp: sources.comparable_value(column, group)}}
+              - if choice_fields.include?(group) && first_of_group && sources.choice_sources.include?(column)
+                - given = sources.values(column)[group].present?
+                %label.d-flex.align-items-center.gap-1.mb-0
+                  = radio_button_tag "pick_#{panel_id}[#{group}]", column, false,
+                    id: nil, disabled: !given, class: "form-check-input m-0 bank-takeover-box", data: {bank_pick: group},
+                    aria: {label: "#{bank_detail_field_label(group)}: #{bank_detail_source_label(column, account, person)}"}
+                  %span= value.presence || unset
+              - elsif choice_fields.any?
+                .d-flex.align-items-center.gap-1
+                  %span.bank-takeover-box.d-inline-block.flex-shrink-0{aria: {hidden: true}}
+                  %span= value.presence || unset
+              - else
+                = value.presence || unset
+  - lock = sources.refund_lock if may_deregistration
+  .d-flex.flex-wrap.gap-2
+    - if may_person
+      %a.btn.btn-sm.btn-outline-primary.disabled{href: edit_person_bank_account_path(person,
+        personal_account: account.number, target: panel_id), role: "button", aria: {disabled: true}, tabindex: -1,
+        data: {turbo_stream: true, bank_takeover_open: "person"}}
+        = icon(:edit)
+        Kontoverbindung der Person ändern …
+    - if may_deregistration
+      %a.btn.btn-sm.btn-outline-primary.disabled{href: edit_person_refund_bank_path(person,
+        personal_account: account.number, target: panel_id), role: "button", aria: {disabled: true}, tabindex: -1,
+        data: {turbo_stream: true, bank_takeover_open: ("deregistration" unless lock)}}
+        = icon(:edit)
+        Bankdaten der Abmeldung ändern …
+    %button.btn.btn-sm.btn-outline-secondary{type: "button", disabled: true, title: "Noch nicht verfügbar. Den Kreditor bitte direkt in Moss ändern."}
+      = icon(:edit)
+      Kreditor in Moss ändern …
+  - if lock
+    .small.text-muted.mt-1
+      = icon(:lock)
+      = t("people.refund_bank.lock.#{lock}")
+  .mt-2{id: panel_id}

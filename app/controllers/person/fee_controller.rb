@@ -19,6 +19,8 @@ class Person::FeeController < Fin::FinController
   def show
     @person ||= person
     @group ||= group
+    @personal_accounts = personal_accounts
+    complete_moss_supplier if @personal_accounts.present?
 
     @journal_entries = journal_entries
     @new_accounting_entry = new_accounting_entry(params)
@@ -105,6 +107,16 @@ class Person::FeeController < Fin::FinController
   end
 
   private
+
+  def personal_accounts
+    WsjrdpPersonalAccount.representing(@person).to_a if can?(:show, WsjrdpPersonalAccount)
+  end
+
+  def complete_moss_supplier
+    return unless can?(:create, WsjrdpPersonalAccount) && can?(:update_finance, @person)
+
+    Wsjrdp2027::MossSupplierCompletion.complete_open(@person, actor: current_user)
+  end
 
   # Whoever may edit the person (the person included), and read-only the
   # finance audit tier (:show_finance) -- as

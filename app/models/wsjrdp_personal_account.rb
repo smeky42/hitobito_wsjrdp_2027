@@ -108,6 +108,8 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
     moss_status == STATUS_ACTIVE
   end
 
+  def deleted? = moss_status == STATUS_DELETED
+
   def denied_represented_person_ids = Array(additional_info.to_h[DENIED_PEOPLE_KEY]).map(&:to_i)
 
   def deny_represented_person!(person_id)
@@ -136,6 +138,13 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
 
   def to_s
     "#{number} #{display_short_name}"
+  end
+
+  # Linked to the person, or named after them and linked to nobody.
+  def stands_for?(person)
+    return represented_person_id == person.id if represented_person_id
+
+    Fin::PersonalAccountPersonLinks.named_person_id(name) == person.id
   end
 
   private

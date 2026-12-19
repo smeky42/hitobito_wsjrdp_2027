@@ -39,8 +39,8 @@ module Wsjrdp2027
 
     def name = "#{NAME_PREFIX} #{person.id}"
 
-    # The bank data the refund goes to: as the first document made captured
-    # it (Wsjrdp2027::DeregistrationSnapshot), or the person's current one.
+    # The bank data the refund goes to: as stored on the deregistration
+    # (Wsjrdp2027::DeregistrationSnapshot), or the person's current one.
     def sepa = @sepa ||= DeregistrationSnapshot.for(person).sepa
 
     def ledger_account = LEDGER_ACCOUNT
@@ -92,14 +92,21 @@ module Wsjrdp2027
 
     # Where a creditor, as the last sync brought it, differs from what it
     # should be: {field => what it should be}. Either cost center will do.
+    # None for an account deleted in Moss.
     def deviations(account)
+      return {} if account.deleted?
+
       actual = {iban: account.iban, bic: account.bic, account_holder: account.moss_account_holder_name,
                 ledger_account: account.moss_default_ledger_account_number,
                 cost_center: account.moss_default_cost_center_number, sphere: account.moss_default_sphere_number,
-                team: account.moss_default_team_name, zip_code: account.post_code, town: account.city}
-      expected.reject do |field, value|
+                team: account.moss_default_team_name, street_and_number: account.street, zip_code: account.post_code,
+                town: account.city}
+      wanted = expected
+      wanted.reject do |field, value|
         allowed = (field == :cost_center) ? [cost_center, cost_center_alternative] : [value]
-        value.blank? || allowed.any? { |option| comparable(option, field) == comparable(actual[field], field) }
+        value.blank? || allowed.any? { |option| comparable(option, field) == comparable(actual[field], field) } ||
+          (PersonalAccountBankDeviations::ADDRESS_FIELDS.include?(field) &&
+            PersonalAccountBankDeviations.same_address?(wanted, actual))
       end
     end
 
@@ -107,17 +114,14 @@ module Wsjrdp2027
 
     def expected
       {iban: iban, bic: bic, account_holder: account_holder, ledger_account: ledger_account, cost_center: cost_center,
-       sphere: sphere, team: team, zip_code: zip_code, town: town}
+       sphere: sphere, team: team, street_and_number: street_and_number, zip_code: zip_code, town: town}
     end
 
-    # Numbered master data compares by its number, the rest without case and
-    # spacing, and as a SEPA message carries it: "Joerg Hediard" is
-    # "Jörg Hédiard".
+    # Numbered master data compares by its number, the rest as bank details do.
     def comparable(value, field)
-      text = value.to_s.squish
-      return text.split.first.to_s if %i[ledger_account cost_center sphere].include?(field)
+      return value.to_s.squish.split.first.to_s if %i[ledger_account cost_center sphere].include?(field)
 
-      SepaText.transliterate(text).downcase.delete(" ")
+      PersonalAccountBankDeviations.comparable(value, field)
     end
 
     def country_label(code)

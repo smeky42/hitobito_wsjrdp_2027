@@ -5,6 +5,10 @@
 -#  file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 
+:css
+  .bank-account-form .form-control.sepa-changed { background-color: #cff4fc; border-color: #b6effb; }
+  .bank-account-form .form-control.sepa-changed:not([readonly]) { color: #055160; }
+  .bank-account-form .sepa-mandate-note { color: #664d03; }
 = javascript_tag nonce: true do
   :plain
     // The mandate of the bank account form (person/bank_account/_form): the
@@ -45,9 +49,14 @@
 
       function syncHint(input) {
         const form = input.closest("form")
+        form.querySelectorAll("[data-sepa-mandate-date-set]").forEach(function (button) {
+          button.disabled = button.getAttribute("data-sepa-mandate-date-set") === input.value.trim()
+        })
         const hint = form.querySelector("[data-sepa-mandate-date-past]")
         const date = parse(input.value)
-        if (hint) hint.hidden = !(date && date < today())
+        const previous = form.querySelector("[data-sepa-mandate-date-set]")
+        const kept = previous && previous.getAttribute("data-sepa-mandate-date-set") === input.value.trim()
+        if (hint) hint.hidden = !(date && date < today() && !kept)
         const cleared = form.querySelector("[data-sepa-mandate-date-cleared]")
         if (cleared) cleared.hidden = input.value.trim() !== ""
       }
@@ -61,8 +70,29 @@
         input.dispatchEvent(new Event("change", { bubbles: true }))
       }
 
+      // A field whose value differs from the stored one is marked, with the
+      // stored value under it.
+      function syncChanged(input) {
+        const was = input.closest(".labeled").querySelector("[data-sepa-was]")
+        if (!was) return
+        const value = was.hasAttribute("data-sepa-compact") ? compact(input.value) : input.value.trim()
+        const changed = value !== was.getAttribute("data-sepa-was")
+        input.classList.toggle("sepa-changed", changed)
+        was.hidden = !changed
+      }
+
+      function syncNotePreview(textarea) {
+        const preview = textarea.closest(".labeled").querySelector("[data-sepa-note-preview]")
+        const text = textarea.value.trim()
+        preview.hidden = text === ""
+        preview.querySelector("[data-sepa-note-text]").textContent =
+          preview.getAttribute("data-sepa-note-preview") + ": " + text
+      }
+
       function onChange(event) {
         if (!event.target.matches) return
+        if (event.target.matches("textarea[data-sepa-note]")) syncNotePreview(event.target)
+        if (event.target.matches("input[data-sepa-tracked]")) syncChanged(event.target)
         if (event.target.matches(INPUT)) syncHint(event.target)
         if (event.target.matches(IBAN) || event.target.matches(MANDATE_ID)) {
           syncMandateIdHint(event.target.closest("form"))

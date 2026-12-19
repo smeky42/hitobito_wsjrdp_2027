@@ -7,7 +7,18 @@
 
 -# Locals: row
 - account = row.account
-.row.small.py-2
+- tickets = can?(:show_deregistration, row.person) ? personal_account_deregistration_tickets(row.person) : []
+- if tickets.any?
+  .small.mt-2
+    %span.text-muted Helpdesk-Tickets der Abmeldung:
+    = safe_join(tickets, ", ")
+%h5.mt-2 Kontoverbindung
+- if can?(:show_finance, row.person)
+  = render "fin/personal_account_people/bank_comparison", row: row
+- else
+  .small.text-muted Die Bankdaten der Person und der Abmeldung sieht nur, wer Finanzdaten von Personen sehen darf.
+%h5.mt-3 Buchungen
+.row.small.pb-2
   .col-md-6
     %strong= "Moss (#{row.moss_count})"
     - moss = row.moss_count.zero? ? [] : personal_account_moss_transactions(account).to_a
