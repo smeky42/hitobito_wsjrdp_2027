@@ -14,7 +14,7 @@ module Wsjrdp::Sync
   #   20261123T142501Z_run-42_moss_api.organisation_structure.users.data-users.json
   module Files
     STAMP = "%Y%m%dT%H%M%SZ"
-    NAME = /\A(?<stamp>\d{8}T\d{6}Z)_run-\d+_[a-z0-9_.-]+\.json\z/
+    NAME = /\A(?<stamp>\d{8}T\d{6}Z)_run-(?<run_id>\d+)_[a-z0-9_.-]+\.json\z/
     # A write goes to ".tmp-<random>-<name>" first, then is renamed.
     TEMPORARY = /\A\.tmp-\h{16}-/
     DATA_PREFIX = "data-"
@@ -60,16 +60,38 @@ module Wsjrdp::Sync
     # interrupted write of theirs left behind; returns how many. Only names
     # of this scheme are touched.
     def self.purge(before:)
-      return 0 unless File.directory?(root)
-
       cutoff = before.utc.strftime(STAMP)
-      Dir.children(root).count do |name|
-        match = NAME.match(name.sub(TEMPORARY, ""))
-        next false unless match && match[:stamp] < cutoff
+      delete { |match| match[:stamp] < cutoff }
+    end
 
-        File.delete(root.join(name))
+    # Deletes every file of the run, those it never noted included.
+    def self.delete_run(run_id) = delete { |match| match[:run_id].to_i == run_id }
+
+    # Deletes the files of runs that no longer exist.
+    def self.purge_orphans(run_ids) = delete { |match| !run_ids.include?(match[:run_id].to_i) }
+
+    # The run ids and stamps of the files there, one entry per file.
+    def self.stamps
+      matches.map { |_name, match| {run_id: match[:run_id].to_i, stamp: match[:stamp]} }
+    end
+
+    def self.matches
+      return [] unless File.directory?(root)
+
+      Dir.children(root).filter_map do |name|
+        match = NAME.match(name.sub(TEMPORARY, ""))
+        [name, match] if match
+      end
+    end
+
+    def self.delete(&wanted)
+      matches.count do |name, match|
+        next false unless wanted.call(match)
+
+        FileUtils.rm_f(root.join(name))
         true
       end
     end
+    private_class_method :matches, :delete
   end
 end

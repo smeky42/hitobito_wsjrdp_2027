@@ -23,6 +23,8 @@
 #   when the status changes later on.
 # - derived_from, derivation_key: a derivation (a preview, a PDF rendering)
 #   carries the keys of its original and is deleted with it.
+# - retention: permanent, or temporary for a document that may be deleted
+#   with its file.
 # - origin: ui, api or import; origin_service_token the API key of an upload
 #   through the API.
 # - file_status: present or missing, whether the file exists (apart from
@@ -42,6 +44,9 @@ class WsjrdpDocument < ActiveRecord::Base
   FILE_PRESENT = "present"
   FILE_MISSING = "missing"
   FILE_STATUSES = [FILE_PRESENT, FILE_MISSING].freeze
+  PERMANENT = "permanent"
+  TEMPORARY = "temporary"
+  RETENTIONS = [PERMANENT, TEMPORARY].freeze
 
   # None of the belongs_to has a dependent: deleting a document leaves the
   # person, the author, the references, the predecessor, the original and the
@@ -68,6 +73,7 @@ class WsjrdpDocument < ActiveRecord::Base
   scope :visible, -> { where.not(status: DELETED) }
   scope :originals, -> { where(derived_from_id: nil) }
   scope :file_missing, -> { where(file_status: FILE_MISSING) }
+  scope :temporary, -> { where(retention: TEMPORARY) }
 
   # The documents of one subject, of one slot (the keys of an original).
   scope :of_subject, ->(subject) { where(subject_type: subject.class.base_class.name, subject_id: subject.id) }
@@ -89,6 +95,8 @@ class WsjrdpDocument < ActiveRecord::Base
   validates :derivation_key, presence: true, if: -> { derived_from_id.present? || derived_from.present? }
   validates :content_sha256, format: {with: /\A[0-9a-f]{64}\z/}, allow_nil: true
   validates :file_status, inclusion: {in: FILE_STATUSES}
+  validates :retention, inclusion: {in: RETENTIONS}
+  validate :temporary_allowed, on: :create, if: :temporary?
   validates :byte_size, presence: true, unless: :file_missing?
 
   # The current original of a subject in a slot, nil when there is none.
@@ -121,7 +129,15 @@ class WsjrdpDocument < ActiveRecord::Base
 
   def file_missing? = file_status == FILE_MISSING
 
+  def temporary? = retention == TEMPORARY
+
   private
+
+  def temporary_allowed
+    return if Wsjrdp2027::DocumentSubjects.known?(subject_type) && Wsjrdp2027::DocumentSubjects.fetch(subject_type).temporary
+
+    errors.add(:retention, :inclusion)
+  end
 
   def keys_valid
     key_errors = {key: key}

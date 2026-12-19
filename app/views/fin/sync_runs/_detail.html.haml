@@ -16,6 +16,7 @@
 = render("fin/sync_runs/fields", run: run, ctx: ctx)
 - if run.status == WsjrdpSyncRun::STOPPED
   .alert.alert-warning= t("#{scope}.stopped")
+= render("fin/sync_runs/uploads", run: run, ctx: ctx)
 = render("fin/sync_runs/timings", run: run, open: ctx.regular?)
 - if run.parts.any?
   = fin_detail_heading(t("#{scope}.parts"), ctx)

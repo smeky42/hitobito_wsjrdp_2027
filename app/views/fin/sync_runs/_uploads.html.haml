@@ -1,0 +1,25 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The files a CSV run was started with: each kept file with its kind and
+-#  part, and the files it discarded.
+- scope = "fin.sync.run.uploads"
+- discarded = Array(run.additional_info["discarded_files"])
+- if run.documents.any? || discarded.any?
+  = fin_detail_heading(t("#{scope}.title"), ctx)
+  %ul.list-unstyled.mb-3#sync-uploads
+    - run.documents.each do |document|
+      - part = fin_sync_document_part(run, document)
+      %li.mb-1
+        = link_to(document.filename, wsjrdp_document_path(document))
+        %span.text-muted.ms-1
+          = [fin_sync_kind_label(document.secondary_key), fin_sync_size(document.byte_size),
+            (fin_sync_part_label(part.part_key) if part)].compact.join(" · ")
+    - discarded.each do |file|
+      %li.mb-1.text-muted
+        %span.text-decoration-line-through= file["filename"]
+        = t("#{scope}.discarded", size: fin_sync_size(file["size"]), reason: file["reason"])

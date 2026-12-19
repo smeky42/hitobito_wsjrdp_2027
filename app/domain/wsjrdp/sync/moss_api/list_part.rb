@@ -17,7 +17,7 @@ module Wsjrdp::Sync::MossApi
     MANY_REMOVED_SHARE = 0.1
     MANY_REMOVED_MIN = 5
     # The key prefix of a change to a person (#person_changes).
-    PERSON_KEY = "person:"
+    PERSON_KEY = Wsjrdp::Sync::PersonInfoChanges::PERSON_KEY
 
     class_attribute :path, :model, :uuid_column, instance_writer: false
     # The column a notice is about, by its code: its chip stands at that

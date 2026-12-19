@@ -39,10 +39,11 @@ describe Wsjrdp::Sync do
         .to eq([Wsjrdp::Sync::MossApi::Departments.key])
     end
 
-    it "groups the parts by their keys under Moss API" do
-      api = described_class.tree.children.sole
+    it "groups the parts by their keys under their source" do
+      api, csv = described_class.tree.children
       organisation, master_data = api.children
 
+      expect([csv.label, csv.children.map(&:label)]).to eq(["Moss CSV", ["Benutzer"]])
       expect([api.label, organisation.label, master_data.label]).to eq(["Moss API", "Organisationsstruktur", "Stammdaten"])
       expect((organisation.children + master_data.children).map(&:part)).to eq(described_class.parts_of(:moss_api))
     end
@@ -340,22 +341,23 @@ describe Wsjrdp::Sync do
       expect(run.reload).to have_attributes(status: "stopped", error_message: "ArgumentError: broken")
     end
 
-    it "cancels a run whose request died while writing, once it is old enough" do
+    it "cancels a run whose request died while writing, once its deadline has passed" do
       run = start
-      run.update_columns(status: "applying", updated_at: 1.minute.ago)
+      run.update_columns(status: "applying", progress_deadline_at: 1.minute.from_now)
       expect(Wsjrdp::Sync::Cancel.call(run)).to be(false)
 
-      run.update_columns(updated_at: 11.minutes.ago)
+      run.update_columns(progress_deadline_at: 1.minute.ago)
       expect(Wsjrdp::Sync::Cancel.call(run)).to be(true)
     end
 
-    it "touches the run after each part, so a long write never looks stuck" do
+    it "moves the deadline on after each part, so a long write never looks stuck" do
       run = start
-      allow(run).to receive(:touch).and_call_original
+      allow(Wsjrdp::Sync::Deadline).to receive(:progress).and_call_original
 
       apply(run)
 
-      expect(run).to have_received(:touch).exactly(3).times
+      expect(Wsjrdp::Sync::Deadline).to have_received(:progress).with(run).exactly(3).times
+      expect(run.reload.progress_deadline_at).to be > 9.minutes.from_now
     end
 
     it "cancels what is still to write" do
@@ -413,16 +415,95 @@ describe Wsjrdp::Sync do
     expect(client).not_to have_received(:list).with("v1/users", any_args)
   end
 
-  it "deletes the files of old runs only, and notes it on their parts" do
+  describe "the lifecycle of a run" do
+    it "becomes permanent with its first write, and a dry run never writes" do
+      run = start
+      expect(run.lifecycle).to eq("temporary")
+
+      dry = Wsjrdp::Sync::Start.new(source: :moss_api, selection: organisation_keys, client: client, actor: admin,
+        dry_run: true).call
+      apply(run)
+
+      expect(run.reload.lifecycle).to eq("permanent")
+      expect(dry.reload).to have_attributes(lifecycle: "dry_run", status: "planned")
+      expect { apply(dry) }.to raise_error(Wsjrdp::Sync::Apply::Refused, "dry_run")
+    end
+
+    it "stays temporary when its first part is rolled back" do
+      allow_any_instance_of(Wsjrdp::Sync::MossApi::Departments).to receive(:apply).and_raise("boom")
+      run = start
+
+      apply(run)
+
+      expect(run.reload).to have_attributes(status: "stopped", lifecycle: "temporary")
+    end
+
+    it "marks nothing seen in a dry run that finds nothing to change" do
+      apply(start)
+      MossUser.update_all(last_seen_at: Time.zone.parse("2026-11-20 00:00 UTC"))
+
+      dry = Wsjrdp::Sync::Start.new(source: :moss_api, selection: organisation_keys, client: client, actor: admin,
+        dry_run: true).call
+
+      expect(dry).to have_attributes(status: "unchanged", lifecycle: "dry_run")
+      expect(MossUser.where(last_seen_at: Time.zone.parse("2026-11-20 00:00 UTC")).count).to eq(MossUser.count)
+    end
+
+    it "is starting until the start ends, and may be cancelled or deleted once stuck" do
+      run = start
+      run.update_columns(status: "starting", progress_deadline_at: 1.minute.from_now)
+      expect(run.reload).to have_attributes(can_be_cancelled?: false, can_be_deleted?: false)
+
+      run.update_columns(progress_deadline_at: 1.minute.ago)
+      expect(run.reload).to have_attributes(can_be_cancelled?: true, can_be_deleted?: true)
+    end
+
+    it "deletes a temporary run with every file it left, and never a permanent one" do
+      run = start
+      stray = Wsjrdp::Sync::Files.root.join(".tmp-0123456789abcdef-#{Wsjrdp::Sync::Files.name(run, users_key, "x")}")
+      File.write(stray, "{}")
+      kept = start
+      kept.update_columns(lifecycle: "permanent")
+
+      expect(Wsjrdp::Sync::Destroy.call(run)).to eq(10)
+
+      aggregate_failures do
+        expect(WsjrdpSyncRun.exists?(run.id)).to be(false)
+        expect(WsjrdpSyncRunPart.where(run_id: run.id)).to be_empty
+        expect(File.exist?(stray)).to be(false)
+        expect { Wsjrdp::Sync::Destroy.call(kept) }.to raise_error(Wsjrdp::Sync::Destroy::Refused)
+      end
+    end
+
+    it "finishes a deletion that broke off" do
+      run = start
+      run.update_columns(status: "deleting")
+
+      Wsjrdp::Sync::Destroy.call(run.reload)
+
+      expect(WsjrdpSyncRun.exists?(run.id)).to be(false)
+    end
+  end
+
+  it "cleans up old temporary runs, old files and files without a run, as previewed" do
     old = start(now: 100.days.ago)
+    old_permanent = start(now: 100.days.ago)
+    old_permanent.update_columns(lifecycle: "permanent")
     recent = start(now: Time.current)
-    leftover = ".tmp-0123456789abcdef-#{part(old, users_key).files.first["name"]}" # an interrupted write
+    leftover = ".tmp-0123456789abcdef-#{part(old_permanent, users_key).files.first["name"]}" # an interrupted write
     File.write(Wsjrdp::Sync::Files.root.join(leftover), "{}")
+    File.write(Wsjrdp::Sync::Files.root.join("#{Time.current.utc.strftime("%Y%m%dT%H%M%SZ")}_run-0_x.data-y.json"), "{}")
 
-    expect(Wsjrdp::Sync::Purge.call).to eq(10)
+    preview = Wsjrdp::Sync::Purge.preview
+    result = Wsjrdp::Sync::Purge.call
 
-    expect(part(old, users_key).files_purged_at).to be_present
-    expect(part(recent, users_key).files_purged_at).to be_nil
-    expect(Dir.children(Wsjrdp::Sync::Files.root).size).to eq(9)
+    aggregate_failures do
+      expect(result).to eq(preview)
+      expect(result).to have_attributes(runs: 1, files: 20)
+      expect(WsjrdpSyncRun.exists?(old.id)).to be(false)
+      expect(part(old_permanent, users_key).files_purged_at).to be_present
+      expect(part(recent, users_key).files_purged_at).to be_nil
+      expect(Dir.children(Wsjrdp::Sync::Files.root).size).to eq(9)
+    end
   end
 end

@@ -1,0 +1,19 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  A file field that also takes files dropped on it, adds each new choice
+-#  to the files chosen so far and lists them, each with a button to remove it.
+-#  Locals: name, id, accept, label, hint.
+- scope = "fin.sync.moss_csv"
+.mb-3
+  = label_tag(id, label, class: "form-label")
+  .sync-drop.rounded.p-3{data: {file_drop: true, remove_label: t("#{scope}.remove_file")}}
+    %p.small.text-muted.mb-2= t("#{scope}.drop")
+    = file_field_tag(name, id: id, multiple: true, accept: accept, required: true, class: "form-control form-control-sm")
+    %ul.list-unstyled.small.mb-0{data: {file_drop_list: true}}
+  %p.form-text= hint
+= render("fin/sync/file_drop_js")

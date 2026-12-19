@@ -12,6 +12,6 @@
   - t.columns fin_sync_runs_columns
   - t.gaps max: "2rem", grow_max: "40rem"
   - t.row_key { |run| run.id }
-  - t.detail_page(column: true) { |run| fin_sync_moss_api_run_path(run) }
+  - t.detail_page(column: true) { |run| fin_sync_run_path(run) }
   - t.detail { |run, ctx| render("fin/sync_runs/detail", run: run, ctx: Fin::AttrFormatContext.embedded(ctx)) }
   - t.paging

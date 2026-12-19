@@ -16,12 +16,19 @@ module Wsjrdp::Sync
   def self.parts
     [MossApi::Departments, MossApi::Teams, MossApi::Users, MossApi::Dimensions, MossApi::CostCenters,
       MossApi::Spheres, MossApi::LedgerAccounts, MossApi::PaymentTerms, MossApi::TaxRates, MossApi::Suppliers,
-      MossApi::BankAccounts]
+      MossApi::BankAccounts, MossCsv::Users]
   end
 
   # Fails the part that raises it while planning; the run goes on without it.
   # Its message is for the reader of the run.
   class PartError < StandardError; end
+
+  # Fails the run that raises it while starting; its message is for the
+  # reader of the run.
+  class InputError < StandardError; end
+
+  # The run was cancelled or deleted while a request still worked on it.
+  class Superseded < StandardError; end
 
   def self.part(key) = parts.find { |part| part.key == key } || raise(KeyError, "unknown sync part #{key}")
 

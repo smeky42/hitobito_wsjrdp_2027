@@ -32,10 +32,36 @@ describe Fin::SyncRunsController do
     post :create, params: {account_key: "default", parts: [users_key]}
 
     run = WsjrdpSyncRun.last
-    expect(response).to redirect_to(fin_sync_moss_api_run_path(run))
+    expect(response).to redirect_to(fin_sync_run_path(run))
     expect(run.parts.map(&:part_key)).to eq(Wsjrdp::Sync.expand([users_key]))
     expect(run.parts.size).to eq(3)
+    expect(run).to have_attributes(status: "planned", lifecycle: "temporary")
     expect(MossUser.count).to eq(0)
+  end
+
+  it "starts a dry run when asked" do
+    post :create, params: {account_key: "default", parts: [users_key], dry_run: "1"}
+
+    expect(WsjrdpSyncRun.last.lifecycle).to eq("dry_run")
+  end
+
+  it "deletes a temporary run and returns to its source" do
+    run = run_with
+
+    delete :destroy, params: {id: run.id}
+
+    expect(response).to redirect_to(fin_sync_moss_api_path)
+    expect(WsjrdpSyncRun.exists?(run.id)).to be(false)
+  end
+
+  it "keeps a permanent run" do
+    run = run_with
+    run.update_columns(lifecycle: "permanent")
+
+    delete :destroy, params: {id: run.id}
+
+    expect(flash[:alert]).to eq(I18n.t("fin.sync.run.refused.not_deletable"))
+    expect(WsjrdpSyncRun.exists?(run.id)).to be(true)
   end
 
   it "refuses an account without a usable version" do
@@ -92,8 +118,40 @@ describe Fin::SyncRunsController do
       .to raise_error(ActiveRecord::RecordNotFound)
   end
 
-  it "refuses the write tier" do
-    sign_in(Fabricate(Group::Root::Finance.name.to_sym, group: groups(:root)).person)
+  describe "an upload of Moss exports" do
+    let(:users_csv) { "name,status,email,phone,team,role\nAnna Beispiel,ACTIVE,anna.beispiel@example.org,+49 1,Team,USER\n" }
+
+    before { allow(Wsjrdp2027::DocumentStore).to receive(:root).and_return(sync_root) }
+
+    def file(name, text) = Rack::Test::UploadedFile.new(StringIO.new(text), "text/csv", original_filename: name)
+
+    it "keeps the known file, plans, and shows the run" do
+      post :upload, params: {files: [file("users.csv", users_csv), file("other.csv", "a;b\n1;2\n")], dry_run: "1",
+                             account_key: ""}
+
+      run = WsjrdpSyncRun.last
+      expect(response).to redirect_to(fin_sync_run_path(run))
+      expect(run).to have_attributes(source: "moss_csv", lifecycle: "dry_run", account_key: nil)
+      expect(run.documents.map(&:filename)).to eq(["users.csv"])
+    end
+
+    it "refuses two files of one kind" do
+      post :upload, params: {files: [file("a.csv", users_csv), file("b.csv", users_csv)]}
+
+      expect(response).to redirect_to(fin_sync_moss_csv_path)
+      expect(flash[:alert]).to include("a.csv, b.csv")
+      expect(WsjrdpSyncRun.count).to eq(0)
+    end
+
+    it "refuses an account that cannot look up" do
+      expect { post :upload, params: {files: [file("users.csv", users_csv)], account_key: "other"} }
+        .to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  it "refuses the audit tier" do
+    extern = Group::Extern.create!(name: "Extern", parent: groups(:root))
+    sign_in(Fabricate(Group::Extern::FinanceAuditor.name.to_sym, group: extern).person)
 
     expect { get :show, params: {id: 0} }.to raise_error(CanCan::AccessDenied)
   end
@@ -117,6 +175,22 @@ describe Fin::SyncRunsController do
       expect(page.css("tr.exp-row[aria-controls^='sc#{users.id}-']").size).to eq(4)
     end
 
+    it "names the files of a CSV run, kept and discarded, and links the file at its part" do
+      allow(Wsjrdp2027::DocumentStore).to receive(:root).and_return(sync_root)
+      csv = "name,status,email,phone,team,role\nAnna Beispiel,ACTIVE,anna.beispiel@example.org,,Team,USER\n"
+      run = Wsjrdp::Sync::MossCsv::Upload.new(actor: admin, origin: "ui", files: [
+        Wsjrdp::Sync::MossCsv::Upload::Item.new(filename: "users.csv", bytes: csv),
+        Wsjrdp::Sync::MossCsv::Upload::Item.new(filename: "karten.csv", bytes: "a;b\n")
+      ]).call
+
+      get :show, params: {id: run.id}
+
+      document = run.documents.sole
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("#sync-uploads li").size).to eq(2)
+      expect(page.css("a[href='#{wsjrdp_document_path(document)}']").size).to eq(2)
+    end
+
     it "shows the master data, a supplier linked to its account" do
       WsjrdpPersonalAccount.create!(number: "700043", name: "Verein Stuttgart", moss_status: "active")
       run = run_with([Wsjrdp::Sync::MossApi::Suppliers.key])
@@ -124,11 +198,6 @@ describe Fin::SyncRunsController do
       get :show, params: {id: run.id}
 
       expect(response).to be_successful
-      expect(Nokogiri::HTML(response.body).css("a[href='#{personal_account_path("700043")}']")).to be_present
-
-      Wsjrdp::Sync::Apply.new(run.reload, actor: admin, confirmed: true, warnings_confirmed: true).call
-      get :show, params: {id: run.id}
-
       expect(Nokogiri::HTML(response.body).css("a[href='#{personal_account_path("700043")}']")).to be_present
     end
 

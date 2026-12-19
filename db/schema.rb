@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1220,6 +1220,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "has_bank_account", comment: "CSV user export column `Bankverbindung`; not in the API; NULL is unknown"
     t.index "lower((email)::text)", name: "index_moss_users_on_lower_email"
     t.index ["manager_uuid"], name: "index_moss_users_on_manager_uuid"
     t.index ["moss_team_uuid"], name: "index_moss_users_on_moss_team_uuid"
@@ -2165,6 +2166,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
     t.string "deletable_by", default: [], null: false, array: true
     t.string "file_status", default: "present", null: false
     t.datetime "file_checked_at"
+    t.string "retention", default: "permanent", null: false
     t.index ["absolute_storage_file_path"], name: "index_wsjrdp_documents_on_absolute_storage_file_path"
     t.index ["author_type", "author_id"], name: "index_wsjrdp_documents_on_author_type_and_author_id"
     t.index ["content_sha256"], name: "index_wsjrdp_documents_on_content_sha256"
@@ -2529,7 +2531,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
     t.string "account_key"
     t.bigint "credential_id"
     t.string "selected_parts", default: [], null: false, array: true
-    t.string "status", null: false, comment: "planned, applying, stopped, applied, partly_applied, unchanged, failed, cancelled"
+    t.string "status", null: false
     t.datetime "started_at", null: false
     t.bigint "started_by_id"
     t.datetime "confirmed_at"
@@ -2543,6 +2545,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "lifecycle", default: "temporary", null: false
+    t.datetime "progress_deadline_at", comment: "a starting or applying run that has not moved on by then counts as stuck"
     t.index ["confirmed_by_id"], name: "index_wsjrdp_sync_runs_on_confirmed_by_id"
     t.index ["credential_id"], name: "index_wsjrdp_sync_runs_on_credential_id"
     t.index ["started_at"], name: "index_wsjrdp_sync_runs_on_started_at"

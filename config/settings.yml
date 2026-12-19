@@ -143,6 +143,15 @@ filtering:
   # dataset may choose its own (ArrayFilterSchema#array_strategy).
   array_strategy: ruby
 
+# The Synchronisation (Wsjrdp::Sync::Deadline, doc/fin/sync.md).
+sync:
+  # A starting or applying run that has not moved on for this long counts
+  # as stuck.
+  progress_timeout_minutes: 10
+  # Each part fetched and planned, or applied, moves the deadline on; false
+  # keeps the deadline set when the run started or was applied.
+  deadline_moves_per_part: true
+
 # Stored documents (Wsjrdp2027::DocumentStore, doc/wsjrdp/documents.md).
 documents:
   # The upload root the documents' relative paths start from; empty means

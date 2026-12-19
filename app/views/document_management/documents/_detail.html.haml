@@ -22,6 +22,7 @@
   [:secondary_key_number, document.secondary_key_number],
   [:derivation_key, document.derivation_key],
   [:status, document_status_label(document.status)],
+  [:retention, t("#{scope}.retentions.#{document.retention}")],
   [:superseded_at, document_time(document.superseded_at)],
   [:deleted_at, document_time(document.deleted_at)],
   [:file_status, document_file_status_label(document.file_status)],

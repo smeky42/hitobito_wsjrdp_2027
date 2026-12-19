@@ -44,7 +44,7 @@ describe "Wsjrdp::Sync master data" do
   def notice(run, key, code) = plan(run, key).warnings.find { |warning| warning.code == code }
 
   it "takes the parts a supplier refers to along, the organisation included" do
-    expect(Wsjrdp::Sync.expand([suppliers_key])).to eq(Wsjrdp::Sync.parts.map(&:key) -
+    expect(Wsjrdp::Sync.expand([suppliers_key])).to eq(Wsjrdp::Sync.parts_of(:moss_api).map(&:key) -
       [Wsjrdp::Sync::MossApi::Users.key, Wsjrdp::Sync::MossApi::Dimensions.key,
         Wsjrdp::Sync::MossApi::BankAccounts.key])
   end

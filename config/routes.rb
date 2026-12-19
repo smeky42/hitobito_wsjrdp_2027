@@ -336,11 +336,23 @@ Rails.application.routes.draw do
       get "sync/moss_csv", to: "sync#moss_csv", as: "fin_sync_moss_csv"
       post "sync/purge", to: "sync#purge", as: "fin_sync_purge"
       post "sync/moss_api/runs", to: "sync_runs#create", as: "fin_sync_moss_api_runs"
-      scope "sync/moss_api/runs/:id", constraints: {id: /\d+/} do
-        get "", to: "sync_runs#show", as: "fin_sync_moss_api_run"
-        post "apply", to: "sync_runs#apply", as: "fin_sync_moss_api_run_apply"
-        post "cancel", to: "sync_runs#cancel", as: "fin_sync_moss_api_run_cancel"
-        get "files/:name", to: "sync_runs#file", as: "fin_sync_moss_api_run_file", constraints: {name: %r{[^/]+}}
+      post "sync/moss_csv/runs", to: "sync_runs#upload", as: "fin_sync_moss_csv_runs"
+      get "sync/moss_api/runs/:id", to: redirect("/fin/sync/runs/%{id}"), constraints: {id: /\d+/}
+      scope "sync/api", controller: "sync_api", format: false, defaults: {format: :json} do
+        post "moss_csv/runs", action: :upload, as: "fin_sync_api_moss_csv_runs"
+        post "moss_api/runs", action: :create, as: "fin_sync_api_moss_api_runs"
+        scope "runs/:id", constraints: {id: /\d+/} do
+          get "", action: :show, as: "fin_sync_api_run"
+          delete "", action: :destroy
+          post "apply", action: :apply, as: "fin_sync_api_run_apply"
+        end
+      end
+      scope "sync/runs/:id", constraints: {id: /\d+/} do
+        get "", to: "sync_runs#show", as: "fin_sync_run"
+        delete "", to: "sync_runs#destroy"
+        post "apply", to: "sync_runs#apply", as: "fin_sync_run_apply"
+        post "cancel", to: "sync_runs#cancel", as: "fin_sync_run_cancel"
+        get "files/:name", to: "sync_runs#file", as: "fin_sync_run_file", constraints: {name: %r{[^/]+}}
       end
       get :admin, path: "admin", to: "payment_references#index", as: "fin_admin"
       scope "admin" do

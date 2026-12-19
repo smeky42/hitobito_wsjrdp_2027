@@ -24,6 +24,7 @@ module Fin::MossUsersHelper
       "person" => ->(user) { moss_org_person_cell(user.person) || moss_org_dash },
       "manager" => ->(user) { moss_org_user_cell(user.manager) },
       "phone" => ->(user) { user.phone },
+      "has_bank_account" => ->(user) { f(user.has_bank_account) unless user.has_bank_account.nil? },
       "moss_created_at" => ->(user) { fin_date_time(user.moss_created_at) },
       "moss_updated_at" => ->(user) { fin_date_time(user.moss_updated_at) },
       "comment" => ->(user) { user.comment }

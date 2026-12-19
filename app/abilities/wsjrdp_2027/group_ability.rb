@@ -83,6 +83,10 @@ module Wsjrdp2027::GroupAbility
       # tier still has to be picked for the session, so the session's
       # finance cap applies here too.
       class_side(:configure_finance).if_admin_or_finance_manage
+
+      # The Synchronisation: copies data from Moss into the finance
+      # tables, so the write tier may run it.
+      class_side(:import_finance).if_finance_write
     end
 
     # The finance admin area's gate. :admin is read the way the core's

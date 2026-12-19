@@ -853,6 +853,7 @@ de:
         phone: Telefon
         status: Status
         roles: Rollen
+        has_bank_account: Bankverbindung
         team: Team
         manager: Manager
         person: Person
@@ -988,6 +989,8 @@ de:
         warnings_confirmed_at: Warnungen bestätigt
         warnings_confirmed_by: Warnungen bestätigt von
         finished_at: Beendet
+        lifecycle: Art
+        progress_deadline_at: Frist
         duration_ms: Dauer
         stats: Geschrieben
         error_message: Fehler
@@ -1799,6 +1802,7 @@ de:
       import: Import
     invalid_party: nicht gültig
     unknown_kind: unbekannt
+    sync_run: "Synchronisation, Lauf %{id}"
     empty_key: (leer)
     lists:
       readable_by: Lesen
@@ -1896,9 +1900,12 @@ de:
         deleted: gelöscht
         superseded_at: "ersetzt am %{time}"
         deleted_at: "gelöscht am %{time}"
+      retentions:
+        permanent: dauerhaft
+        temporary: vorläufig, wird mit seinem Lauf gelöscht
       fields:
         id: ID
-        subject: Person
+        subject: Gehört zu
         kind: Art
         key: Schlüssel
         key_number: Nummer
@@ -1906,6 +1913,7 @@ de:
         secondary_key_number: Unternummer
         derivation_key: Ableitung
         status: Status
+        retention: Aufbewahrung
         superseded_at: Ersetzt am
         deleted_at: Gelöscht am
         file_status: Datei
@@ -2852,11 +2860,25 @@ de:
               _label: "Lieferanten (Kreditoren)"
             bank_accounts:
               _label: "Bankkonten (Wallets)"
+        moss_csv:
+          _label: "Moss CSV"
+          users:
+            _label: "Benutzer"
       # What a run synchronises (WsjrdpSyncRun#source).
       sources:
         moss_api: "Moss API"
+        moss_csv: "Moss CSV"
+      # Every run starts temporary; a dry run never writes; the first write
+      # makes a run permanent (WsjrdpSyncRun#lifecycle).
+      lifecycles:
+        temporary: "vorläufig"
+        dry_run: "Probelauf"
+        permanent: "dauerhaft"
+      dry_run: "Nur Probelauf: zeigt die Vorschau, kann nie angewandt werden und lässt sich danach ganz löschen."
       states:
         run:
+          starting: "wird gestartet"
+          deleting: "wird gelöscht"
           planned: "Vorschau"
           applying: "wird geschrieben"
           stopped: "angehalten"
@@ -2922,6 +2944,15 @@ de:
         name_changed: "Name geändert"
         status_differs: "Status weicht ab"
         unknown_reference: "unbekannter Verweis"
+        csv_duplicate_email: "E-Mail doppelt"
+        csv_without_email: "ohne E-Mail"
+        ambiguous_moss_user: "mehrere Moss-Benutzer"
+        deactivated_not_in_table: "deaktiviert, nicht in Hitobito"
+        not_looked_up: "nicht nachgeschlagen"
+        no_moss_user: "kein Moss-Benutzer"
+        several_moss_users: "mehrere Moss-Benutzer"
+        invalid_bank_account: "Bankverbindung unklar"
+        moss_user_with_other_email: "Moss-Benutzer mit anderer E-Mail"
       # Why a Moss record does not fit its row (number_conflict).
       conflicts:
         duplicate_number: "Nummer zweimal in Moss"
@@ -2946,6 +2977,38 @@ de:
         soft_deleted: "%{count} als entfernt markiert"
       runs:
         title: "Läufe"
+      api:
+        errors:
+          no_file: "Keine Datei geschickt."
+          too_large: "Eine Datei ist zu groß."
+          no_account: "Kein Moss-Zugang gewählt."
+          no_part: "Kein Teil gewählt."
+          no_digest: "plan_digest fehlt."
+          not_found: "Nicht gefunden."
+          duplicate_kind: "Mehrere Dateien derselben Art: %{files}."
+          nothing_known: "Keine Datei ist ein bekannter Moss-Export: %{files}."
+          invalid_filename: "Dateiname nicht erlaubt: %{files}."
+      moss_csv:
+        choose: "Exporte aus Moss hochladen"
+        known: "Diese Exporte werden erkannt, mit deutscher oder englischer Kopfzeile:"
+        kinds:
+          moss_users: "Benutzerliste (users.csv)"
+        files: "Dateien"
+        files_hint: "Eine oder mehrere CSV-Dateien, höchstens eine je Art. Andere Dateien werden genannt und verworfen."
+        drop: "Dateien hierher ziehen oder auswählen. Jede Auswahl kommt zu den gewählten Dateien dazu; im Dialog lassen sich mit Strg- oder ⌘-Klick mehrere auf einmal wählen."
+        remove_file: "entfernen"
+        account: "Moss-Zugang zum Nachschlagen"
+        no_account: "ohne Moss-API"
+        account_hint: "Nur für Benutzer, die es in Hitobito noch nicht gibt: Hitobito liest sie dann aus der Moss-API, nur lesend."
+        upload: "Hochladen und Vorschau zeigen"
+        uploading: "Lade hoch …"
+        no_file: "Keine Datei gewählt."
+        too_large: "Eine Datei ist größer als %{mb} MB."
+        refused:
+          duplicate_kind: "Mehrere Dateien derselben Art: %{files}. Bitte nur eine davon hochladen."
+          nothing_known: "Keine Datei ist ein bekannter Moss-Export: %{files}."
+          invalid_filename: "Dateiname nicht erlaubt: %{files}."
+        unknown_file: "keine bekannte Art von Moss-Export"
       moss_api:
         choose: "Was soll aus Moss übernommen werden?"
         account: "Zugang"
@@ -2971,7 +3034,15 @@ de:
         cancel: "Lauf abbrechen"
         cancel_confirm: "Den Lauf abbrechen? Noch nicht geschriebene Teile werden nicht geschrieben."
         cancelled: "Der Lauf ist abgebrochen."
-        back: "Zurück zu Moss API"
+        delete: "Lauf löschen"
+        delete_confirm: "Den Lauf mit allen seinen Dateien endgültig löschen?"
+        deleted: "Der Lauf ist gelöscht."
+        dry_run_notice: "Probelauf: Dieser Lauf kann nicht angewandt werden. Wenn er nicht mehr gebraucht wird, kann er gelöscht werden."
+        back: "Zurück zu %{source}"
+        uploaded_file: "Hochgeladene Datei:"
+        uploads:
+          title: "Hochgeladene Dateien"
+          discarded: "%{size}, verworfen: %{reason}"
         version: "Version %{id}"
         newer_written: "Ein neuerer Lauf hat diesen Teil schon geschrieben; ältere Daten werden nicht mehr geschrieben."
         after_apply:
@@ -2979,17 +3050,20 @@ de:
           partly_applied: "Fertig, aber nicht alle Teile wurden geschrieben."
           stopped: "Angehalten: Ein Teil ist veraltet oder fehlgeschlagen."
         refused:
-          not_open: "Dieser Lauf kann nicht mehr geschrieben werden."
+          not_open: "Dieser Lauf kann nicht mehr angewandt werden."
+          dry_run: "Ein Probelauf kann nicht angewandt werden."
+          not_deletable: "Dieser Lauf kann nicht gelöscht werden: Er hat schon geschrieben oder wird gerade bearbeitet."
           not_confirmed: "Bitte bestätigen."
           warnings_not_confirmed: "Bitte bestätigen, dass die Warnungen gelesen wurden."
+          changed: "Die Vorschau hat sich inzwischen geändert. Bitte neu ansehen."
       overview:
-        files: "Dateien"
-        files_kept: "Die Rohdaten jedes Laufs liegen als Dateien bereit, %{days} Tage lang; Lauf und Änderungsliste bleiben."
-        purge: "Dateien älter als %{days} Tage löschen"
-        purge_confirm: "Alle Dateien von Läufen löschen, die älter als %{days} Tage sind?"
-        purged:
-          one: "%{count} Datei gelöscht."
-          other: "%{count} Dateien gelöscht."
+        cleanup: "Aufräumen"
+        kept: "Die Rohdaten jedes Laufs liegen %{days} Tage lang als Dateien bereit. Danach werden vorläufige Läufe und Probeläufe ganz gelöscht; von den übrigen Läufen bleiben Lauf und Änderungsliste."
+        nothing_to_purge: "Zurzeit gibt es nichts aufzuräumen."
+        purge_preview: "Aufräumen löscht %{runs} Läufe und %{files} Dateien."
+        purge: "Aufräumen"
+        purge_confirm: "%{runs} Läufe und %{files} Dateien endgültig löschen?"
+        purged: "Gelöscht: %{runs} Läufe, %{files} Dateien."
       # Warnings and hints of a plan (Wsjrdp::Sync::Part#warning, #hint).
       notices:
         many_removed:
@@ -3027,6 +3101,33 @@ de:
         unknown_reference:
           one: "1 Lieferant verweist auf etwas, das in keiner Moss-Liste steht."
           other: "%{count} Lieferanten verweisen auf etwas, das in keiner Moss-Liste steht."
+        csv_duplicate_email:
+          one: "1 E-Mail steht mehrmals in der Datei; nur die erste Zeile zählt."
+          other: "%{count} E-Mails stehen mehrmals in der Datei; nur die jeweils erste Zeile zählt."
+        csv_without_email:
+          one: "1 Zeile ohne E-Mail wird übergangen."
+          other: "%{count} Zeilen ohne E-Mail werden übergangen."
+        ambiguous_moss_user:
+          one: "1 E-Mail gehört in Hitobito zu mehreren Moss-Benutzern; die Zeile wird übergangen."
+          other: "%{count} E-Mails gehören in Hitobito zu mehreren Moss-Benutzern; die Zeilen werden übergangen."
+        deactivated_not_in_table:
+          one: "1 deaktivierter Benutzer ist nicht in Hitobito; er wird nicht angelegt."
+          other: "%{count} deaktivierte Benutzer sind nicht in Hitobito; sie werden nicht angelegt."
+        not_looked_up:
+          one: "1 aktiver oder eingeladener Benutzer ist nicht in Hitobito. Ohne gewählten Moss-Zugang wurde er nicht in Moss nachgeschlagen und wird nicht angelegt."
+          other: "%{count} aktive oder eingeladene Benutzer sind nicht in Hitobito. Ohne gewählten Moss-Zugang wurden sie nicht in Moss nachgeschlagen und werden nicht angelegt."
+        no_moss_user:
+          one: "1 Benutzer ist nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Benutzer mit dieser E-Mail. Er wird nicht angelegt."
+          other: "%{count} Benutzer sind nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
+        several_moss_users:
+          one: "1 Benutzer ist nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Benutzer mit dieser E-Mail. Er wird nicht angelegt."
+          other: "%{count} Benutzer sind nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
+        moss_user_with_other_email:
+          one: "1 Benutzer steht in Hitobito schon mit einer anderen E-Mail. Er wird nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
+          other: "%{count} Benutzer stehen in Hitobito schon mit einer anderen E-Mail. Sie werden nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
+        invalid_bank_account:
+          one: "1 Zeile hat bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."
+          other: "%{count} Zeilen haben bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."
         status_differs:
           one: "1 Konto ist in Hitobito und Moss unterschiedlich aktiv. Hitobito behält seinen Status."
           other: "%{count} Konten sind in Hitobito und Moss unterschiedlich aktiv. Hitobito behält seinen Status."

@@ -10,15 +10,21 @@ module Wsjrdp::Sync
   # Starts a run: fetches every chosen part (dependencies added), keeps
   # the data in files, and plans each part. Writes nothing but the run --
   # unless no part changes anything: then the run ends at once as
-  # "unchanged", having only marked the rows Moss returned as seen.
+  # "unchanged", having only marked the rows Moss returned as seen. A dry
+  # run never writes, and can never be applied.
   #
   # With the Moss client this talks to the real Moss API. AI agents (see
   # AGENTS.md): never start a run unless the user explicitly asks for it.
   class Start
-    # credential: the Wsjrdp::Credentials::Credential the client reads with;
-    # credential_source: where it came from (DB, ENV or YAML).
-    def initialize(source:, selection:, client:, actor:, credential: nil, credential_source: nil, now: Time.current)
+    # client: what the parts fetch from, with a transcript of its requests.
+    # credential: what the client reads with; credential_source: where it
+    # came from (DB, ENV or YAML). prepare: called with the new run before
+    # anything is fetched.
+    def initialize(source:, selection:, client:, actor:, credential: nil, credential_source: nil, dry_run: false,
+      prepare: nil, now: Time.current)
       @source = source.to_s
+      @dry_run = dry_run
+      @prepare = prepare
       @keys = Wsjrdp::Sync.expand(selection.select { |key| Wsjrdp::Sync.part?(key) })
       @client = client
       @actor = actor
@@ -30,19 +36,17 @@ module Wsjrdp::Sync
     def call
       raise ArgumentError, "no part chosen" if @keys.empty?
 
-      @run = WsjrdpSyncRun.create!(source: @source, credential_source: @credential_source, credential_kind: @credential&.kind&.name,
-        account_key: @credential&.account_key, credential_id: @credential&.version_id, selected_parts: @keys,
-        status: WsjrdpSyncRun::FAILED, error_message: "unfinished", started_at: @now, started_by: @actor)
+      @run = create_run
+      @prepare&.call(@run)
       unchanged = Timing.record(@run, "start") do
         context = Context.new(data: {}, now: @now, actor: @actor)
         records = @keys.each_with_index.map { |key, position| fetch(key, position, context) }
         records.each { |record| plan(record, context) }
         records.all? { |record| record.status == WsjrdpSyncRunPart::PLANNED && record.counts.empty? } &&
-          mark_seen(records, context)
+          (@dry_run || mark_seen(records, context))
       end
-      @run.update!(status: unchanged ? WsjrdpSyncRun::UNCHANGED : WsjrdpSyncRun::PLANNED, error_message: nil,
+      finish(status: unchanged ? WsjrdpSyncRun::UNCHANGED : WsjrdpSyncRun::PLANNED, error_message: nil,
         finished_at: (Time.current if unchanged))
-      @run
     rescue => e
       raise unless @run
 
@@ -50,6 +54,22 @@ module Wsjrdp::Sync
     end
 
     private
+
+    def create_run
+      WsjrdpSyncRun.create!(source: @source, credential_source: @credential_source, credential_kind: @credential&.kind&.name,
+        account_key: @credential&.account_key, credential_id: @credential&.version_id, selected_parts: @keys,
+        status: WsjrdpSyncRun::STARTING, started_at: @now, started_by: @actor, progress_deadline_at: Deadline.from)
+    end
+
+    # Ends the start, unless the run was cancelled or deleted meanwhile.
+    def finish(**attributes)
+      lifecycle = @dry_run ? {lifecycle: WsjrdpSyncRun::DRY_RUN} : {}
+      WsjrdpSyncRun.transaction do
+        status = WsjrdpSyncRun.lock.where(id: @run.id).pick(:status)
+        @run.update!(**attributes, **lifecycle) if status == WsjrdpSyncRun::STARTING
+      end
+      @run
+    end
 
     # The data goes into the context, so the parts after it see it.
     def fetch(key, position, context)
@@ -63,19 +83,19 @@ module Wsjrdp::Sync
         data[key].map { |name, value| Files.write(@run, key, "#{Files::DATA_PREFIX}#{name}", value) }
       end
       @current.update!(files: files << meta(key, data[key]))
+      Deadline.progress(@run)
       @current
     end
 
     # The part that failed keeps the error (and, when the fetch failed, a
     # meta file with what was asked); the others are skipped.
     def failed(error)
-      message = error.is_a?(Wsjrdp::Moss::Error) ? error.message : Wsjrdp::Sync.error_text(error)
+      message = (error.is_a?(Wsjrdp::Moss::Error) || error.is_a?(InputError)) ? error.message : Wsjrdp::Sync.error_text(error)
       Rails.logger.error("sync run #{@run.id} failed: #{message}")
       @run.parts.where.not(id: @current&.id).update_all(status: WsjrdpSyncRunPart::SKIPPED)
       @current&.update!(status: WsjrdpSyncRunPart::FAILED, error_message: message,
         files: @current.files.presence || [meta(@current.part_key, nil, error_message: message)])
-      @run.update!(status: WsjrdpSyncRun::FAILED, error_message: message, finished_at: Time.current)
-      @run
+      finish(status: WsjrdpSyncRun::FAILED, error_message: message, finished_at: Time.current)
     end
 
     # A PartError fails this part only; the others go on.
@@ -84,6 +104,7 @@ module Wsjrdp::Sync
       plan = Timing.record(record, "plan") { Wsjrdp::Sync.part(record.part_key).new(context).plan(context.data_of(record.part_key)) }
       record.update!(status: WsjrdpSyncRunPart::PLANNED, error_message: nil, plan: plan.to_h, plan_digest: plan.digest,
         counts: plan.counts)
+      Deadline.progress(@run)
     rescue PartError => e
       record.update!(status: WsjrdpSyncRunPart::FAILED, error_message: e.message.truncate(1000))
     end
@@ -91,6 +112,7 @@ module Wsjrdp::Sync
     # Nothing to change: applying the empty plans only marks the rows seen.
     def mark_seen(records, context)
       handlers = ActiveRecord::Base.transaction do
+        @run.make_permanent!(while_status: WsjrdpSyncRun::STARTING)
         records.map do |record|
           @current = record
           Wsjrdp::Sync.part(record.part_key).new(context).tap do |handler|

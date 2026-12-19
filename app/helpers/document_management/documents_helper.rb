@@ -252,6 +252,7 @@ module DocumentManagement::DocumentsHelper
   def document_party(type, id, people_by_id)
     return nil if id.nil?
 
+    return document_sync_run_party(id) if type == WsjrdpSyncRun.name
     return "#{type} #{id}" unless type == "Person"
 
     person = people_by_id[id]
@@ -259,6 +260,11 @@ module DocumentManagement::DocumentsHelper
 
     safe_join(["#{type} #{id}", content_tag(:span, "(#{t("document_management.invalid_party")})",
       class: "text-muted fw-light")], " ")
+  end
+
+  def document_sync_run_party(id)
+    label = t("document_management.sync_run", id: id)
+    can?(:import_finance, Group) ? link_to(label, fin_sync_run_path(id), data: {turbo_frame: "_top"}) : label
   end
 
   def document_lists(document)

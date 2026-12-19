@@ -110,6 +110,16 @@ describe TokenAbility do
       expect(a.can?(:update, cost_center)).to be(false)
     end
 
+    it "imports with finance:write and a write-tier acting person, but does not configure" do
+      a = ability(finance_token(%w[finance:write], acting_person: person_with(Group::Root::Finance)))
+      aggregate_failures do
+        expect(a.can?(:import_finance, Group)).to be(true)
+        expect(a.can?(:configure_finance, Group)).to be(false)
+        expect(ability(finance_token(%w[finance:audit], acting_person: person_with(Group::Root::Finance)))
+          .can?(:import_finance, Group)).to be(false)
+      end
+    end
+
     it "manages with finance:manage and a manager as acting person" do
       manager = person_with(Group::Root::FinanceManager)
       a = ability(finance_token(%w[finance:manage], acting_person: manager))

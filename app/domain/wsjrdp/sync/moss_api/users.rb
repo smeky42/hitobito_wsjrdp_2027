@@ -13,6 +13,7 @@ module Wsjrdp::Sync::MossApi
   # gets moss_status, moss_team and moss_roles, with a PaperTrail version.
   # The phone comes from the CSV export only.
   class Users < ListPart
+    include Wsjrdp::Sync::PersonInfoChanges
     self.key = "moss_api.organisation_structure.users"
     self.depends_on = [Teams.key]
     self.path = "v1/users"
@@ -76,9 +77,7 @@ module Wsjrdp::Sync::MossApi
         diff = fields.filter_map { |field, value| [field, [info[field], value]] unless same?(info[field], value) }.to_h
         next if diff.empty?
 
-        Wsjrdp::Sync::Plan::Change.new(action: "update", key: "#{PERSON_KEY}#{id}",
-          label: [first_name, last_name].compact_blank.join(" ").presence || "##{id}", values: diff,
-          target: "Person", target_column: "additional_info", ref: uuid)
+        person_info_change(id, [first_name, last_name], diff, uuid)
       end
     end
 
@@ -89,34 +88,6 @@ module Wsjrdp::Sync::MossApi
       {"moss_status" => record["status"].presence, "moss_team" => team_names[record["teamId"]],
        "moss_roles" => roles(record).presence}
     end
-
-    # One statement for all people, one insert for their versions.
-    def apply_person_changes(changes)
-      return 0 if changes.empty?
-
-      rows = changes.map do |change|
-        id = Integer(change.key.delete_prefix(PERSON_KEY))
-        set = change.values.transform_values(&:last).compact
-        [id, set, change.values.keys - set.keys, change.values]
-      end
-      values = rows.map { |id, set, unset, _| "(#{id}, #{quote(set.to_json)}::jsonb, #{quote_array(unset)})" }
-      written = Person.connection.update(<<~SQL.squish)
-        UPDATE people SET additional_info = (people.additional_info - v.unset) || v.set, updated_at = #{quote(context.now)}
-        FROM (VALUES #{values.join(", ")}) AS v(id, set, unset) WHERE people.id = v.id
-      SQL
-      PaperTrail::Version.insert_all!(rows.map { |id, _, _, values| version(id, values) })
-      written
-    end
-
-    def version(id, values)
-      {item_type: "Person", item_id: id, main_type: "Person", main_id: id, event: "update",
-       whodunnit: context.actor&.id&.to_s, whodunnit_type: "Person", created_at: context.now,
-       object_changes: YAML.dump(values)}
-    end
-
-    def quote(value) = Person.connection.quote(value)
-
-    def quote_array(values) = "ARRAY[#{values.map { |value| quote(value) }.join(", ")}]::text[]"
 
     def notices(records, changes, table)
       teams = known(MossTeam, :moss_team_uuid, Teams.key, Teams.data_name)

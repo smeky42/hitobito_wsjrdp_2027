@@ -38,12 +38,12 @@ module Wsjrdp2027::TokenAbility
                     person: [], group: %i[show_finance]},
     finance: {ladder: %i[show log create update], person_level: %i[show log create update],
               internal_transfer: Wsjrdp2027::FinanceAccess::INTERNAL_TRANSFER_ACTIONS,
-              person: %i[update_finance], group: %i[show_finance update_finance]},
+              person: %i[update_finance], group: %i[show_finance update_finance import_finance]},
     finance_manage: {ladder: %i[show log create update admin_finance manage],
                      person_level: %i[show log create update admin_finance manage],
                      internal_transfer: Wsjrdp2027::FinanceAccess::INTERNAL_TRANSFER_ACTIONS,
                      person: %i[update_finance admin_finance destroy_finance],
-                     group: %i[show_finance update_finance configure_finance]}
+                     group: %i[show_finance update_finance import_finance configure_finance]}
   }.freeze
 
   PERSON_LOG_ACTIONS = %i[log show_deregistration update_deregistration].freeze

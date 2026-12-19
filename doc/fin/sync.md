@@ -1,11 +1,13 @@
 # Synchronisation
 
 `/fin/sync` copies data from Moss into Hitobito, part by part. A run
-fetches, shows what would change, and writes only once confirmed. Only
-Admin and the manage tier (`:configure_finance`) see it.
+fetches, shows what would change, and writes only once confirmed. The
+write tier and up see it (`:import_finance`, doc/roles.md), and so does a
+service token with `finance:write` whose acting person is on that tier.
 
 Tabs: Übersicht (the newest runs of every source, deleting old files),
-Moss API (choose, fetch, its runs), Moss CSV (empty). The runs are an
+Moss API (choose, fetch, its runs), Moss CSV (upload exports, its runs).
+A run has its page at `/fin/sync/runs/:id`, whatever its source. The runs are an
 expandable table: ID, start, source (what was synchronised), parts,
 status, duration, rows written (who started it and the four row counts to
 choose). A row opens the run's core data (`fin/sync_runs/_fields`, the
@@ -17,7 +19,7 @@ parts.
 `Wsjrdp::Sync.parts`, in the order a run handles them. The tree on the page
 comes from their keys, one level per segment (Moss API >
 Organisationsstruktur or Stammdaten > the parts), so a whole branch is
-chosen at once; `source` says what a part reads (`moss_api`):
+chosen at once; `source` says what a part reads (`moss_api`, `moss_csv`):
 
 | Key | Moss | Table |
 | --- | --- | --- |
@@ -32,6 +34,7 @@ chosen at once; `source` says what a part reads (`moss_api`):
 | `moss_api.master_data.tax_rates` | `/v1/tax-rates` | `moss_tax_rates` |
 | `moss_api.master_data.suppliers` | `/v1/suppliers` | `wsjrdp_personal_accounts` |
 | `moss_api.master_data.bank_accounts` | `/v1/bank-accounts` and each `/balance` | `wsjrdp_fin_accounts` |
+| `moss_csv.users` | the user list export (`users.csv`) | `moss_users` |
 
 - A key never changes: the history and the file names rely on it.
 - Labels: `fin.sync.parts.<key>._label`.
@@ -151,10 +154,37 @@ the last one.
   important hint.
 - The balance is kept, not compared with the transactions.
 
+### The Moss CSV exports
+
+A run of the source `moss_csv` starts from uploaded files
+(`Wsjrdp::Sync::MossCsv::Upload`). Each file is read by `Wsjrdp::MossCsv`
+(doc/fin/moss_csv.md); every known kind starts its part
+(`Wsjrdp::Sync::MossCsv::FilePart`, `csv_kind`). Before a run exists, the
+upload is refused when no file is known (`nothing_known`), two files have
+one kind (`duplicate_kind`), or a known file's name is refused by the
+document store (`invalid_filename`). An unknown file is named on the run with
+its size and discarded, never stored; control characters in its name are
+replaced. A known file is kept as a document of the
+run (see Files).
+
+The user list (`moss_csv.users`) matches its rows to `moss_users` by
+e-mail, ignoring case; a later row of the same e-mail is left out.
+
+- A known user gets phone and `has_bank_account` (`Ja`/`Nein`; another value
+  is an important hint and leaves the column as it is); the person gets the
+  phone as `moss_phone`.
+- A user not in the table is created only from the Moss API: one lookup
+  (`GET /v1/users`, read only) with the account chosen on upload, kept to
+  active and invited users. Exactly one match creates the user; none or
+  several are important hints. Without an account nothing is looked up
+  (a hint). A deactivated user is never created (a hint).
+- The run keeps the account only when a lookup used it.
+
 ## A run
 
-1. **Start** (`Wsjrdp::Sync::Start`), in the request: fetch every part,
-   write the files, plan every part; the run is `planned`. When no part
+1. **Start** (`Wsjrdp::Sync::Start`), in the request: the run is
+   `starting` while it fetches every part, writes the files and plans
+   every part; then it is `planned`. When no part
    changes anything, the run ends at once as `unchanged` (only marking the
    rows seen); the page has no buttons then. A part whose plan raises a
    `Wsjrdp::Sync::PartError` is `failed` with its error, and the run goes on
@@ -198,15 +228,72 @@ is closed and there are no buttons. The tables come from
 The run ends `applied`, `partly_applied` or `unchanged`, with the rows
 written per part and summed up for the run (`stats` → `modified_rows`; the
 top-level key leaves room for further figures). Runs may be open side by side.
-An error outside a part stops the run; only a request that dies while
-writing leaves it `applying`, and once no part has been written for 10 minutes
-it may be cancelled.
+An error outside a part stops the run; only a request that dies leaves it
+`starting` or `applying`.
+
+### Lifecycle and deadline
+
+Every run starts `temporary` (`lifecycle`). A run started as a dry run
+(„Nur Probelauf“) becomes `dry_run` once planned: it shows the preview,
+marks nothing seen and can never be applied. The first write to the
+database makes a run `permanent`, in the same transaction; that is the
+first applied part, or marking the rows seen of an `unchanged` run. Only a
+run that is `planned` or `stopped` and no dry run **can be applied**.
+
+A `starting` or `applying` run has a `progress_deadline_at`
+(`Wsjrdp::Sync::Deadline`). It is set when the run starts or is applied,
+and each part fetched, planned or applied moves it on. Settings: `sync:
+progress_timeout_minutes` (10) and `deadline_moves_per_part` (true). Past
+the deadline the run counts as stuck, its request is taken as dead.
+
+| Case | What is left | Way out |
+|---|---|---|
+| Start fails (Moss, a part) | `failed`, files so far | delete |
+| Start request dies | `starting`, files so far | after the deadline: cancel or delete |
+| Write request dies | `applying` | after the deadline: cancel |
+| Deletion breaks off | `deleting`, some files | delete again |
+| Run nobody needs | `planned`, `stopped`, `cancelled`, `dry_run` | delete, unless permanent |
+| Upload refused (no known file, a kind twice, a refused file name) | no run | upload again |
+
+**Delete** (`Wsjrdp::Sync::Destroy`) is for a run that is not permanent and
+not busy: it marks the run `deleting`, deletes every file whose name carries
+its id (also files it never noted), then its parts and the run itself.
+
+**Clean up** on the overview (`Wsjrdp::Sync::Purge`) shows first what it
+deletes, then on confirmation: temporary runs and dry runs older than 90
+days, the files of older runs that stay (runs and plans stay), and files
+whose run no longer exists. Documents of a run that exists are kept, also
+those of a run started during the cleanup.
+
+## API
+
+For the scripts, only with a service token (header `X-Token`) whose acting
+person has `:import_finance`; no CSRF token is asked of it. A signed-in
+person gets 403. Every answer is JSON (`Fin::SyncApiController`):
+
+| Request | Answer |
+|---|---|
+| `POST /fin/sync/api/moss_csv/runs` (`files[]`, `dry_run=1`, `account_key`) | 201, the run |
+| `POST /fin/sync/api/moss_api/runs` (`parts[]`, `account_key`, `dry_run=1`) | 201, the run |
+| `GET /fin/sync/api/runs/:id` | the run |
+| `POST /fin/sync/api/runs/:id/apply` (`plan_digest`, `warnings_confirmed=1`) | the run |
+| `DELETE /fin/sync/api/runs/:id` | 204 |
+
+The run (`Wsjrdp::Sync::RunSummary`): id, source, status, lifecycle, error,
+`can_be_applied`, `can_be_deleted`, `warnings_to_confirm`, `plan_digest`,
+stats, discarded files, and per part its key, status, counts, error and
+notices (level, code, message, count). Apply writes only if `plan_digest`
+is still the run's (`Wsjrdp::Sync::Apply`, `expected_digest`), else 409
+`changed`. A refusal is 422 with `{"errors": [{"code", "message"}]}`, plus
+`files` for an upload; a file over `max_upload_size_mb` is 413 `too_large`;
+an unknown run is 404.
 
 ## Tables
 
 - `wsjrdp_sync_runs`: source, the credential read with
   (`credential_source` DB, ENV or YAML; `credential_kind`, `account_key`,
-  `credential_id` -- NULL for an override), `selected_parts`, `status`, who
+  `credential_id` -- NULL for an override), `selected_parts`, `status`,
+  `lifecycle`, `progress_deadline_at`, who
   started, confirmed and confirmed the warnings, when, `error_message` (only
   when it failed or stopped), timings, stats.
 - `wsjrdp_sync_run_parts`: part key, position, status, times
@@ -234,8 +321,13 @@ file (requests and answers, secrets cut out), flat in
 The name starts with the run's start in UTC, so an old file is known by
 name. A file is checked against its SHA-256 before use.
 
-„Dateien älter als 90 Tage löschen“ (`Wsjrdp::Sync::Purge`) asks first,
-then deletes the files of older runs; runs and plans stay.
+„Aufräumen“ deletes them (see Lifecycle and deadline).
+
+An uploaded file is a document of the run (`Wsjrdp::Sync::Uploads`, key
+`sync_upload`, secondary key its kind, readable by `finance`) in
+`sync/run/<id>/` of the document store. It stays `temporary` and goes with
+the run until the run turns permanent; then it is permanent too
+(doc/wsjrdp/documents.md).
 
 ## Moss
 
@@ -273,3 +365,4 @@ new record. A `Wsjrdp::Moss::Error` keeps each of Moss's errors
 in `problems`, with `type` and `pointer` (the field at fault).
 
 AI agents never start a run (it calls Moss) unless the user asks for it.
+A CSV run calls Moss only for a lookup, and only with an account chosen.

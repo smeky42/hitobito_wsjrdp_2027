@@ -491,4 +491,32 @@ describe GroupAbility do
       expect(can_configure?(people(:cmt_leader))).to be(false)
     end
   end
+
+  # The Synchronisation: the write tier and up, the external accountant too.
+  describe "class side :import_finance" do
+    let(:extern) { Group::Extern.create!(name: "Extern", parent: groups(:root)) }
+
+    def can_import?(role, group = groups(:root), **options)
+      Ability.new(Fabricate(role.name.to_sym, group: group).person.reload, **options).can?(:import_finance, Group)
+    end
+
+    it "is held from the write tier up" do
+      aggregate_failures do
+        expect(can_import?(Group::Root::Admin)).to be(true)
+        expect(can_import?(Group::Root::Finance)).to be(true)
+        expect(can_import?(Group::Root::HeadOfContingent)).to be(true)
+        expect(can_import?(Group::Extern::FinanceAccountant, extern)).to be(true)
+        expect(can_import?(Group::Root::FinanceManager, max_finance_permission: nil)).to be(true)
+      end
+    end
+
+    it "is not held below the write tier" do
+      aggregate_failures do
+        expect(can_import?(Group::Extern::FinanceAuditor, extern)).to be(false)
+        expect(can_import?(Group::Root::FinanceReader)).to be(false)
+        expect(can_import?(Group::Root::Finance, max_finance_permission: :finance_audit)).to be(false)
+        expect(Ability.new(people(:cmt_leader)).can?(:import_finance, Group)).to be(false)
+      end
+    end
+  end
 end

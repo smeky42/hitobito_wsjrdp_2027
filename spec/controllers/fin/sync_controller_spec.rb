@@ -69,7 +69,7 @@ describe Fin::SyncController do
 
   it "deletes the files of old runs" do
     sign_in(admin)
-    allow(Wsjrdp::Sync::Purge).to receive(:call).and_return(3)
+    allow(Wsjrdp::Sync::Purge).to receive(:call).and_return(Wsjrdp::Sync::Purge::Result.new(runs: 1, files: 3))
 
     post :purge
 
@@ -77,8 +77,17 @@ describe Fin::SyncController do
     expect(Wsjrdp::Sync::Purge).to have_received(:call)
   end
 
-  it "refuses the write tier" do
+  it "opens for the write tier" do
     sign_in(Fabricate(Group::Root::Finance.name.to_sym, group: groups(:root)).person)
+
+    get :moss_api
+
+    expect(response).to be_successful
+  end
+
+  it "refuses the audit tier" do
+    extern = Group::Extern.create!(name: "Extern", parent: groups(:root))
+    sign_in(Fabricate(Group::Extern::FinanceAuditor.name.to_sym, group: extern).person)
 
     expect { get :moss_api }.to raise_error(CanCan::AccessDenied)
   end

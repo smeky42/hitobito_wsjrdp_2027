@@ -44,6 +44,8 @@ module Fin::MossUsersColumns
       truncate: true, sort: "LOWER(#{MANAGER_NAME_SQL})"
     c.column key: "phone", abbr: "ph", label: "Telefon", width: "8rem", truncate: true,
       sort: "moss_users.phone"
+    c.column key: "has_bank_account", abbr: "ba", label: "Bankverbindung", width: "7rem",
+      sort: "moss_users.has_bank_account"
     c.column key: "moss_created_at", abbr: "mc", label: "In Moss angelegt", width: "8.5rem",
       sort: "moss_users.moss_created_at", sort_first: "desc"
     c.column key: "moss_updated_at", abbr: "mu", label: "In Moss geändert", width: "8.5rem",

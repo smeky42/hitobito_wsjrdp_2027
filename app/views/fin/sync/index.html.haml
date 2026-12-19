@@ -6,15 +6,20 @@
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
 -#  The overview: the newest runs of every source, and the button that
--#  deletes old files (it asks first).
+-#  cleans up old runs and their files (it asks first).
 - scope = "fin.sync.overview"
 - days = Wsjrdp::Sync::Purge::KEEP.in_days.to_i
+- preview = Wsjrdp::Sync::Purge.preview
 
 #main
   %h2.h4= t("fin.sync.runs.title")
   = render("fin/sync/runs", rows: sync_runs)
 
-  %h2.h4.mt-4= t("#{scope}.files")
-  %p= t("#{scope}.files_kept", days: days)
-  = button_to(t("#{scope}.purge", days: days), fin_sync_purge_path, class: "btn btn-outline-danger btn-sm",
-    form: {id: "sync-purge", data: {turbo_confirm: t("#{scope}.purge_confirm", days: days)}})
+  %h2.h4.mt-4= t("#{scope}.cleanup")
+  %p= t("#{scope}.kept", days: days)
+  - if preview.empty?
+    %p.text-muted#sync-purge-nothing= t("#{scope}.nothing_to_purge")
+  - else
+    %p#sync-purge-preview= t("#{scope}.purge_preview", runs: preview.runs, files: preview.files)
+    = button_to(t("#{scope}.purge"), fin_sync_purge_path, class: "btn btn-outline-danger btn-sm",
+      form: {id: "sync-purge", data: {turbo_confirm: t("#{scope}.purge_confirm", runs: preview.runs, files: preview.files)}})
