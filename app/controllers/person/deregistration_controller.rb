@@ -91,6 +91,7 @@ class Person::DeregistrationController < ApplicationController
     return render(json: Wsjrdp2027::DeregistrationState.new(person)) if request.format.json?
 
     load_sections
+    complete_moss_supplier if @refund_creditor_account
     render :show
   end
 
@@ -311,6 +312,12 @@ class Person::DeregistrationController < ApplicationController
   end
 
   private
+
+  def complete_moss_supplier
+    return unless can?(:create, WsjrdpPersonalAccount) && can?(:update_finance, @person)
+
+    Wsjrdp2027::MossSupplierCompletion.complete_open(@person, actor: current_user)
+  end
 
   # This page may move an active status to deregistration_noted, and nothing
   # else.

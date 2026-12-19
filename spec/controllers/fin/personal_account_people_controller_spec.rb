@@ -61,10 +61,13 @@ describe Fin::PersonalAccountPeopleController do
   context "with the page" do
     render_views
 
-    it "preselects only the personal accounts whose IBAN matches" do
-      person.update_columns(sepa_iban: "DE02120300000000202051")
-      account.update_columns(iban: "DE02120300000000202051")
+    it "preselects only the personal accounts whose bank details all match" do
+      person.update_columns(sepa_iban: "DE02120300000000202051", sepa_name: "Kim Muster", sepa_bic: nil, sepa_address: nil)
+      account.update_columns(iban: "DE02120300000000202051", moss_account_holder_name: "Kim Muster")
+      other.update_columns(sepa_iban: "DE89370400440532013000", sepa_name: "Alex Muster")
       WsjrdpPersonalAccount.create!(number: "700002", name: "TN #{other.id}", iban: "DE89370400440532013000")
+      WsjrdpPersonalAccount.create!(number: "700003", name: "TN #{person.id}", iban: "DE02120300000000202051",
+        moss_account_holder_name: "Kim Muster", moss_status: "deleted")
 
       get :index
 

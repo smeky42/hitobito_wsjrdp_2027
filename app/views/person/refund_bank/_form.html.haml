@@ -1,0 +1,36 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+= render "person/bank_account/form_script"
+.bank-account-form.alert.alert-warning.mt-2.mb-2.py-2{data: {wsjrdp_keep_on_refresh: true}}
+  %h4.h6.mb-2= "Bankdaten der Abmeldung #{person.deregistration&.number} ändern"
+  .alert.alert-info.small.mb-2.py-2
+    Die Rückzahlung geht an diese Bankdaten. Ein SEPA-Mandat braucht es dafür nicht.
+    Gespeichert wird erst mit „Bankdaten speichern“.
+  = form_tag person_refund_bank_path(person), method: :put, class: "form-horizontal", data: {turbo_stream: true} do
+    - if person.errors.any?
+      .alert.alert-danger.small.py-2= person.errors.full_messages.join(" ")
+    = render "person/bank_account/takeover_fields", target: form_target, account: account, picks: picks
+    - Wsjrdp2027::BankDetailSources::FIELDS.each do |field|
+      - value = new_values[field]
+      - changed = sources.changed?(field, previous_values[field], value)
+      .row.mb-2
+        %label.col-md-3.col-xl-2.col-form-label.text-md-end{for: "#{form_target}_#{field}"}= bank_detail_field_label(field)
+        .labeled.col-md-9.col-lg-8.col-xl-8.mw-63ch
+          = text_field_tag nil, value, readonly: true, id: "#{form_target}_#{field}",
+            class: ["form-control form-control-sm mw-100 mw-md-60ch text-muted", ("sepa-changed" if changed)].compact.join(" ")
+          - if changed
+            .form-text
+              Bisher:
+              = previous_values[field].presence || bank_detail_unset
+    .row.mb-2
+      %label.col-md-3.col-xl-2.col-form-label.text-md-end{for: "#{form_target}_comment"}= t("people.sepa_account.comment")
+      .labeled.col-md-9.col-lg-8.col-xl-8.mw-63ch
+        = render "person/bank_account/note_field", comment: comment, prefix: note_prefix, id: "#{form_target}_comment"
+    .d-flex.flex-wrap.align-items-center.gap-2.mt-2.offset-md-3.offset-xl-2
+      = button_tag "Bankdaten speichern", class: "btn btn-sm btn-primary", disabled: sources.refund_lock.present?
+      %button.btn.btn-sm.btn-link{type: "button", data: {bank_panel_close: true}}= t("global.button.cancel")

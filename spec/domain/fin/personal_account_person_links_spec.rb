@@ -24,12 +24,13 @@ describe Fin::PersonalAccountPersonLinks do
     end
   end
 
-  it "groups the personal accounts named after a person, and lists the linked ones apart" do
+  it "groups the personal accounts named after a person, and lists linked and deviating accounts apart" do
     matching, not_matching, elsewhere, denied, done = %i[yp_a_1 yp_a_2 ist_a_1 ist_b_1 admin].map { |key| people(key) }
     [matching, not_matching, denied, done].each { |person| person.update_columns(sepa_iban: iban) }
+    done.update_columns(sepa_name: nil, sepa_bic: nil, sepa_address: nil)
     personal_account("700001", matching, iban: iban)
     personal_account("700002", not_matching, iban: other_iban)
-    personal_account("700003", elsewhere, iban: iban, represented_person_id: done.id)
+    personal_account("700003", elsewhere, iban: other_iban, represented_person_id: done.id)
     personal_account("700004", denied, iban: iban).deny_represented_person!(denied.id)
     personal_account("700005", done, iban: iban, represented_person_id: done.id)
     WsjrdpPersonalAccount.create!(number: "700006", name: "TN-#{matching.id}")
@@ -40,6 +41,7 @@ describe Fin::PersonalAccountPersonLinks do
       expect(links.not_matching.map(&:key)).to eq(["700002"])
       expect(links.denied.map(&:key)).to eq(["700004"])
       expect(links.linked.map { |row| [row.key, row.person] }).to eq([["700003", done], ["700005", done]])
+      expect(links.deviating.map { |row| [row.key, row.bank_deviations] }).to eq([["700003", {iban: iban.delete(" ")}]])
     end
   end
 end

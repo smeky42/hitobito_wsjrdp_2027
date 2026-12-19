@@ -21,6 +21,15 @@ module Wsjrdp2027
   class MossSupplierCompletion
     Result = Data.define(:outcome, :account, :message)
 
+    # Ends the person's open attempt, if any, once an active account is linked
+    # to the person; writes nothing otherwise.
+    def self.complete_open(person, actor:)
+      return unless WsjrdpPersonalAccount.representing(person).active.exists?
+
+      record = MossWriteRecord.open_for(person, MossSupplierCreation::ACTION) or return
+      new(record, actor: actor, by: "page", read: false).call
+    end
+
     def initialize(record, actor:, by:, read: true, client: nil)
       @record = record
       @actor = actor
@@ -41,7 +50,7 @@ module Wsjrdp2027
     private
 
     def complete
-      account = existing_account || stored_account
+      @found_by, account = account_found
       account ? created(account) : waiting
     rescue Wsjrdp::Moss::Error, Wsjrdp::Credentials::Error => e
       waiting("Nachlesen in Moss gescheitert: #{e.message}")
@@ -53,7 +62,42 @@ module Wsjrdp2027
 
     def account_of(content) = content["account_number"] && WsjrdpPersonalAccount.find_by(number: content["account_number"])
 
+    def account_found
+      if (account = existing_account) then ["moss_id", account]
+      elsif (account = linked_account) then ["link", account]
+      elsif (account = replacement_account) then ["name", account]
+      elsif (account = stored_account) then ["read", account]
+      end
+    end
+
     def existing_account = WsjrdpPersonalAccount.find_by(moss_uuid: supplier_id)
+
+    def linked_account = WsjrdpPersonalAccount.representing(person).active.first
+
+    # Setting the number by hand in Moss replaces the supplier with a copy
+    # under another id, which arrives after the attempt started. The copy
+    # keeps the name; the IBAN decides between several.
+    def replacement_account
+      named = WsjrdpPersonalAccount.active.where(name: sent_name, represented_person_id: [nil, person.id])
+        .where(created_at: Time.zone.parse(@content["started_at"].to_s)..).order(:number)
+        .reject { |account| account.denied_represented_person_ids.include?(person.id) }
+      iban = sent_iban
+      with_iban = iban ? named.select { |account| Fin::PersonalAccountPersonLinks.normalized_iban(account.iban) == iban } : []
+      return with_iban.first if with_iban.one?
+      return named.first if named.one?
+
+      @hint = replacement_hint(named) if named.many?
+      nil
+    end
+
+    def replacement_hint(accounts)
+      "Mehrere aktive Kreditoren „#{sent_name}“ (#{accounts.map(&:number).join(", ")}); einen davon mit der " \
+        "Person verknüpfen."
+    end
+
+    def sent_name = @content.dig("body", "name") || RefundCreditor.new(person).name
+
+    def sent_iban = Fin::PersonalAccountPersonLinks.normalized_iban(@content.dig("body", "iban"))
 
     def stored_account
       return unless @read
@@ -76,7 +120,7 @@ module Wsjrdp2027
       message = other ? "Kreditor #{account} in Moss angelegt, steht aber schon für Person #{account.represented_person_id}; " \
         "nicht verknüpft." : "Kreditor #{account} in Moss angelegt und mit der Person verknüpft."
       @record.append(outcome: "created", exchanges: exchanges, data: attempt_data.merge(
-        "account_number" => account.number, "completed_by" => @by, "supplier" => @supplier || @content["supplier"],
+        "account_number" => account.number, "completed_by" => @by, "found_by" => @found_by, "supplier" => @supplier || @content["supplier"],
         "message" => message
       ))
       Result.new(outcome: "created", account: account, message: message)
@@ -84,9 +128,9 @@ module Wsjrdp2027
 
     def waiting(message = nil)
       code = @supplier&.dig("code")
-      message ||= "In Moss angelegt, wartet auf die Kreditornummer (vorläufig „#{code || "?"}“)."
+      message ||= @hint || "In Moss angelegt, wartet auf die Kreditornummer (vorläufig „#{code || "?"}“)."
       @record.append(outcome: @content["outcome"], exchanges: exchanges,
-        data: attempt_data.merge("last_code" => code, "message" => message))
+        data: attempt_data.merge("last_code" => code, "message" => message, "hint" => @hint))
       Result.new(outcome: "waiting", account: nil, message: message)
     end
 
@@ -98,7 +142,7 @@ module Wsjrdp2027
       return unless @content["origin"] == "deregistration"
 
       row = WsjrdpDeregistration.current_for(person.wsjrdp_deregistrations.to_a)
-      return if row.nil? || row.refund_account_number.present?
+      return if row.nil? || row.refund_account_number.present? || row.fixed?
 
       row.update!(refund_account: account, refund_account_link_meta: link_meta)
     end

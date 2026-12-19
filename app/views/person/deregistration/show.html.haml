@@ -132,7 +132,8 @@
     - creditor_link = @refund_creditor_account && link_to(personal_account_page_path(@refund_creditor_account), target: '_blank', rel: 'noopener', class: 'wsjrdp-section-action dereg-creditor-link', title: 'In neuem Tab öffnen') do
       = moss_supplier_number_and_name(@refund_creditor_account.number, @refund_creditor_account.name)
       %small= icon(:"external-link-alt")
-    = render layout: 'section', locals: {key: 'creditor', title: t('people.refund_creditor.title'), summary: (@refund_creditor.name unless creditor_link), action: creditor_link} do
+    - creditor_summary = creditor_link ? (refund_creditor_deviation_summary if @refund_creditor.deviations(@refund_creditor_account).any?) : @refund_creditor.name
+    = render layout: 'section', locals: {key: 'creditor', title: t('people.refund_creditor.title'), summary: creditor_summary, action: creditor_link} do
       = render 'refund_creditor'
     = render layout: 'section', locals: {key: 'receipt', title: t('people.refund_receipt.title'), summary: nil} do
       #dereg-receipt-body= render 'refund_receipt'

@@ -1,0 +1,19 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+
+-# Locals: account
+- targets = Wsjrdp2027::BankDetailSources::TARGETS.fetch("person")
+- taken = picks.keys.select { |field| sepa_value_changed?(person, targets.fetch(field)) }
+.alert.alert-info.small.mb-2.py-2
+  - if taken.any?
+    - labels = taken.map { |field| "#{bank_detail_field_label(field)} (#{bank_detail_source_label(picks[field], account, person)})" }
+    = "Vorbelegt mit den gewählten Angaben: #{labels.join(", ")}."
+  Gespeichert wird erst mit „Kontoverbindung speichern“.
+  - taken.filter_map { |field| bank_detail_mandate_note(field) }.each do |note|
+    .sepa-mandate-note.mt-1
+      = icon(:"exclamation-triangle")
+      = note

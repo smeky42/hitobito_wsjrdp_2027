@@ -11,6 +11,13 @@ module Fin::PersonalAccountPeopleHelper
   IBAN_SOURCE_LABELS = {sepa: "SEPA-Mandat", refund: "Abmeldung"}.freeze
   # How many bookings of each side a row's detail lists, newest first.
   DETAIL_BOOKINGS = 5
+  BANK_DETAIL_FIELD_LABELS = {"account_holder" => "Kontoinhaber*in", "iban" => "IBAN", "bic" => "BIC",
+                              "address" => "Adresse"}.freeze
+  # What a changed field means for the person's SEPA mandate.
+  BANK_DETAIL_MANDATE_NOTES = {
+    "iban" => "Eine neue IBAN braucht ein neues SEPA-Mandat: neue Mandatsreferenz und Unterschrift der Kontoinhaber*in.",
+    "account_holder" => "Eine neue Kontoinhaber*in braucht ein neues SEPA-Mandat mit ihrer Unterschrift."
+  }.freeze
 
   def personal_account_people_table_columns
     cells = {
@@ -18,6 +25,7 @@ module Fin::PersonalAccountPeopleHelper
       "account" => ->(row) { link_to(row.account.number, personal_account_page_path(row.account)) },
       "name" => ->(row) { row.account.name },
       "iban" => ->(row) { row.account.iban },
+      "bank" => ->(row) { personal_account_bank_deviations(row) },
       "person" => ->(row) { personal_account_person(row.person) },
       "status" => ->(row) { fin_person_status(row.person) },
       "linked" => ->(row) { personal_account_linked_cell(row.account, link_authors) },
@@ -48,6 +56,43 @@ module Fin::PersonalAccountPeopleHelper
   def personal_account_number_and_name(account, keys)
     safe_join([(link_to(account.number, personal_account_page_path(account)) if keys.include?("account")),
       (account.name if keys.include?("name"))].compact, " ")
+  end
+
+  # Each field whose value differs: the account's, then the refund account's.
+  def personal_account_bank_deviations(row)
+    values = Wsjrdp2027::PersonalAccountBankDeviations.actual(row.account)
+    with_values = can?(:show_finance, row.person)
+    lines = row.bank_deviations.map do |field, expected|
+      label = tag.span(t("people.refund_creditor.#{field}"), class: "text-muted")
+      next tag.div(label) unless with_values
+
+      tag.div(title: "Kreditor weicht von den Bankdaten der Abmeldung ab; ohne festgehaltene Bankdaten von der Kontoverbindung der Person.") do
+        safe_join([label, " ", values[field].presence || bank_detail_unset, " ≠ ", expected])
+      end
+    end
+    safe_join(lines)
+  end
+
+  def bank_detail_unset = tag.span("nicht gesetzt", class: "text-muted fw-light")
+
+  def bank_detail_field_label(field) = BANK_DETAIL_FIELD_LABELS.fetch(field.to_s)
+
+  def bank_detail_mandate_note(field) = BANK_DETAIL_MANDATE_NOTES[field.to_s]
+
+  def bank_detail_source_label(source, account, person)
+    case source.to_s
+    when "personal_account" then "Kreditor #{account.number}"
+    when "person" then "Person #{person.id}"
+    when "deregistration" then "Abmeldung #{person.deregistration&.number}"
+    end
+  end
+
+  # The helpdesk tickets named in any deregistration of the person, each a link.
+  def personal_account_deregistration_tickets(person)
+    keys = person.wsjrdp_deregistrations.flat_map do |deregistration|
+      deregistration.issue.to_s.scan(Wsjrdp2027::ContingentUnits::TICKET_KEY)
+    end
+    keys.uniq.map { |key| helpdesk_ticket_link(key, "Helpdesk-Ticket der Abmeldung") }
   end
 
   # The person with role and id muted before the name.

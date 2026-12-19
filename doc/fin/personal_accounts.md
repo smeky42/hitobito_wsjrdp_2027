@@ -218,7 +218,10 @@ it. The tab Abstimmung › Kreditoren ↔ Personen
 * Suggestions are the accounts named exactly `TN <id>` that stand for no
   person yet, each with the person `<id>`. Where the account's IBAN is the
   person's mandate IBAN or the refund IBAN of their deregistration, the
-  suggestion is preselected.
+  column IBAN-Abgleich says so. A suggestion is preselected only where the
+  IBAN matches and all bank details equal the refund account's (holder,
+  IBAN, BIC, address; `Wsjrdp2027::PersonalAccountBankDeviations`), and
+  never for an account deleted in Moss.
 * Linking never overwrites a link. `represented_person_link_meta` keeps who
   linked it, when, and whether the IBAN matched (`name_iban` or `name`;
   doc/fin/recon_linking.md).
@@ -226,6 +229,36 @@ it. The tab Abstimmung › Kreditoren ↔ Personen
   `additional_info["denylist_represented_person_candidates"]` and not suggested
   again until it is restored.
 * A second table lists every linked account; unlinking clears both columns.
+* A personal account's bank details are compared with the account the
+  refund goes to: the one stored on the person's current deregistration,
+  else the person's bank account
+  (`Wsjrdp2027::PersonalAccountBankDeviations.for_refund`). That comparison
+  marks the rows and decides the suggestions' preselection. A separate table
+  above the suggestions lists the linked accounts whose bank details differ.
+  The fee page warns by the same rule. The deregistration tab compares the
+  same bank details, plus the default ledger account, cost center, sphere
+  and team. A field the refund account leaves empty is not compared. All of
+  them skip an account deleted in Moss, but not a deactivated one. The row's
+  detail shows a deleted account's values but offers none to take over.
+* A row's detail shows the bank details of the personal account, the person
+  and the current deregistration side by side. Grey, dotted text marks where the
+  person differs from the deregistration. That is no error: the refund may go
+  to another account than the mandate. The person's and the deregistration's
+  values and the forms below show only to who may see the person's
+  finances (`:show_finance`).
+* One value per field is chosen there (`Wsjrdp2027::BankDetailSources`),
+  only where the sources differ, the address as a whole, nothing at first.
+  Each target has a button: the person's bank account and the
+  deregistration's bank details. It opens a form below the table with the
+  chosen values where they differ. The form saves nothing by itself. On the
+  person's form, a new IBAN or account holder needs a new SEPA mandate; the
+  form says so.
+* The deregistration's bank details lock once its form or receipt is made,
+  the form is sent or the deregistration is final. The reason shows below the
+  buttons. Discarding the form, or a
+  receipt without a form, clears them, and the person's bank account applies
+  again. A new version of the deregistration starts without them too. The
+  page cannot change the personal account in Moss.
 * A Kreditor's edit page sets or clears the person by hand, with the same
   provenance.
 
@@ -270,6 +303,16 @@ each at the field its pointer names. An uncertain address only warns.
   on either page reads once more at once, and the supplier sync links a
   supplier of an open attempt by its Moss id once it has committed it.
   Einstellungen › Hintergrund-Jobs lists the queued runs and the logged ones.
+* Setting the number by hand in Moss deletes the supplier and creates a copy
+  under a new id. So an attempt without an account of the Moss id can also
+  end with an active account that already stands for the person. Such a
+  link is set by hand. The fee and deregistration pages check for it when
+  the viewer may create the person's personal account.
+  Otherwise it takes the one active account of the name sent that stands
+  for no one else and arrived after the attempt started. Where several
+  have the name, it takes the one with the IBAN sent. Where several still
+  fit, the attempt waits and both pages show a hint. For a created attempt,
+  `found_by` in the file says how the account was found.
 * Each attempt is a JSON file under `private/moss/writes/`
   (`Wsjrdp2027::MossWriteRecord`): what was sent, every request and answer
   (secrets cut out, personal data kept) and how it ended. A pending,

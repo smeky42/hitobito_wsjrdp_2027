@@ -10,6 +10,7 @@
 -#
 -# Locals: account (WsjrdpPersonalAccount)
 - deviations = @refund_creditor.deviations(account)
+= refund_creditor_deviation_warning(account, deviations)
 %p
   = link_to @refund_creditor.moss_suppliers_url, target: "_blank", rel: "noopener", title: "In neuem Tab öffnen" do
     = t("people.refund_creditor.moss_link")
@@ -30,6 +31,6 @@
     - address = [account.street, [account.post_code, account.city].compact_blank.join(" "), account.country].compact_blank.join(", ")
     = address.presence || moss_supplier_unknown
     = wsjrdp_copy_icon(address)
-    = refund_creditor_deviation(deviations, :zip_code) || refund_creditor_deviation(deviations, :town)
+    = Wsjrdp2027::PersonalAccountBankDeviations::ADDRESS_FIELDS.lazy.filter_map { |field| refund_creditor_deviation(deviations, field) }.first
   = labeled("Zuletzt in Moss geändert") do
     = account.moss_updated_at ? l(account.moss_updated_at, format: :short) : moss_supplier_unknown

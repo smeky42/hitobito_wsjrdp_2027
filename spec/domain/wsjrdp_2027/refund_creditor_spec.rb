@@ -179,9 +179,14 @@ describe Wsjrdp2027::RefundCreditor do
   it "names where a synced creditor differs from what it should be, either cost center being fine" do
     account = WsjrdpPersonalAccount.new(iban: "DE02120300000000202051", moss_account_holder_name: "Jemand Anderes",
       moss_default_ledger_account_number: "41030", moss_default_cost_center_number: "8000",
-      moss_default_sphere_number: "3", moss_default_team_name: "Finance", post_code: "12345", city: "Musterstadt")
+      moss_default_sphere_number: "3", moss_default_team_name: "Finance", street: "Musterweg 1a", post_code: "12345",
+      city: "Musterstadt")
 
-    expect(creditor.deviations(account)).to eq(account_holder: "Kim Alex Muster-Beispiel")
+    aggregate_failures do
+      expect(creditor.deviations(account)).to eq(account_holder: "Kim Alex Muster-Beispiel")
+      account.moss_status = "deleted"
+      expect(creditor.deviations(account)).to eq({})
+    end
   end
 
   it "takes a name as SEPA writes it for the same name" do

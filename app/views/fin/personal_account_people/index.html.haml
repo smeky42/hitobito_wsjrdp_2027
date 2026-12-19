@@ -13,6 +13,19 @@
   %h1= t("fin.tabs.personal_account_people")
   %p.text-muted= "Abstimmung der Kreditoren mit Namen „TN <Personen-ID>“ und der Person mit der entsprechenden ID"
 
+  - if deviating_rows.total_count.positive?
+    %h2.mt-3= "Abweichende Bankdaten (#{deviating_rows.total_count})"
+    %p.text-muted.small
+      Verknüpfte Kreditoren, bei denen Kontoinhaber*in, IBAN, BIC oder Adresse von den Bankdaten der Abmeldung
+      abweicht. Ohne Abmeldung oder ohne festgehaltene Bankdaten gilt die Kontoverbindung der Person.
+    = wsjrdp_expandable_table do |t|
+      - t.rows deviating_rows, id: "pd"
+      - t.paging
+      - t.columns personal_account_people_table_columns, menu: true
+      - t.gaps max: "4rem", grow_max: "8rem"
+      - t.row_key { |row| row.account.id }
+      - t.detail { |row| render "fin/personal_account_people/detail", row: row }
+
   %h2.mt-3= "Vorschläge (#{open_rows.total_count})"
   - if open_rows.total_count.zero?
     %p.text-muted Keine offenen Vorschläge.
@@ -58,3 +71,66 @@
               = button_to "wiederherstellen", restore_reconciliation_personal_account_people_path,
                 params: {number: row.account.number}, class: "btn btn-link btn-sm p-0 ms-2",
                 form: {class: "d-inline"}
+
+:css
+  .bank-comparison .bank-takeover-box { width: .85rem; height: .85rem; margin: 0; }
+  .bank-comparison td.bank-picked { font-weight: 600; }
+  .bank-comparison td.bank-cell-other { color: #6c757d; text-decoration: underline dotted; }
+  .table-hover .bank-comparison tr:hover > * {
+    --bs-table-accent-bg: transparent; --bs-table-bg-state: transparent; background-color: var(--bs-table-bg);
+  }
+
+-# One source is chosen per field. Each button opens the form of its target
+-# with the chosen values where they differ there.
+:javascript
+  (function () {
+    if (window.bankTakeoverReady) return;
+    window.bankTakeoverReady = true;
+    function scope(el) { return el.closest("[data-bank-takeover]"); }
+    function cells(s, group, column) {
+      return Array.prototype.slice.call(
+        s.querySelectorAll("[data-bank-group='" + group + "'][data-bank-cell='" + column + "']"));
+    }
+    function cmp(list) { return list.map(function (cell) { return cell.dataset.bankCmp; }).join("|"); }
+    function refresh(s) {
+      var picks = {};
+      s.querySelectorAll("[data-bank-pick]:checked").forEach(function (input) {
+        picks[input.dataset.bankPick] = input.value;
+      });
+      s.querySelectorAll("[data-bank-cell]").forEach(function (cell) {
+        cell.classList.toggle("bank-picked", picks[cell.dataset.bankGroup] === cell.dataset.bankCell);
+      });
+      s.querySelectorAll("[data-bank-takeover-open]").forEach(function (open) {
+        var target = open.dataset.bankTakeoverOpen;
+        var differs = Object.keys(picks).some(function (group) {
+          return picks[group] !== target && cmp(cells(s, group, picks[group])) !== cmp(cells(s, group, target));
+        });
+        open.classList.toggle("disabled", !differs);
+        open.setAttribute("aria-disabled", !differs);
+        open.tabIndex = differs ? 0 : -1;
+        var url = new URL(open.href, window.location.href);
+        Array.from(url.searchParams.keys()).filter(function (key) { return key.indexOf("pick[") === 0; })
+          .forEach(function (key) { url.searchParams.delete(key); });
+        Object.keys(picks).forEach(function (group) { url.searchParams.set("pick[" + group + "]", picks[group]); });
+        open.href = url.pathname + url.search;
+      });
+    }
+    function refreshAll(root) { root.querySelectorAll("[data-bank-takeover]").forEach(refresh); }
+    document.addEventListener("change", function (event) {
+      if (!event.target.matches("[data-bank-pick]")) return;
+      var s = scope(event.target);
+      var panel = s.querySelector("[id^='bank_takeover_']");
+      if (panel) panel.innerHTML = "";
+      refresh(s);
+    });
+    document.addEventListener("click", function (event) {
+      var close = event.target.closest("[data-bank-panel-close]");
+      if (close) close.closest("[id^='bank_takeover_']").innerHTML = "";
+    });
+    new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        record.addedNodes.forEach(function (node) { if (node.querySelectorAll) refreshAll(node); });
+      });
+    }).observe(document.documentElement, {childList: true, subtree: true});
+    refreshAll(document);
+  })();

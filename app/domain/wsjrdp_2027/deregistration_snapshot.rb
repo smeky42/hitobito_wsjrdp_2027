@@ -12,9 +12,9 @@ module Wsjrdp2027
   # the first of them was made. The account a refund goes to is kept in
   # deregistration_record's refund_* keys (REFUND_KEYS), the role, its name
   # and the team or unit in its person_* keys (PERSON_KEYS).
-  # Both are captured by "PDF erzeugen" (the Abmelde-Formular, or the Moss
-  # receipt where the form was not made) and read back by both documents and
-  # the creditor section, so a later change of the person's data does not
+  # The first document made captures each part not stored yet; the refund
+  # part can also be set by hand. Both documents read them back, as does
+  # the personal account section, so a later change of the person's data does not
   # change a document already made. Where nothing is captured, every value is
   # the person's current one.
   class DeregistrationSnapshot
@@ -51,9 +51,6 @@ module Wsjrdp2027
       values.values.any?(&:present?) ? values : nil
     end
 
-    # Whether anything is captured -- the account or the rest.
-    def stored? = stored.present? || refund_stored?
-
     # Whether the account a refund goes to is captured.
     def refund_stored?
       REFUND_KEYS.keys.any? { |key| person.public_send(:"deregistration_#{key}").present? }
@@ -69,15 +66,15 @@ module Wsjrdp2027
       }
     end
 
-    # Stores the current values unless some are stored already; the caller
-    # saves the person.
+    # Stores the current account and the current role, each unless stored
+    # already; the caller saves the person.
     def capture!
-      return self if stored?
-
-      REFUND_KEYS.each do |key, column|
-        person.public_send(:"deregistration_#{key}=", person.public_send(column).to_s.presence)
+      unless refund_stored?
+        REFUND_KEYS.each do |key, column|
+          person.public_send(:"deregistration_#{key}=", person.public_send(column).to_s.presence)
+        end
       end
-      PERSON_KEYS.each { |key, name| person.public_send(:"deregistration_#{key}=", capture[name].presence) }
+      PERSON_KEYS.each { |key, name| person.public_send(:"deregistration_#{key}=", capture[name].presence) } unless stored
       self
     end
 

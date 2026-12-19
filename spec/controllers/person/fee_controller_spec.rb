@@ -50,6 +50,18 @@ describe Person::FeeController do
     expect(assigns(:group)).to eq(yp.primary_group)
   end
 
+  it "ends an open Moss attempt only for who may create personal accounts" do
+    auditor = Fabricate(Group::Extern::FinanceAuditor.name.to_sym,
+      group: Group::Extern.create!(name: "Extern", parent: groups(:root))).person
+    WsjrdpPersonalAccount.create!(number: "700001", name: "TN", represented_person: yp)
+    expect(Wsjrdp2027::MossSupplierCompletion).not_to receive(:complete_open)
+    sign_in(auditor)
+
+    get :show, params: {person_id: yp.id}
+
+    expect(response).to be_successful
+  end
+
   describe "the statement" do
     it "answers the PDF inline" do
       sign_in(people(:admin))

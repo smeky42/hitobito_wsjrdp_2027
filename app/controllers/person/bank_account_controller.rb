@@ -18,9 +18,13 @@ class Person::BankAccountController < ApplicationController
   before_action :authorize_action
 
   helper_method :person, :editable_debits, :locked_debits, :skipped_debits, :comment, :selected_debit_ids, :previous_mandate_date,
-    :stored_account, :mandate_id_kept_for_new_iban?
+    :stored_account, :mandate_id_kept_for_new_iban?, :takeover_account, :form_target, :in_panel?, :picks
 
+  # With personal_account and pick[field] = source, the form starts with the
+  # values chosen on the reconciliation page of personal accounts and people.
   def edit
+    remember_stored_values
+    person.attributes = bank_detail_sources.attributes_for("person", picks) if takeover_account
   end
 
   # Abbrechen in the form: the section's button, back in its place.
@@ -44,8 +48,7 @@ class Person::BankAccountController < ApplicationController
 
   def update
     authorize_selected_debits
-    previous_mandate_date
-    stored_account
+    remember_stored_values
     person.attributes = account_params
     # The mandate date: only over a stored one, and kept while a direct debit
     # is announced (SepaMandateDateHelper).
@@ -64,6 +67,27 @@ class Person::BankAccountController < ApplicationController
   private
 
   def person = @person ||= Person.find(params[:person_id])
+
+  # Where the form shows: the person's bank account section, or the panel
+  # on the reconciliation page that the request names.
+  def form_target
+    Wsjrdp2027::BankDetailSources.panel_target(params[:target], helpers.bank_account_actions_id(person))
+  end
+
+  def in_panel? = form_target != helpers.bank_account_actions_id(person)
+
+  def picks = Wsjrdp2027::BankDetailSources.picks(params)
+
+  def bank_detail_sources = Wsjrdp2027::BankDetailSources.new(takeover_account, person)
+
+  def takeover_account
+    return @takeover_account if defined?(@takeover_account)
+
+    if params[:personal_account].present? && can?(:show, WsjrdpPersonalAccount)
+      account = WsjrdpPersonalAccount.find_by(number: params[:personal_account])
+    end
+    @takeover_account = (account if account&.stands_for?(person))
+  end
 
   def authorize_action
     authorize!(:update_finance, person)
@@ -106,6 +130,11 @@ class Person::BankAccountController < ApplicationController
     return @previous_mandate_date if defined?(@previous_mandate_date)
 
     @previous_mandate_date = person.sepa_mandate_date
+  end
+
+  def remember_stored_values
+    stored_account
+    previous_mandate_date
   end
 
   # IBAN and mandate reference as stored before this change.
@@ -175,7 +204,11 @@ class Person::BankAccountController < ApplicationController
     else
       t("people.sepa_account.saved")
     end
-    flash[:bank_account_notice] = {"person_id" => person.id, "text" => notice}
+    if in_panel?
+      flash[:notice] = "#{person.full_name}: #{notice}"
+    else
+      flash[:bank_account_notice] = {"person_id" => person.id, "text" => notice}
+    end
     respond_to do |format|
       format.turbo_stream { render turbo_stream: turbo_stream.action(:refresh, nil) }
       format.html { redirect_to person_fee_path(person) }

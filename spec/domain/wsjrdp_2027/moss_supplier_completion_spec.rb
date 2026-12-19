@@ -15,10 +15,12 @@ describe Wsjrdp2027::MossSupplierCompletion do
   let(:person) { people(:yp_a_1) }
   let(:actor) { people(:admin) }
   let(:supplier_id) { "4e766dfc-9e8f-4933-b8c1-216c453f19e1" }
+  let(:iban) { "DE02120300000000202051" }
   let(:records) { Pathname(Dir.mktmpdir) }
   let(:record) do
     Wsjrdp2027::MossWriteRecord.start(person, action: Wsjrdp2027::MossSupplierCreation::ACTION, data: {
-      "actor_id" => actor.id, "origin" => "deregistration", "account_key" => "wsjrdp", "supplier_id" => supplier_id
+      "actor_id" => actor.id, "origin" => "deregistration", "account_key" => "wsjrdp", "supplier_id" => supplier_id,
+      "body" => {"name" => "TN #{person.id}", "iban" => iban}
     }).tap { |record| record.update("outcome" => "created_without_number") }
   end
   let(:client) do
@@ -62,12 +64,17 @@ describe Wsjrdp2027::MossSupplierCompletion do
     expect(record).not_to be_open
   end
 
-  it "links a creditor the sync brought in, without asking Moss" do
+  it "links a personal account the sync brought in, without asking Moss, and leaves a sent deregistration alone" do
     account = WsjrdpPersonalAccount.create!(number: "700154", name: "TN #{person.id}", moss_uuid: supplier_id)
 
-    expect(complete(read: false).account).to eq(account)
-    expect(account.reload.represented_person_id).to eq(person.id)
-    expect(a_request(:any, /moss.example.org/)).not_to have_been_made
+    row = WsjrdpDeregistration.create!(person_id: person.id, number: 1, form_sent_at: Time.current)
+
+    aggregate_failures do
+      expect(complete(read: false).account).to eq(account)
+      expect(account.reload.represented_person_id).to eq(person.id)
+      expect(row.reload.refund_account).to be_nil
+      expect(a_request(:any, /moss.example.org/)).not_to have_been_made
+    end
   end
 
   it "leaves a creditor that stands for someone else unlinked, and says so" do
@@ -78,6 +85,75 @@ describe Wsjrdp2027::MossSupplierCompletion do
     expect(complete(read: false).message).to include("nicht verknüpft")
     expect(account.reload.represented_person_id).to eq(actor.id)
     expect(row.reload.refund_account).to be_nil
+  end
+
+  describe "a supplier Moss replaced by a copy under another id" do
+    before { record }
+
+    def named_account(number, iban: nil, **attrs)
+      WsjrdpPersonalAccount.create!(number: number, name: "TN #{person.id}", iban: iban,
+        moss_status: WsjrdpPersonalAccount::STATUS_ACTIVE, **attrs)
+    end
+
+    it "takes the one active account of that name with the IBAN sent, never one linked to another person" do
+      named_account("700160", iban: "DE89370400440532013000")
+      named_account("700159", iban: iban, represented_person_id: people(:yp_a_2).id)
+      copy = named_account("700161", iban: iban)
+      row = WsjrdpDeregistration.create!(person_id: person.id, number: 1)
+
+      aggregate_failures do
+        expect(complete(read: false).account).to eq(copy)
+        expect(copy.reload.represented_person_id).to eq(person.id)
+        expect(row.reload.refund_account).to eq(copy)
+        expect(record.content).to include("outcome" => "created", "found_by" => "name")
+      end
+    end
+
+    it "takes the only active account of that name whatever its IBAN" do
+      copy = named_account("700161", iban: "DE89370400440532013000")
+      expect(complete(read: false).account).to eq(copy)
+    end
+
+    it "skips an account that existed before the attempt started" do
+      named_account("700161").update_columns(created_at: 1.day.ago)
+
+      expect(complete(read: false).outcome).to eq("waiting")
+    end
+
+    it "skips an account refused for the person" do
+      named_account("700161").deny_represented_person!(person.id)
+
+      expect(complete(read: false).outcome).to eq("waiting")
+    end
+
+    it "waits with a hint where several fit and no IBAN settles it" do
+      named_account("700160")
+      named_account("700161")
+
+      aggregate_failures do
+        expect(complete(read: false).outcome).to eq("waiting")
+        expect(record.content["hint"]).to include("700160, 700161")
+        expect(record).to be_open
+      end
+    end
+  end
+
+  it "leaves the attempt untouched when a person page finds only an inactive personal account" do
+    WsjrdpPersonalAccount.create!(number: "700161", name: "TN #{person.id}", represented_person_id: person.id)
+    record
+
+    expect { described_class.complete_open(person, actor: actor) }.not_to(change { record.content })
+  end
+
+  it "ends the attempt when a person page finds an active personal account linked by hand" do
+    account = WsjrdpPersonalAccount.create!(number: "700162", name: "TN #{person.id}", represented_person_id: person.id,
+      moss_status: WsjrdpPersonalAccount::STATUS_ACTIVE)
+    record
+
+    described_class.complete_open(person, actor: actor)
+
+    expect(record.content).to include("outcome" => "created", "account_number" => account.number, "found_by" => "link",
+      "completed_by" => "page")
   end
 
   it "does nothing more for a record already completed" do

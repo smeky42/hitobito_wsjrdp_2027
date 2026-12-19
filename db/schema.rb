@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_29_000200) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1191,6 +1191,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_29_000200) do
     t.index ["moss_transaction_uuid"], name: "index_moss_transactions_uuid", unique: true
     t.index ["payment_date"], name: "index_moss_transactions_payment_date"
     t.index ["recipient_id"], name: "index_moss_transactions_recipient"
+    t.index ["supplier_account_number"], name: "index_moss_transactions_on_supplier_account_number"
     t.index ["total_base_amount"], name: "index_moss_transactions_total_base_amount"
     t.index ["type"], name: "index_moss_transactions_type"
     t.check_constraint "cash_in_transit_account_kind IS NULL OR (cash_in_transit_account_kind::text = ANY (ARRAY['BANK'::character varying::text, 'TRANSIT'::character varying::text, 'CLEARING'::character varying::text, 'LIABILITY'::character varying::text, 'CREDITOR'::character varying::text, 'DEBITOR'::character varying::text, 'INCOME'::character varying::text, 'EXPENSE'::character varying::text, 'EQUITY'::character varying::text, 'UNKNOWN'::character varying::text]))", name: "chk_moss_transactions_cash_in_transit_account_kind"

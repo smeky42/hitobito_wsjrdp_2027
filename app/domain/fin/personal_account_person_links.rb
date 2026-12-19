@@ -10,14 +10,15 @@
 # The personal accounts named "TN <person id>" that stand for no person yet,
 # and the person each one names, in three groups: the IBAN matches, it does
 # not, the person was rejected. Besides them, every account linked to a
-# person, with that person (#linked).
+# person, with that person (#linked), and those of them whose bank details
+# differ from the refund account (#deviating).
 class Fin::PersonalAccountPersonLinks
   NAME_PATTERN = /\A#{Wsjrdp2027::RefundCreditor::NAME_PREFIX} (\d+)\z/
   NAME_SQL_PATTERN = "^#{Wsjrdp2027::RefundCreditor::NAME_PREFIX} [0-9]+$"
 
   # iban_source: :sepa or :refund where the account's IBAN matches one of the
-  # person's, else nil.
-  Row = Data.define(:account, :person, :iban_source, :moss_count) do
+  # person's, else nil. bank_deviations: field => refund account value.
+  Row = Data.define(:account, :person, :iban_source, :moss_count, :bank_deviations) do
     def key = account.number
 
     def iban_match? = !iban_source.nil?
@@ -48,6 +49,8 @@ class Fin::PersonalAccountPersonLinks
       .filter_map { |account| row(account, people[account.represented_person_id]) }
   end
 
+  def deviating = linked.select { |row| row.bank_deviations.any? }
+
   def open?(row) = !denied?(row)
 
   private
@@ -64,7 +67,8 @@ class Fin::PersonalAccountPersonLinks
 
     Row.new(account: account, person: person, moss_count: moss_counts.fetch(account.number, 0),
       iban_source: self.class.iban_source(account.iban, sepa_iban: person.sepa_iban,
-        refund_iban: person.deregistration_refund_iban))
+        refund_iban: person.deregistration_refund_iban),
+      bank_deviations: Wsjrdp2027::PersonalAccountBankDeviations.for_refund(account, person))
   end
 
   # The accounts named "TN <id>" and the ones linked to a person.

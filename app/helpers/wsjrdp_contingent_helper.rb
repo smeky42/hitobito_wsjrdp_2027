@@ -239,9 +239,13 @@ module WsjrdpContingentHelper
   # new tab.
   def contingent_ticket_links(entry, field)
     entry.public_send(field).to_s.scan(Wsjrdp2027::ContingentUnits::TICKET_KEY).uniq.map do |key|
-      link_to(key, "https://helpdesk.worldscoutjamboree.de/browse/#{key}", target: "_blank", rel: "noopener",
-        title: "Helpdesk-Ticket von #{entry.name}")
+      helpdesk_ticket_link(key, "Helpdesk-Ticket von #{entry.name}")
     end
+  end
+
+  def helpdesk_ticket_link(key, title)
+    link_to(key, "https://helpdesk.worldscoutjamboree.de/browse/#{key}", target: "_blank", rel: "noopener",
+      title: title)
   end
 
   # The people columns with their cells, for a table's state and its shown

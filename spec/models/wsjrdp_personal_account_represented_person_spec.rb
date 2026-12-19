@@ -25,4 +25,13 @@ describe WsjrdpPersonalAccount do
     expect(account.unlink_represented_person!(people(:yp_a_1).id)).to be(false)
     expect(account.represented_person_id).to eq(people(:yp_a_2).id)
   end
+
+  it "stands for the linked person, or for the one it is named after while nobody is linked" do
+    person = Person.new(id: 7)
+    aggregate_failures do
+      expect(described_class.new(name: "TN 7")).to be_stands_for(person)
+      expect(described_class.new(name: "TN 8", represented_person_id: 7)).to be_stands_for(person)
+      expect(described_class.new(name: "TN 7", represented_person_id: 8)).not_to be_stands_for(person)
+    end
+  end
 end

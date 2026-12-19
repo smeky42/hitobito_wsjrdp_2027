@@ -1356,11 +1356,12 @@ de:
       announced: Angekündigte Einzüge
       announced_debit: "Auch hier ändern: %{date} · %{amount} · %{purpose}"
       announced_iban: "bisher IBAN %{iban}"
-      comment: Kommentar
-      comment_help: Wird als Notiz an der Person gespeichert.
+      comment: Neue Notiz
+      comment_preview: "Wird als Notiz auf der Info-Seite der Person gespeichert:"
       mandate_date_help: Das Datum der Unterschrift des SEPA-Mandats.
       mandate_date_help_previous: "Bisher: %{date}."
       mandate_date_previous: "Bisher: %{date}"
+      mandate_date_today: "Heute: %{date}"
       mandate_date_past: Das Mandatsdatum liegt in der Vergangenheit.
       mandate_date_invalid: ist kein gültiges Datum
       mandate_date_before_print: wird erst beim Drucken der Anmeldung gesetzt
@@ -1559,6 +1560,16 @@ de:
       explanation_printed: Erklärungsabsatz wird gedruckt
       explanation_not_printed: Erklärungsabsatz wird nicht gedruckt
       with_text: mit Text im Beleg
+    refund_bank:
+      note_prefix: Bankdaten der Abmeldung geändert
+      saved: "%{name}: Bankdaten der Abmeldung gespeichert."
+      unchanged: Die Auswahl enthält keine Änderung.
+      invalid_iban: Die gewählte IBAN ist ungültig. Bitte eine andere Quelle wählen oder die IBAN dort korrigieren.
+      lock:
+        missing: Die Person hat keine Abmeldung.
+        fixed: Das Abmelde-Formular ist verschickt oder die Abmeldung abgeschlossen. Die Bankdaten sind festgeschrieben.
+        form_created: Das Abmelde-Formular wurde schon erzeugt. Zum Ändern der Bankdaten zuerst das Formular verwerfen; danach gilt wieder die Kontoverbindung der Person.
+        receipt_created: Der Beleg wurde schon erzeugt. Zum Ändern der Bankdaten zuerst den Beleg verwerfen; danach gilt wieder die Kontoverbindung der Person.
     refund_creditor:
       title: Kreditor für Rückzahlung
       moss_link: Kreditoren in Moss
