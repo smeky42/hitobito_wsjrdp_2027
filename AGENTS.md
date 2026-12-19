@@ -160,6 +160,9 @@ How-to guides — authoritative, follow them:
 - [`doc/wsjrdp/transaction_picker.md`](doc/wsjrdp/transaction_picker.md) — the
   shared picker for bank and Moss transactions inside a form (filters, server
   search, the tray of hidden fields), and how to put it into another form.
+- [`doc/favicon/README.md`](doc/favicon/README.md) — the favicon and apple
+  touch icon, their SVG sources and how to rebuild them, and the line colour
+  and application-name label of each stage.
 - [`doc/fin/internal_transfers.md`](doc/fin/internal_transfers.md) — Umbuchungen
   (transfers between own accounts): the model and its legs, the detection rule
   and its 10-day window, the marks on a leg, the pages, the rights and the

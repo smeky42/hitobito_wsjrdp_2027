@@ -118,6 +118,7 @@ module HitobitoWsjrdp2027
       NavigationHelper.include Wsjrdp2027::NavigationHelper
       FormatHelper.prepend Wsjrdp2027::FormatHelper
       SheetHelper.prepend Wsjrdp2027::SheetHelper
+      WebpackHelper.prepend Wsjrdp2027::WebpackHelper
       StandardFormBuilder.prepend Wsjrdp2027::StandardFormBuilder
 
       # Abilities
@@ -192,6 +193,16 @@ module HitobitoWsjrdp2027
     # and accepted, and stops any stage but production on a bad entry.
     config.after_initialize do
       Wsjrdp2027::ServiceTokenHmacKeys.current
+    end
+
+    # A settings source, because development reloads the settings on every
+    # request. Specs expect the plain name.
+    config.after_initialize do
+      next if Rails.env.test? || !Wsjrdp2027::StageMarker.marked?
+
+      name = Wsjrdp2027::StageMarker.application_name(Settings.application.name)
+      Settings.add_source!("application" => {"name" => name})
+      Settings.reload!
     end
 
     # The credential store's environment, taken at boot: the keys, their
