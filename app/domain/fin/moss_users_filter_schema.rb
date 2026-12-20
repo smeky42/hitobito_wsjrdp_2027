@@ -57,6 +57,10 @@ module Fin::MossUsersFilterSchema
       type: Wsjrdp::Filtering::Types::ENUM, operators: %i[in not_in],
       column: ->(_t) { Fin::MossOrganisationFilter.yes_no("moss_users.person_id IS NOT NULL") },
       options: Fin::MossOrganisationFilter::YES_NO
+    s.attribute key: :person_not_needed, short_key: :pn, label: "Keine Person nötig",
+      type: Wsjrdp::Filtering::Types::ENUM, operators: %i[in not_in],
+      column: ->(_t) { Fin::MossOrganisationFilter.yes_no("moss_users.person_not_needed") },
+      options: Fin::MossOrganisationFilter::YES_NO
     Fin::MossOrganisationFilter.common_attributes(s, "moss_users")
   end
 
@@ -75,8 +79,10 @@ module Fin::MossUsersFilterSchema
   # user's own. A users table's filter policy takes it over.
   QUICK_FILTER = {
     fixed_groups: [STATUS_GROUP, Fin::MossOrganisationFilter::IN_MOSS_GROUP],
-    fixed: [{key: "without_person", optional: true, slots: [[["person_linked", "in", "nein"]]]}],
-    presets: [{key: "without_person", label: "Keine Person verknüpft", pins: %w[without_person]}]
+    fixed: [{key: "without_person", optional: true, slots: [[["person_linked", "in", "nein"]]]},
+      {key: "person_not_needed", optional: true, slots: [[["person_not_needed", "in", "ja"]]]}],
+    presets: [{key: "without_person", label: "Keine Person verknüpft", pins: %w[without_person]},
+      {key: "person_not_needed", label: "Keine Person nötig", pins: %w[person_not_needed]}]
   }.freeze
 
   def self.bound(except: nil)

@@ -18,15 +18,27 @@ module Wsjrdp::Sync::MossApi
     self.depends_on = [Teams.key]
     self.path = "v1/users"
     self.model = MossUser
+    self.extra_statuses = (MossUser::STATUSES - [MossUser::STATUS_ACTIVE]).freeze
     self.uuid_column = "moss_user_uuid"
     self.notice_fields = {"unknown_team" => "moss_team_uuid", "unknown_manager" => "manager_uuid",
                           "without_person" => "person_id", "without_person_deactivated" => "person_id",
-                          "ambiguous_person" => "person_id", "moss_user_without_contract" => "person_id"}.freeze
+                          "ambiguous_person" => "person_id", "moss_user_without_contract" => "person_id",
+                          "moss_user_contract_ended" => "person_id"}.freeze
     # A person without a contract has no Moss user as a rule, nor has one who
     # left without a contract running: for them, no user is no news.
     NO_USER_EXPECTED = ->(status, contract) { contract == "none" || (status == "deregistered" && contract == "ended") }
 
+    def apply(data, plan) = super.add("updated", mark_deleted_users_person_not_needed(records(data)))
+
     private
+
+    def mark_deleted_users_person_not_needed(records)
+      deleted = records.select { |record| MossUser.deleted_placeholder?(record["firstName"], record["email"]) }
+      return 0 if deleted.empty?
+
+      MossUser.where(moss_user_uuid: deleted.pluck("id"), person_not_needed: false)
+        .update_all(person_not_needed: true, updated_at: context.now)
+    end
 
     def attributes(record)
       {moss_user_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
@@ -93,21 +105,48 @@ module Wsjrdp::Sync::MossApi
       teams = known(MossTeam, :moss_team_uuid, Teams.key, Teams.data_name)
       managers = Set.new(records.pluck("id"))
       without_person = records.select { |record| person_id(record).nil? }
-      ambiguous = without_person.select { |record| matches(record).size > 1 }
-      deactivated, active = without_person.partition { |record| record["status"] == MossUser::STATUS_DEACTIVATED }
+      needing_person = without_person.reject { |record| person_not_needed?(record) }
+      ambiguous = needing_person.select { |record| matches(record).size > 1 }
+      deactivated, active = needing_person.partition { |record| record["status"] == MossUser::STATUS_DEACTIVATED }
       (super + [warning("ambiguous_person", items(ambiguous)),
         important("unknown_team", dangling(records, "teamId", teams)),
         important("unknown_manager", dangling(records, "managerId", managers)),
         important("without_person", items(active)),
         hint("without_person_deactivated", items(deactivated)),
-        important("moss_user_without_contract", users_without_contract(records))] +
+        important("moss_user_without_contract", users_without_contract(records)),
+        warning("moss_user_contract_ended", users_contract_ended(records))] +
         people_without_user_notices(records)).reject { |notice| notice.keys.empty? }
     end
 
-    # Users whose person has no contract: {uuid => "… → Person: Name"}.
+    def person_not_needed?(record)
+      MossUser.deleted_placeholder?(record["firstName"], record["email"]) ||
+        marked_person_not_needed.include?(record["id"].to_s.downcase)
+    end
+
+    # Lower-case UUIDs of the users already marked as needing no person.
+    def marked_person_not_needed
+      @marked_person_not_needed ||= MossUser.where(person_not_needed: true).pluck(:moss_user_uuid)
+        .to_set { |uuid| uuid.to_s.downcase }
+    end
+
+    # Users whose person has no contract and is not marked to use Moss without one.
     def users_without_contract(records)
+      users_of_people(records, without_mark(Person.where(contract_status: "none"), "moss_access_without_contract"))
+    end
+
+    # A mark counts when its value is true, as boolean or as text.
+    def without_mark(scope, key) = scope.where("(people.additional_info->>?) IS DISTINCT FROM 'true'", key)
+
+    # Users with access to Moss whose person's contract ended.
+    def users_contract_ended(records)
+      with_access = records.reject { |record| record["status"] == MossUser::STATUS_DEACTIVATED }
+      users_of_people(with_access, Person.where(contract_status: "ended"))
+    end
+
+    # The records linked to a person in scope: {uuid => "… → Person: Name"}.
+    def users_of_people(records, scope)
       linked = records.filter_map { |record| (id = person_id(record)) && [record, id] }
-      people = Person.where(id: linked.map(&:last), contract_status: "none").index_by(&:id)
+      people = scope.where(id: linked.map(&:last)).index_by(&:id)
       linked.select { |_, id| people.key?(id) }
         .to_h { |record, id| [record["id"], "#{item_label(record)} → Person: #{people[id].full_name}"] }
     end
@@ -118,7 +157,7 @@ module Wsjrdp::Sync::MossApi
     def people_without_user_notices(records)
       emails = records.to_set { |record| record["email"].to_s.downcase }
       ids = people_by_email.except(*emails).values.flatten
-      people = Person.where(id: ids).order(:last_name, :first_name).to_a
+      people = without_mark(Person.where(id: ids), "moss_user_not_needed").order(:last_name, :first_name).to_a
       expected, other = people.partition { |person| NO_USER_EXPECTED.call(person.status, person.contract_status) }
       by_name = records.group_by { |record| name_key(record["firstName"], record["lastName"]) }
       [important("person_without_moss_user", person_items(other, by_name)),

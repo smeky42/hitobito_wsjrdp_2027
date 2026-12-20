@@ -53,8 +53,8 @@ A part (`Wsjrdp::Sync::Part`) has three steps:
   (`additional_info`); `ref` ties it to the change of another record of the
   part (a person's fields to their Moss user). The notices come in three levels:
   a **warning** (yellow) needs a second confirmation, an **important** hint
-  (blue) and a **hint** (grey) do not. What concerns an archived team or a
-  deactivated Moss user is a hint. A notice lists its records (`items`); the
+  (blue) and a **hint** (grey) do not. What concerns a deactivated Moss
+  user is a hint. A notice lists its records (`items`); the
   page links each one that is in its table, with its status and, for a
   user, the e-mail. It writes nothing.
 - `apply(data, plan)` writes the plan and returns the rows written
@@ -84,18 +84,45 @@ never changes the plan of a later one.
 - Moss pages by offset, so a pass may repeat a record and skip another.
   When records are missing against `totalItems`, the part reads again in
   the other order. A list still short is a
-  warning, and then nothing is marked removed.
+  warning, and then nothing is marked removed and no row is made for a
+  department Moss does not list.
+- Teams and users are read as the whole list, and each other status as
+  its own list: archived teams; invited, deactivated, hidden and staged
+  users. This covers a status that Moss leaves out of the whole list.
+  Moss counts every status in the whole list's total, also those it
+  leaves out of the list.
+- Moss sends no status for a department and does not list a deleted
+  one. A department Moss stops listing is marked removed and gets
+  `moss_status` `DELETED`. A department a team names but Moss never listed
+  gets such a row too, without a name, so the team always shows its
+  department. The teams are those of this run; without the teams part,
+  the teams in Moss from the table. When Moss lists the department again,
+  the row is restored and `moss_status` is empty.
 
-Hitobito's own: the `comment` of each row, and the person of a Moss user.
-The sync fills an empty person with the one person whose `moss_email` is
-the user's (ignoring case), and never replaces one.
+Hitobito's own: the `comment` of each row, the person of a Moss user and
+its mark `person_not_needed`. The sync fills an empty person with the one
+person whose `moss_email` is the user's (ignoring case), and never
+replaces one. A user without a person is noted unless it is marked
+`person_not_needed` or is Moss's stand-in for a deleted user (first name
+`deleted.user`, or an e-mail without `@` that starts with it). An
+applied run of the API users part sets the mark for such stand-ins; a
+preview does not write it. The sync never clears the mark.
 
 A person whose `moss_email` is no user's is an important hint, but only
 a hint when no user is to be expected: without a contract
 (`contract_status` none), or deregistered with the contract ended. Each
 names the person's status, contract and role (`wsjrdp_role`), and whether
-a user of the same first and last name exists. A user whose person has no
-contract is an important hint.
+a user of the same first and last name exists. A person marked
+`moss_user_not_needed` gets neither.
+
+A user whose person has no contract (`contract_status` none) is an
+important hint, unless the person is marked
+`moss_access_without_contract`. The mark counts only while there is no
+contract. A user not `DEACTIVATED` whose person's contract ended is a
+warning: the Moss access must be deactivated. No mark suppresses it, and
+`replacement_pending` counts as a running contract. Both person marks
+are set in the person form, beside the Moss e-mail, by users with the
+`update_moss_email` permission.
 
 That person also gets `moss_status`, `moss_team` (the team's name) and
 `moss_roles` in `additional_info`, as the CSV import of wsjrdp_scripts
@@ -178,7 +205,8 @@ e-mail, ignoring case; a later row of the same e-mail is left out.
   (`GET /v1/users`, read only) with the account chosen on upload, kept to
   active and invited users. Exactly one match creates the user; none or
   several are important hints. Without an account nothing is looked up
-  (a hint). A deactivated user is never created (a hint).
+  (a hint). A deactivated user is never created (a hint). A created user
+  that is Moss's stand-in for a deleted user gets `person_not_needed`.
 - The run keeps the account only when a lookup used it.
 
 The supplier list (`moss_csv.suppliers`) matches its rows to

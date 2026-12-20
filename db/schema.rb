@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_19_000200) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -985,6 +985,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000200) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "moss_status", comment: "DELETED for a department Moss does not list (any more); Moss sends no status"
     t.index ["moss_department_uuid"], name: "index_moss_departments_on_moss_department_uuid", unique: true
     t.index ["owner_uuid"], name: "index_moss_departments_on_owner_uuid"
   end
@@ -1216,11 +1217,12 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000200) do
     t.datetime "moss_updated_at", comment: "API field `updateTime`"
     t.datetime "last_seen_at", comment: "Last sync that returned the row"
     t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
-    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row; the only field edited here"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "has_bank_account", comment: "CSV user export column `Bankverbindung`; not in the API; NULL is unknown"
+    t.boolean "person_not_needed", default: false, null: false, comment: "No Hitobito person is expected for the user; set by hand or by the sync"
     t.index "lower((email)::text)", name: "index_moss_users_on_lower_email"
     t.index ["manager_uuid"], name: "index_moss_users_on_manager_uuid"
     t.index ["moss_team_uuid"], name: "index_moss_users_on_moss_team_uuid"

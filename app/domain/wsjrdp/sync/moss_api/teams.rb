@@ -13,10 +13,9 @@ module Wsjrdp::Sync::MossApi
     self.depends_on = [Departments.key]
     self.path = "v1/teams"
     self.model = MossTeam
+    self.extra_statuses = [MossTeam::STATUS_ARCHIVED].freeze
     self.uuid_column = "moss_team_uuid"
-    self.notice_fields = {"unknown_department" => "moss_department_uuid",
-                          "unknown_department_archived" => "moss_department_uuid",
-                          "unknown_team_lead" => "team_lead_uuid"}.freeze
+    self.notice_fields = {"unknown_team_lead" => "team_lead_uuid"}.freeze
 
     private
 
@@ -29,12 +28,8 @@ module Wsjrdp::Sync::MossApi
     def label(record) = record["name"].presence || record["moss_team_uuid"]
 
     def notices(records, changes, table)
-      departments = known(MossDepartment, :moss_department_uuid, Departments.key, Departments.data_name)
       leads = known(MossUser, :moss_user_uuid, Users.key, Users.data_name)
-      archived, current = records.partition { |record| record["status"] == MossTeam::STATUS_ARCHIVED }
-      super + [important("unknown_department", dangling(current, "departmentId", departments)),
-        hint("unknown_department_archived", dangling(archived, "departmentId", departments)),
-        important("unknown_team_lead", dangling(records, "teamLeadId", leads))].reject { |notice| notice.keys.empty? }
+      super + [important("unknown_team_lead", dangling(records, "teamLeadId", leads))].reject { |notice| notice.keys.empty? }
     end
   end
 end

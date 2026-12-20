@@ -14,7 +14,7 @@
 = render layout: "fin/moss_organisation/detail_shell",
   locals: {edit_url: local_assigns[:edit_url], edit_turbo_frame: local_assigns[:edit_turbo_frame]} do
   = fin_detail(department, ctx, editing: false, layout: :list) do |d|
-    - d.attrs :name, :owner
+    - d.attrs :name, :moss_status, :owner
     - d.attrs :comment, comment: {blank: :dash}
     - d.attrs :moss_department_uuid, :owner_uuid, :moss_organisation_uuid, :last_seen_at, :moss_removed_at,
         :created_at, :updated_at

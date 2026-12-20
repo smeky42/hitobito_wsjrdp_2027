@@ -18,6 +18,8 @@ describe Wsjrdp::Sync do
   let(:organisation_keys) { [Wsjrdp::Sync::MossApi::Departments.key, teams_key, users_key] }
   let(:users_key) { Wsjrdp::Sync::MossApi::Users.key }
   let(:teams_key) { Wsjrdp::Sync::MossApi::Teams.key }
+  let(:departments_key) { Wsjrdp::Sync::MossApi::Departments.key }
+  let(:unknown_department) { "d0000000-0000-4000-8000-0000000000ff" }
 
   def start(keys = organisation_keys, now: Time.zone.parse("2026-11-23 14:25:01 UTC"))
     Wsjrdp::Sync::Start.new(source: :moss_api, selection: keys, client: client, actor: admin,
@@ -121,12 +123,51 @@ describe Wsjrdp::Sync do
       expect(notice.items).to eq(department["id"] => "#{department["id"]} → b0000000-0000-4000-8000-0000000000ff")
     end
 
-    it "makes what concerns archived teams or deactivated users a mere hint" do
-      lists["teams"].each { |team| team["departmentId"] = "d0000000-0000-4000-8000-0000000000ff" }
+    it "reads the teams and users of every status, also those the whole list leaves out but counts" do
+      client.left_out = %w[ARCHIVED DEACTIVATED INVITED]
+      run = start
 
-      levels = part(start, teams_key).plan_object.warnings.to_h { |notice| [notice.code, notice.level] }
+      expect(Wsjrdp::Sync::Files.data(part(run, teams_key).files)["teams"].size).to eq(lists["teams"].size)
+      expect(Wsjrdp::Sync::Files.data(part(run, users_key).files)["users"].size).to eq(lists["users"].size)
+      expect(codes(run, users_key)).not_to include("incomplete")
+    end
 
-      expect(levels).to eq("unknown_department" => "important", "unknown_department_archived" => "hint")
+    it "notes a list by status that misses a record as incomplete" do
+      client.hidden = {MossUser::STATUS_DEACTIVATED => 1}
+
+      expect(codes(start, users_key)).to include("incomplete")
+    end
+
+    it "makes no department row while the list is incomplete" do
+      lists["teams"].first["departmentId"] = unknown_department
+      client.hidden = {nil => 1}
+
+      expect(part(start, departments_key).plan_object.changes.map(&:key)).not_to include(unknown_department)
+    end
+
+    it "makes a department a team names but Moss does not list once: removed, DELETED, the UUID alone",
+      :aggregate_failures do
+      lists["teams"].first["departmentId"] = unknown_department
+      run = start
+
+      expect(part(run, departments_key).plan_object.changes.map { |change| [change.action, change.key] })
+        .to include(["create", unknown_department])
+      apply(run, warnings_confirmed: true)
+      expect(MossDepartment.find_by!(moss_department_uuid: unknown_department))
+        .to have_attributes(moss_status: "DELETED", name: nil, last_seen_at: nil, moss_removed_at: be_present)
+      expect(MossDepartment.where.not(moss_department_uuid: unknown_department).pluck(:moss_status)).to eq([nil, nil])
+      expect(part(start, departments_key).counts).to eq({})
+    end
+
+    it "restores a placeholder department when Moss lists it again" do
+      lists["teams"].first["departmentId"] = unknown_department
+      apply(start, warnings_confirmed: true)
+
+      lists["departments"] << {"id" => unknown_department, "name" => "Zurück"}
+      apply(start, warnings_confirmed: true)
+
+      expect(MossDepartment.find_by!(moss_department_uuid: unknown_department))
+        .to have_attributes(moss_status: nil, name: "Zurück", moss_removed_at: nil)
     end
 
     it "names where the credential came from" do
@@ -194,6 +235,73 @@ describe Wsjrdp::Sync do
       expect(found.items.keys).to eq([user["id"]])
       expect(Wsjrdp::Sync::MossApi::Users.notice_fields["moss_user_without_contract"]).to eq("person_id")
     end
+
+    it "leaves out a person without a contract allowed to use Moss" do
+      person = people(:ul_a_1)
+      person.update!(moss_email: "ben.muster@example.org", moss_access_without_contract: true)
+      person.update_columns(contract_status: "none")
+
+      expect(notice(start, "moss_user_without_contract")).to be_nil
+    end
+
+    it "treats a mark stored as no boolean as not set" do
+      person = people(:ul_a_1)
+      person.update!(moss_email: "ben.muster@example.org")
+      person.update_columns(contract_status: "none",
+        additional_info: person.additional_info.merge("moss_access_without_contract" => "ja"))
+
+      expect(notice(start, "moss_user_without_contract")).to be_present
+    end
+
+    it "leaves out a person who needs no Moss user" do
+      person = people(:ul_a_1)
+      person.update!(moss_email: "nicht.in.moss@example.org", moss_user_not_needed: true)
+      person.update_columns(status: "confirmed", contract_status: "confirmed")
+      without_contract = people(:yp_a_1)
+      without_contract.update!(moss_email: "ohne.vertrag@example.org", moss_user_not_needed: true)
+      without_contract.update_columns(contract_status: "none")
+
+      run = start
+
+      expect(notice(run, "person_without_moss_user")).to be_nil
+      expect(notice(run, "person_without_moss_user_expected")&.items&.keys.to_a)
+        .not_to include("person:#{without_contract.id}")
+    end
+
+    it "warns of a not deactivated Moss user whose person's contract ended, " \
+      "not of a deactivated one or replacement_pending, whatever the mark", :aggregate_failures do
+      {ul_a_1: ["ben.muster@example.org", "ended"], yp_a_1: ["ohne.team@example.org", "ended"],
+       yp_a_2: ["anna.beispiel@example.org", "replacement_pending"]}.each do |key, (email, contract)|
+        people(key).update!(moss_email: email, moss_access_without_contract: true, moss_user_not_needed: true)
+        people(key).update_columns(contract_status: contract)
+      end
+      ben = lists["users"].find { |record| record["email"] == "ben.muster@example.org" }
+
+      found = notice(start, "moss_user_contract_ended")
+
+      expect(found).to have_attributes(level: "warning")
+      expect(found.items.keys).to eq([ben["id"]])
+      expect(Wsjrdp::Sync::MossApi::Users.notice_fields["moss_user_contract_ended"]).to eq("person_id")
+    end
+
+    it "leaves out users needing no person, marked by hand or as Moss's deleted users, and keeps the marks on update",
+      :aggregate_failures do
+      anna, deleted = lists["users"].values_at(0, 3)
+      deleted.merge!("firstName" => "deleted.user", "lastName" => "a1765bcc-5211", "email" => "deleted.user.a1765bcc-5211")
+      MossUser.create!(moss_user_uuid: anna["id"], person_not_needed: true)
+      unmarked = lists["users"].find { |record| ![anna, deleted].include?(record) && record["email"].present? }
+      [anna, unmarked].each do |record|
+        2.times { Fabricate(:person, moss_email: record["email"]) }
+      end
+
+      run = start
+
+      expect(notice(run, "ambiguous_person").items.keys).to eq([unmarked["id"]])
+      expect(notice(run, "without_person").items.keys).not_to include(anna["id"])
+      expect(notice(run, "without_person_deactivated")).to be_nil
+      apply(run, warnings_confirmed: true)
+      expect(MossUser.where(person_not_needed: true).pluck(:moss_user_uuid)).to contain_exactly(anna["id"], deleted["id"])
+    end
   end
 
   describe "a later run" do
@@ -226,6 +334,29 @@ describe Wsjrdp::Sync do
       expect(part(run, users_key).counts).to eq("restore" => 1)
       apply(run)
       expect(MossUser.removed_from_moss).to be_empty
+    end
+
+    it "marks every department DELETED when Moss stops listing it, keeping its name" do
+      lists["departments"].clear
+      lists["teams"].find { |team| team["name"] == "Team Zwei" }["departmentId"] = nil
+      already_deleted = MossDepartment.find_by!(name: "Abteilung Nord")
+      already_deleted.update_columns(moss_status: "DELETED")
+      run = start
+
+      values = part(run, departments_key).plan_object.changes.to_h { |change| [change.key, change.values] }
+      expect(values.delete(already_deleted.moss_department_uuid)).to eq({})
+      expect(values.values).to all(eq("moss_status" => [nil, "DELETED"]))
+      apply(run, warnings_confirmed: true)
+
+      expect(MossDepartment.distinct.pluck(:moss_status)).to eq(["DELETED"])
+      expect(MossDepartment.find_by!(name: "Abteilung Nord")).to have_attributes(moss_removed_at: be_present)
+    end
+
+    it "reads the teams from the table in a run of the departments alone" do
+      MossTeam.find_by!(name: "Team Drei").update_columns(moss_department_uuid: unknown_department)
+
+      expect(part(start([departments_key]), departments_key).plan_object.changes.map { |change| [change.action, change.key] })
+        .to eq([["create", unknown_department]])
     end
 
     it "asks twice when many rows would be removed" do
@@ -393,7 +524,7 @@ describe Wsjrdp::Sync do
 
     it "marks nothing removed while records are still missing, and says so" do
       users = lists["users"]
-      answer([users[0], users[0], users[1]], [users[1], users[1], users[0]])
+      answer([users[0], users[0], users[2]], [users[2], users[2], users[0]])
 
       run = start
 

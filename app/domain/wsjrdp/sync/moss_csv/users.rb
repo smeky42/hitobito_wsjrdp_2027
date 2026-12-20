@@ -49,7 +49,10 @@ module Wsjrdp::Sync::MossCsv
       people, own = plan.changes.partition { |change| person_change?(change) }
       created, updated = own.partition { |change| change.action == "create" }
       stats = Wsjrdp::Sync::Stats.new
-      stats.add("inserted", MossUser.insert_all!(created.map { |change| change.values.merge("last_seen_at" => context.now) }).length) if created.any?
+      if created.any?
+        rows = created.map { |change| {"person_not_needed" => false}.merge(change.values, "last_seen_at" => context.now) }
+        stats.add("inserted", MossUser.insert_all!(rows).length)
+      end
       updated.each do |change|
         MossUser.where(moss_user_uuid: change.key).update_all(change.values.transform_values(&:last).merge("updated_at" => context.now))
       end
@@ -138,6 +141,7 @@ module Wsjrdp::Sync::MossCsv
        "first_name" => record["firstName"], "last_name" => record["lastName"], "status" => record["status"],
        "roles" => Array(record["roles"]).sort, "moss_created_at" => record["createTime"],
        "moss_updated_at" => record["updateTime"], "person_id" => person_by_email(email(record))}
+        .merge(MossUser.deleted_placeholder?(record["firstName"], record["email"]) ? {"person_not_needed" => true} : {})
     end
 
     # moss_phone of the user's person: its person, else the one person whose

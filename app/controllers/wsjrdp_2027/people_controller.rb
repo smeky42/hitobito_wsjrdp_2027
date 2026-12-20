@@ -63,7 +63,7 @@ module Wsjrdp2027::PeopleController
     attrs += WSJRDP_REGISTERED_PERMITTED_ATTRS if entry.status == "registered" || can?(:update_finance, entry)
     attrs += [:sepa_mandate_id] if can?(:update_finance, entry)
     attrs += [:wsjrdp_email] if can?(:update_wsjrdp_email, entry)
-    attrs += [:moss_email] if can?(:update_moss_email, entry)
+    attrs += [:moss_email, :moss_access_without_contract, :moss_user_not_needed] if can?(:update_moss_email, entry)
     attrs
   end
 

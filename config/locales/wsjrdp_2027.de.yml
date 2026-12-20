@@ -617,6 +617,8 @@ de:
         wsjrdp_email_is_mailbox: "Mailbox für Contingent E-Mail"
         moss_email: "Moss E-Mail"
         moss_invited_at: "Eingeladen zu Moss"
+        moss_access_without_contract: "Moss-Zugang ohne Vertrag erlaubt"
+        moss_user_not_needed: "Kein Moss-Benutzer nötig"
         payment_role: "Bezahl-Rolle"
         wsj_role: "Rolle auf dem Jamboree"
         is_preallocated_ist: "Preallocated IST"
@@ -864,6 +866,7 @@ de:
         moss_updated_at: In Moss geändert
         comment: Kommentar
         moss_organisation_uuid: Moss-Organisation
+        person_not_needed: Keine Person nötig
         last_seen_at: Zuletzt von Moss geladen
         moss_removed_at: Nicht mehr in Moss seit
         created_at: Erstellt
@@ -888,6 +891,7 @@ de:
       # de.activerecord.attributes.moss_department (API /v1/departments)
       moss_department:
         name: Name
+        moss_status: Status
         owner: Owner
         moss_department_uuid: Moss-ID
         owner_uuid: Owner-ID
@@ -2759,7 +2763,8 @@ de:
       C: "Haben"
     # The Moss users, teams and departments (Fin::MossOrganisationController).
     moss_organisation:
-      # User and team statuses as Moss sends them (UserStatus, TeamStatus).
+      # User and team statuses as Moss sends them (UserStatus, TeamStatus), and
+      # DELETED, which Hitobito sets on a department.
       statuses:
         INVITED: "Eingeladen"
         ACTIVE: "Aktiv"
@@ -2767,7 +2772,9 @@ de:
         HIDDEN: "Verborgen"
         STAGED_FOR_INVITE: "Einladung vorbereitet"
         ARCHIVED: "Archiviert"
+        DELETED: "Gelöscht"
         UNKNOWN_DEFAULT_OPEN_API: "Unbekannt"
+      deleted_department_tooltip: "Von Hitobito gesetzt: Moss listet die Abteilung nicht (mehr)."
       # User roles (UserRole).
       roles:
         USER: "Mitarbeiter"
@@ -2933,8 +2940,6 @@ de:
         incomplete: "Liste unvollständig"
         ambiguous_person: "mehrere Personen"
         unknown_owner: "unbekannter Besitzer"
-        unknown_department: "unbekannte Abteilung"
-        unknown_department_archived: "unbekannte Abteilung"
         unknown_team_lead: "unbekannte Teamleitung"
         unknown_team: "unbekanntes Team"
         unknown_manager: "unbekannte Führungskraft"
@@ -2943,6 +2948,7 @@ de:
         person_without_moss_user: "ohne Moss-Benutzer"
         person_without_moss_user_expected: "ohne Moss-Benutzer"
         moss_user_without_contract: "Person ohne Vertrag"
+        moss_user_contract_ended: "Person mit beendetem Vertrag"
         invalid_number: "Nummer passt nicht"
         number_conflict: "Nummer/UUID-Konflikt"
         name_changed: "Name geändert"
@@ -3086,8 +3092,6 @@ de:
         incomplete: "%{table}: Moss hat %{received} von %{total} Datensätzen geliefert. Es wird nichts als entfernt markiert, die übrigen Änderungen werden geschrieben."
         ambiguous_person: "%{count} Benutzer: Die E-Mail passt zu mehreren Personen, die Person bleibt leer."
         unknown_owner: "%{count} Abteilungen verweisen auf einen unbekannten Besitzer."
-        unknown_department: "%{count} Teams verweisen auf eine unbekannte Abteilung."
-        unknown_department_archived: "%{count} archivierte Teams verweisen auf eine unbekannte Abteilung."
         unknown_team_lead: "%{count} Teams verweisen auf eine unbekannte Teamleitung."
         unknown_team: "%{count} Benutzer verweisen auf ein unbekanntes Team."
         unknown_manager: "%{count} Benutzer verweisen auf eine unbekannte Führungskraft."
@@ -3100,6 +3104,7 @@ de:
           one: "1 Person mit hinterlegter moss_email ohne Moss-Benutzer, ohne Vertrag oder abgemeldet."
           other: "%{count} Personen mit hinterlegter moss_email ohne Moss-Benutzer, ohne Vertrag oder abgemeldet."
         moss_user_without_contract: "%{count} Benutzer gehören zu einer Person ohne Vertrag."
+        moss_user_contract_ended: "%{count} Benutzer gehören zu einer Person mit beendetem Vertrag. Der Moss-Zugang muss deaktiviert werden."
         invalid_number:
           one: "%{table}: 1 Datensatz hat eine Nummer, die nicht zu dieser Tabelle passt. Er wird nicht übernommen."
           other: "%{table}: %{count} Datensätze haben eine Nummer, die nicht zu dieser Tabelle passt. Sie werden nicht übernommen."

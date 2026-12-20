@@ -34,6 +34,10 @@
           = f.help_inline("E-Mail für Moss SSO (eingeladen: #{format_attr(entry, :moss_invited_at)})")
         - else
           = f.help_inline("E-Mail für Moss SSO")
+      = f.labeled_boolean_field :moss_access_without_contract,
+        help_inline: "Gilt nur, solange die Person keinen Vertrag hat. Endet ein späterer Vertrag, muss der Moss-Zugang deaktiviert werden."
+      = f.labeled_boolean_field :moss_user_not_needed,
+        help_inline: "Die Person bekommt keinen Hinweis „ohne Moss-Benutzer“."
 
 = field_set_tag do
   = render 'contactable/phone_numbers_fields', f: f

@@ -13,6 +13,9 @@
 class MossDepartment < ActiveRecord::Base
   include MossSyncedRecord
 
+  # Set by Hitobito for a department Moss does not list (any more).
+  STATUS_DELETED = "DELETED"
+
   validates :moss_department_uuid, presence: true, uniqueness: true
 
   belongs_to :owner, class_name: "MossUser", optional: true,

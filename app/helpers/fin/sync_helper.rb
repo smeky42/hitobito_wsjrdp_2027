@@ -217,8 +217,9 @@ module Fin::SyncHelper
 
   def fin_sync_legacy_person_change?(change) = change.key.to_s.start_with?(Wsjrdp::Sync::MossApi::ListPart::PERSON_KEY)
 
+  # A stored run can hold a notice code that has no label.
   def fin_sync_notice_badge(notice)
-    content_tag(:span, t("fin.sync.notice_labels.#{notice.code}"), class: "badge #{NOTICE_BADGES.fetch(notice.level, "text-bg-info")}")
+    content_tag(:span, t("fin.sync.notice_labels.#{notice.code}", default: notice.code), class: "badge #{NOTICE_BADGES.fetch(notice.level, "text-bg-info")}")
   end
 
   def fin_sync_timings_columns(run)

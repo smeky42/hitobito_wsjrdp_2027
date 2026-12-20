@@ -127,14 +127,16 @@ describe "Moss organisation pages" do
         Nokogiri::HTML(response.body).at_css("turbo-stream[action='redirect_top']")["url"]
       end
 
-      it "saves the comment and the person, nothing else" do
+      it "saves the comment, the person and whether one is needed, nothing else" do
         other = people(:admin)
         patch :update, params: {id: user.id, moss_user: {comment: "Zuständig für Einkauf", person_id: other.id,
-                                                         email: "x@example.com", status: "DEACTIVATED"}}
+                                                         person_not_needed: "1", email: "x@example.com",
+                                                         status: "DEACTIVATED"}}
 
         expect(response).to redirect_to(moss_user_path(user))
         expect(user.reload.comment).to eq("Zuständig für Einkauf")
         expect(user.person).to eq(other)
+        expect(user.person_not_needed).to be(true)
         expect(user.email).to eq("erika.beispiel@example.com")
         expect(user.status).to eq("ACTIVE")
       end
@@ -201,10 +203,10 @@ describe "Moss organisation pages" do
         expect { get :edit, params: {id: user.id} }.to raise_error(CanCan::AccessDenied)
       end
 
-      it "may not save" do
-        expect { patch :update, params: {id: user.id, moss_user: {comment: "x"}} }
+      it "may not save", :aggregate_failures do
+        expect { patch :update, params: {id: user.id, moss_user: {comment: "x", person_not_needed: "1"}} }
           .to raise_error(CanCan::AccessDenied)
-        expect(user.reload.comment).to eq("")
+        expect(user.reload).to have_attributes(comment: "", person_not_needed: false)
       end
     end
 

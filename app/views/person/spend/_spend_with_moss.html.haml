@@ -20,6 +20,10 @@
     - if @person.moss_email_goto.present?
       = "Nachrichten werden an #{email_links(@person.moss_email_goto)} weitergeleitet."
   = labeled_attr(@person, :moss_invited_at)
+  - if @person.moss_access_without_contract && can?(:update_moss_email, @person)
+    = labeled_attr(@person, :moss_access_without_contract)
+  - if @person.moss_user_not_needed && can?(:update_moss_email, @person)
+    = labeled_attr(@person, :moss_user_not_needed)
 = render_attrs_list do
   = labeled_attr_with_help(@person, :wsjrdp_email, label: "WSJ-Login E-Mail") do
     E-Mail/Username für den WSJ Login.

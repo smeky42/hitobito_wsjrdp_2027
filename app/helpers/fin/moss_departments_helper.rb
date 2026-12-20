@@ -21,6 +21,13 @@ module Fin::MossDepartmentsHelper
     Fin::MossDepartmentsColumns::COLUMNS.map { |col| col.to_table_column(cell: cells.fetch(col.key)) }
   end
 
+  def fin_format_moss_department_moss_status(department)
+    label = moss_org_status_label(department.moss_status)
+    return label unless department.moss_status == MossDepartment::STATUS_DELETED
+
+    {value: label, tooltip: t("fin.moss_organisation.deleted_department_tooltip")}
+  end
+
   def fin_format_moss_department_owner(department) = moss_org_user_reference(department.owner, department.owner_uuid)
 
   def fin_format_moss_department_moss_department_uuid(department) = moss_org_uuid(department.moss_department_uuid)
