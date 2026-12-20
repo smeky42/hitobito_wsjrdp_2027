@@ -28,6 +28,9 @@ module Wsjrdp::Sync::MossApi
     class_attribute :page_size, instance_writer: false, default: 1000
     # The order of the first pass and of the second.
     class_attribute :sort_orders, instance_writer: false, default: %w[name -name].freeze
+    # Statuses fetched each by itself besides the whole list, so a record
+    # Moss leaves out of the whole list still comes.
+    class_attribute :extra_statuses, instance_writer: false, default: [].freeze
     # The warning when many rows would go.
     class_attribute :many_removed_code, instance_writer: false, default: "many_removed"
 
@@ -38,16 +41,16 @@ module Wsjrdp::Sync::MossApi
       model.where(uuid_column => keys).index_by { |record| record[uuid_column].to_s.downcase }
     end
 
-    # One pass may repeat a record and skip another (offset paging); when
-    # records are missing, a pass in the other order fills in.
+    # The total is Moss's total of the whole list, or the records found if
+    # more, plus what each status list still misses, so a gap in any list
+    # shows as incomplete. Without a total of the whole list there is none.
     def fetch(client)
-      first, second = sort_orders
-      first_pass = client.list(path, params: {sort: first}, page_size: page_size)
-      records = unique(first_pass.to_a)
-      total = first_pass.total_items
-      again = total && records.size < total
-      records = unique(records + client.all(path, params: {sort: second}, page_size: page_size)) if again
-      {data_name => records, "paging" => {"total_items" => total, "received" => records.size, "passes" => again ? 2 : 1}}
+      lists = [{}, *extra_statuses.map { |status| {status: status} }].map { |filter| fetch_list(client, filter) }
+      whole, *extra = lists
+      records = unique(lists.flat_map { |list| list[:records] })
+      total = ([whole[:total], records.size].max + extra.sum { |list| list[:missing] } if whole[:total])
+      {data_name => records, "paging" => {"total_items" => total, "received" => records.size,
+                                          "passes" => lists.sum { |list| list[:passes] }}}
     end
 
     def plan(data)
@@ -56,7 +59,8 @@ module Wsjrdp::Sync::MossApi
       changes = table.changes { |record| label(record) } + person_changes(records)
       notices = []
       unless complete?(data)
-        changes = changes.reject { |change| change.action == "remove" }
+        placeholders = placeholders(records)
+        changes = changes.reject { |change| change.action == "remove" || placeholders.key?(change.key) }
         notices << warning("incomplete", {}, table: self.class.label, received: records.size,
           total: data.dig("paging", "total_items"))
       end
@@ -72,6 +76,18 @@ module Wsjrdp::Sync::MossApi
     private
 
     def data_name = self.class.data_name
+
+    # One pass may repeat a record and skip another (offset paging); when
+    # records are missing, a pass in the other order fills in.
+    def fetch_list(client, filter)
+      first, second = sort_orders
+      first_pass = client.list(path, params: {sort: first, **filter}, page_size: page_size)
+      records = unique(first_pass.to_a)
+      total = first_pass.total_items
+      again = total && records.size < total
+      records = unique(records + client.all(path, params: {sort: second, **filter}, page_size: page_size)) if again
+      {records: records, total: total, missing: total ? [total - records.size, 0].max : 0, passes: again ? 2 : 1}
+    end
 
     def records(data) = Array(data[data_name])
 
@@ -90,8 +106,14 @@ module Wsjrdp::Sync::MossApi
 
     def table(records)
       rows = records.to_h { |record| [record["id"], attributes(record)] }
-      Wsjrdp::Sync::MossTable.new(model, uuid_column, rows)
+      Wsjrdp::Sync::MossTable.new(model, uuid_column, rows, placeholders: placeholders(records), removed: removed_attributes)
     end
+
+    # {UUID => attributes} of rows wanted although Moss does not list them.
+    def placeholders(_records) = {}
+
+    # {column => value} every row gets when Moss stops listing it.
+    def removed_attributes = {}
 
     # Changes to people besides the table, keyed "person:<id>".
     def person_changes(_records) = []

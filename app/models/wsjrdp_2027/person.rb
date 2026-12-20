@@ -284,6 +284,8 @@ module Wsjrdp2027::Person
       jsonb_accessor :additional_info, :moss_role
       jsonb_accessor :additional_info, :moss_status
       jsonb_accessor :additional_info, :moss_team
+      jsonb_accessor :additional_info, :moss_access_without_contract, cast: :boolean
+      jsonb_accessor :additional_info, :moss_user_not_needed, cast: :boolean
       attribute :moss_email, :string
       attribute :moss_email_created_at, :datetime
       attribute :moss_email_updated_at, :datetime

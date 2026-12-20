@@ -16,7 +16,7 @@
   = fin_detail(user, ctx, editing: false, layout: :list) do |d|
     - d.attrs :first_name, :last_name, :email, :phone, :status, :roles, :has_bank_account,
         first_name: {blank: :unset}, last_name: {blank: :unset}, has_bank_account: {blank: :unset}
-    - d.attrs :person, :team, :manager, person: {blank: :unset}
+    - d.attrs :person, :person_not_needed, :team, :manager, person: {blank: :unset}
     - d.attrs :comment, comment: {blank: :dash}
     - d.attrs :moss_user_uuid, :moss_team_uuid, :manager_uuid, :moss_organisation_uuid, :moss_created_at, :moss_updated_at,
         :last_seen_at, :moss_removed_at, :created_at, :updated_at

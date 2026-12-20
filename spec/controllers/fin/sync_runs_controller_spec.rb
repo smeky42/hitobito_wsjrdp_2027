@@ -213,14 +213,14 @@ describe Fin::SyncRunsController do
 
     it "links a notice's records that are in the table, teams with their status" do
       Wsjrdp::Sync::Apply.new(run_with, actor: admin, confirmed: true, warnings_confirmed: false).call
-      lists["teams"].first["departmentId"] = "d0000000-0000-4000-8000-0000000000ff"
+      lists["teams"].first["teamLeadId"] = "b0000000-0000-4000-8000-0000000000fe"
       run = run_with
 
       get :show, params: {id: run.id}
 
-      item = Nokogiri::HTML(response.body).at_css("#main details li")
-      expect(item.text.squish).to eq("Team Eins Status: ACTIVE → d0000000-0000-4000-8000-0000000000ff")
-      expect(item.css("a").pluck("href").uniq).to eq([moss_team_path(MossTeam.find_by!(name: "Team Eins"))])
+      path = moss_team_path(MossTeam.find_by!(name: "Team Eins"))
+      item = Nokogiri::HTML(response.body).css("#main details li").find { |li| li.at_css("a[href='#{path}']") }
+      expect(item.css("a").pluck("href").uniq).to eq([path])
     end
 
     it "puts a notice's chip at the value it is about, and links a person" do

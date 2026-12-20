@@ -14,11 +14,16 @@ module Wsjrdp::Sync
   # row that comes back is restored.
   class MossTable
     # rows: {uuid => attributes}, as the table's columns, the UUID included.
-    def initialize(model, uuid_column, rows)
+    # placeholders: rows Moss does not list but that are wanted. They are
+    # made once, marked removed and never seen. A row already in the table
+    # gets their attributes when it is removed.
+    # removed: attributes every row gets when it is removed.
+    def initialize(model, uuid_column, rows, placeholders: {}, removed: {})
       @model = model
       @uuid_column = uuid_column.to_s
-      uuid = @model.type_for_attribute(@uuid_column)
-      @rows = rows.to_h { |key, attributes| [uuid.cast(key), cast(attributes.stringify_keys)] }
+      @removed = cast(removed.stringify_keys)
+      @rows = cast_rows(rows)
+      @placeholders = cast_rows(placeholders).reject { |uuid, _| @rows.key?(uuid) }
     end
 
     def existing = @existing ||= @model.all.index_by { |record| record[@uuid_column] }
@@ -36,8 +41,10 @@ module Wsjrdp::Sync
         change(action, uuid, label.call(row), diff) if action
       end
       removed = existing.values.select { |row| row.moss_removed_at.nil? && !@rows.key?(row[@uuid_column]) }
-        .map { |row| change("remove", row[@uuid_column], label.call(row), {}) }
-      (seen + removed).map { |change| change.with(values: change.values.as_json) }
+        .map { |row| change("remove", row[@uuid_column], label.call(row), removed_values(row)) }
+      placeholders = @placeholders.except(*existing.keys)
+        .map { |uuid, attributes| change("create", uuid, label.call(attributes), attributes) }
+      (seen + placeholders + removed).map { |change| change.with(values: change.values.as_json) }
     end
 
     def change(action, key, label, values)
@@ -49,16 +56,22 @@ module Wsjrdp::Sync
     # rows written (Wsjrdp::Sync::Stats); marking as seen does not count.
     def apply(changes, now)
       by_action = changes.group_by(&:action)
-      rows = ->(action, extra = {}) { by_action.fetch(action, []).map { |change| @rows.fetch(change.key).merge(extra) } }
-      stats = Stats.new
-      stats.add("inserted", @model.insert_all!(rows.call("create", "last_seen_at" => now)).length) if by_action["create"]
-      stats.add("updated", @model.upsert_all(rows.call("update"), unique_by: @uuid_column).length) if by_action["update"]
-      if by_action["restore"]
-        stats.add("updated", @model.upsert_all(rows.call("restore", "moss_removed_at" => nil), unique_by: @uuid_column).length)
+      created, placeholders = by_action.fetch("create", []).partition { |change| @rows.key?(change.key) }
+      rows = lambda do |changes, source, extra = {}|
+        changes.map { |change| source.fetch(change.key).merge(extra) }
       end
-      if by_action["remove"]
-        stats.add("soft_deleted", @model.where(@uuid_column => by_action["remove"].map(&:key))
-          .update_all(moss_removed_at: now, updated_at: now))
+      stats = Stats.new
+      stats.add("inserted", @model.insert_all!(rows.call(created, @rows, "last_seen_at" => now)).length) if created.any?
+      if placeholders.any?
+        stats.add("inserted", @model.insert_all!(rows.call(placeholders, @placeholders, "moss_removed_at" => now)).length)
+      end
+      stats.add("updated", @model.upsert_all(rows.call(by_action["update"], @rows), unique_by: @uuid_column).length) if by_action["update"]
+      if by_action["restore"]
+        stats.add("updated", @model.upsert_all(rows.call(by_action["restore"], @rows, "moss_removed_at" => nil), unique_by: @uuid_column).length)
+      end
+      by_action.fetch("remove", []).group_by { |change| change.values.transform_values(&:last) }.each do |values, removed|
+        stats.add("soft_deleted", @model.where(@uuid_column => removed.map(&:key))
+          .update_all(cast(values).merge("moss_removed_at" => now, "updated_at" => now)))
       end
       @model.where(@uuid_column => @rows.keys).update_all(last_seen_at: now)
       stats
@@ -68,6 +81,16 @@ module Wsjrdp::Sync
     def current_count = existing.values.count { |row| row.moss_removed_at.nil? }
 
     private
+
+    def removed_values(row)
+      @removed.merge(@placeholders.fetch(row[@uuid_column], {}).except(@uuid_column))
+        .filter_map { |column, value| [column, [row[column], value]] unless row[column] == value }.to_h
+    end
+
+    def cast_rows(rows)
+      uuid = @model.type_for_attribute(@uuid_column)
+      rows.to_h { |key, attributes| [uuid.cast(key), cast(attributes.stringify_keys)] }
+    end
 
     def cast(attributes) = attributes.to_h { |column, value| [column, @model.type_for_attribute(column).cast(value)] }
   end

@@ -19,8 +19,8 @@ module Wsjrdp::Sync
     HINT = "hint"
     LEVELS = [WARNING, IMPORTANT, HINT].freeze
 
-    # values: create -> {column => new}; update and restore -> {column =>
-    # [old, new]}; remove -> {}. All plain JSON.
+    # values: create -> {column => new}; update, restore and remove ->
+    # {column => [old, new]}, empty for a plain remove. All plain JSON.
     # target: the model written ("MossUser", "Person"); target_column: the
     # jsonb column when values are keys inside it ("additional_info"), else
     # nil. ref: the key of the record this change belongs to in the same

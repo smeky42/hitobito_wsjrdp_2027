@@ -14,6 +14,12 @@ module SyncSpecHelpers
 
   class FakeMossClient
     attr_reader :lists, :transcript
+    # Statuses the whole list leaves out but its total counts; a list by
+    # status still has them.
+    attr_accessor :left_out
+    # {status => count} a list names in its total but does not give; the
+    # key nil stands for the whole list.
+    attr_accessor :hidden
 
     # {path without v1/ => records}
     def self.lists
@@ -23,6 +29,8 @@ module SyncSpecHelpers
     def initialize
       @lists = self.class.lists
       @transcript = Wsjrdp::Moss::Transcript.new
+      @left_out = []
+      @hidden = {}
     end
 
     # A list read at once: its records and the total Moss would name.
@@ -31,8 +39,11 @@ module SyncSpecHelpers
     end
 
     def list(path, params: {}, page_size: 100)
-      records = lists.fetch(path.delete_prefix("v1/"))
-      FakeList.new(records: records, total_items: records.size)
+      all = lists.fetch(path.delete_prefix("v1/"))
+      status = params[:status]
+      records = all.select { |record| status ? record["status"] == status : !left_out.include?(record["status"]) }
+      total = status.nil? ? all.size : records.size
+      FakeList.new(records: records, total_items: total + hidden.fetch(status, 0))
     end
 
     def all(path, **) = list(path, **).to_a

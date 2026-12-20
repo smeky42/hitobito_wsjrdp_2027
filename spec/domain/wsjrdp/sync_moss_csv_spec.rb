@@ -73,8 +73,12 @@ describe Wsjrdp::Sync::MossCsv do
   it "creates an invited user from the one Moss user of the e-mail, and says why it creates no other" do
     MossUser.where(email: "eingeladen@example.org").delete_all
     lists["users"].push(*%w[c1 c2].map { |id| {"id" => id, "email" => "zweimal@example.org", "status" => "ACTIVE"} })
+    deleted = {"id" => "b0000000-0000-4000-8000-0000000000dd", "firstName" => "deleted.user", "email" => "deleted.user.dd",
+               "status" => "ACTIVE"}
+    lists["users"] << deleted
     run = upload(item("users.csv", german + <<~CSV))
       ,INVITED,eingeladen@example.org,+49 1,Team,Vielleicht,USER
+      deleted.user,ACTIVE,deleted.user.dd,,Team,Nein,USER
       Neu Niemand,ACTIVE,niemand@example.org,,Team,Nein,USER
       Zwei Mal,ACTIVE,zweimal@example.org,,Team,Nein,USER
       Alt Weg,DEACTIVATED,weg@example.org,,Team,Nein,USER
@@ -86,8 +90,10 @@ describe Wsjrdp::Sync::MossCsv do
     apply(run)
 
     expect(MossUser.find_by!(email: "eingeladen@example.org")).to have_attributes(
-      moss_user_uuid: "b0000000-0000-4000-8000-000000000003", status: "INVITED", phone: "+49 1", has_bank_account: nil
+      moss_user_uuid: "b0000000-0000-4000-8000-000000000003", status: "INVITED", phone: "+49 1", has_bank_account: nil,
+      person_not_needed: false
     )
+    expect(MossUser.find_by!(moss_user_uuid: deleted["id"]).person_not_needed).to be(true)
     expect(MossUser.where(email: %w[niemand@example.org weg@example.org])).to be_empty
   end
 

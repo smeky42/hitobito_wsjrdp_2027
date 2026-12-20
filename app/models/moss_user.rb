@@ -19,9 +19,14 @@ class MossUser < ActiveRecord::Base
   STATUS_INVITED = "INVITED"
   STATUS_ACTIVE = "ACTIVE"
   STATUS_DEACTIVATED = "DEACTIVATED"
+  # The user statuses Moss sends.
+  STATUSES = [STATUS_INVITED, STATUS_ACTIVE, STATUS_DEACTIVATED, "HIDDEN", "STAGED_FOR_INVITE"].freeze
+  DELETED_PREFIX = "deleted.user"
+  private_constant :DELETED_PREFIX
 
   validates :moss_user_uuid, presence: true, uniqueness: true
   validates :person, presence: true, if: :person_id?
+  validates :person_not_needed, inclusion: {in: [true, false]}
 
   belongs_to :person, optional: true, inverse_of: :moss_users
   belongs_to :team, class_name: "MossTeam", optional: true,
@@ -40,6 +45,13 @@ class MossUser < ActiveRecord::Base
 
   scope :active, -> { where(status: STATUS_ACTIVE) }
   scope :with_role, ->(role) { where("? = ANY(roles)", role) }
+
+  # Moss's stand-in for a deleted user: first name "deleted.user", or an
+  # e-mail without "@" that starts with it.
+  def self.deleted_placeholder?(first_name, email)
+    email = email.to_s.strip.downcase
+    first_name.to_s.strip.downcase == DELETED_PREFIX || (!email.include?("@") && email.start_with?(DELETED_PREFIX))
+  end
 
   def full_name = [first_name, last_name].compact_blank.join(" ")
 

@@ -14,13 +14,18 @@ require "spec_helper"
 describe "the change detail of a sync run", type: :helper do
   let(:ctx) { Fin::AttrFormatContext.regular }
   let(:notice) do
-    Wsjrdp::Sync::Plan::Warning.new(level: "hint", code: "unknown_department_archived",
+    Wsjrdp::Sync::Plan::Warning.new(level: "hint", code: "unknown_team_lead",
       message: "Unbekannt", items: {"t-1" => "Team X"})
   end
 
   def record(action, values, notices: [])
     change = Wsjrdp::Sync::Plan::Change.new(action: action, key: "t-1", label: "Team X", values: values)
-    Fin::SyncChangeRecord.new(change, notices, {"unknown_department_archived" => "moss_department_uuid"}, {}, model: MossTeam)
+    Fin::SyncChangeRecord.new(change, notices, {"unknown_team_lead" => "team_lead_uuid"}, {}, model: MossTeam)
+  end
+
+  it "names a notice of an old run by its code when no part gives it any more" do
+    old = Wsjrdp::Sync::Plan::Warning.new(level: "hint", code: "gone_code", message: "m", items: {})
+    expect(Nokogiri::HTML.fragment(helper.fin_sync_notice_badge(old)).text).to eq("gone_code")
   end
 
   it "labels a column as the table does, its name as the tooltip" do
@@ -33,6 +38,11 @@ describe "the change detail of a sync run", type: :helper do
   it "shows an update as old → new" do
     detail = helper.fin_format_attr(record("update", {"name" => ["Alt", "Neu"]}), :name, ctx)
     expect(detail.value).to eq("Alt → Neu")
+  end
+
+  it "shows what a remove also sets as old and new value" do
+    detail = helper.fin_format_attr(record("remove", {"moss_status" => ["ACTIVE", "DELETED"]}), :moss_status, ctx)
+    expect(detail.value).to eq("ACTIVE → DELETED")
   end
 
   it "marks a field an update sets for the first time" do
@@ -85,8 +95,8 @@ describe "the change detail of a sync run", type: :helper do
   end
 
   it "puts the chip of a notice at its column only" do
-    rec = record("create", {"name" => "Team X", "moss_department_uuid" => "d-1"}, notices: [notice])
-    expect(helper.fin_format_attr(rec, :moss_department_uuid, ctx).value).to include("badge")
+    rec = record("create", {"name" => "Team X", "team_lead_uuid" => "u-1"}, notices: [notice])
+    expect(helper.fin_format_attr(rec, :team_lead_uuid, ctx).value).to include("badge")
     expect(helper.fin_format_attr(rec, :name, ctx).value).not_to include("badge")
     expect(rec.notices(nil)).to be_empty
   end

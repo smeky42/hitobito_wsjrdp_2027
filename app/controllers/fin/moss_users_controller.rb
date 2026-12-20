@@ -16,8 +16,7 @@ class Fin::MossUsersController < Fin::MossOrganisationController
   # Also what the tables of users on other pages load with their rows.
   PRELOADS = [{team: :department}, {manager: :person}, :person].freeze
   self.row_preloads = PRELOADS
-  # Besides the comment, the Hitobito person behind the user.
-  self.editable_attrs = [:comment, :person_id].freeze
+  self.editable_attrs = [:comment, :person_id, :person_not_needed].freeze
 
   COLUMNS = Fin::MossUsersColumns::COLUMNS
   POLICY = list_policy(COLUMNS, Fin::MossUsersFilterSchema)

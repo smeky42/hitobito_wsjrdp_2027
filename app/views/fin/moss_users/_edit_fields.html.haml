@@ -5,7 +5,8 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
--#  A user's edit fields: Moss data read-only, the linked person editable.
+-#  A user's edit fields: Moss data read-only, the linked person and
+-#  whether one is needed editable.
 -#
 -#  Locals: f: the form
 - user = f.object
@@ -22,3 +23,5 @@
   = f.labeled_person_field :person, help_inline: help
 - else
   = form_like_labeled(t("activerecord.attributes.moss_user.person"), moss_org_person(user.person))
+- if permitted_attr?(:person_not_needed)
+  = f.labeled_boolean_field :person_not_needed, help_inline: "Grund bitte im Kommentar notieren."
