@@ -1,0 +1,53 @@
+type: object
+description: |
+  Partial update request for a payment term. All fields are optional:
+  - Field not provided = no change
+  - Field provided = update to new value
+  If "lines" is provided, it entirely replaces the existing set of early-payment discount tiers.
+  At least one field must be provided.
+properties:
+  externalUserId:
+    type: string
+    description: |
+      External identifier of the actual person/user who initiated this action in the calling system.
+      Required for traceability and compliance reasons.
+    minLength: 1
+    maxLength: 255
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "john.doe@company.com"
+  description:
+    type: string
+    description: Description of the payment term. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "30 Tage netto"
+  code:
+    type: string
+    description: External reference code for the payment term as used in the accounting system. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "1030"
+  netDueDays:
+    type: integer
+    minimum: 0
+    description: Net payment due date in days. Applied differently based on dueDateCalculationType
+    example: 30
+  monthEndAdvances:
+    type: integer
+    minimum: 0
+    description: Number of month-end periods to advance before counting netDueDays. Only applicable when dueDateCalculationType is EXACT_ONLINE
+    example: 2
+  status:
+    $ref: './PaymentTermUpdateStatus.yaml'
+    description: Status of the payment term.
+  dueDateCalculationType:
+    $ref: './PaymentTermDueDateCalculationType.yaml'
+    description: Due date calculation method.
+  lines:
+    type: array
+    items:
+      $ref: './PaymentTermUpdateRequestLine.yaml'
+    description: Early-payment discount tiers (Skonto). When provided, entirely replaces the existing set of lines.

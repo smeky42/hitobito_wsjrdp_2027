@@ -1,0 +1,32 @@
+type: object
+description: >
+  Signed totals resulting from the selected open items and posting instruction. Outgoing bank transactions and
+  the open items they settle are negative. Nothing is changed by requesting a preview.
+required:
+  - currency
+  - bankTransaction
+  - openItemAllocations
+  - postingInstructions
+  - remainingAmount
+  - isBalanced
+properties:
+  currency:
+    type: string
+    description: ISO 4217 currency code of every amount in the preview (the bank transaction's original currency).
+    example: "EUR"
+  bankTransaction:
+    $ref: '../../openapi.yaml#/components/schemas/BankTransactionMatchPreviewTotal'
+    title: BankTransactionMatchPreviewTotals
+  openItemAllocations:
+    $ref: '../../openapi.yaml#/components/schemas/BankTransactionMatchPreviewTotal'
+    title: BankTransactionMatchPreviewTotals
+  postingInstructions:
+    $ref: '../../openapi.yaml#/components/schemas/BankTransactionMatchPreviewTotal'
+    title: BankTransactionMatchPreviewTotals
+  remainingAmount:
+    type: number
+    description: Bank transaction total minus open item allocations total.
+    example: -15.0
+  isBalanced:
+    type: boolean
+    description: Whether the selection fully accounts for the bank transaction, so that nothing remains.

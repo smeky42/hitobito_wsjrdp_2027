@@ -1,0 +1,8 @@
+type: string
+description: Type of fee charged for the transaction.
+enum:
+  - FX_FEE
+  - PAYMENT_FEE
+  - UNKNOWN_DEFAULT_OPEN_API
+default: UNKNOWN_DEFAULT_OPEN_API
+example: FX_FEE

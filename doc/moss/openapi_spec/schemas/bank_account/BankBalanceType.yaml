@@ -1,0 +1,8 @@
+type: string
+description: Whether the balance is a closing balance or another recorded balance.
+enum:
+  - CLOSING
+  - OTHER
+  - UNKNOWN_DEFAULT_OPEN_API
+default: UNKNOWN_DEFAULT_OPEN_API
+example: "CLOSING"

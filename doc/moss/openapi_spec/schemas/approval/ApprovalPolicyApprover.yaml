@@ -1,0 +1,22 @@
+type: object
+description: An approver of a step.
+properties:
+  type:
+    type: string
+    enum: [SMART_ROLE, USER, TEAM, CUSTOM_DIMENSION_MANAGER]
+    description: >-
+      SMART_ROLE is a role resolved per expense, for example the submitter's manager. USER is one user.
+      TEAM is any member of the team. CUSTOM_DIMENSION_MANAGER is the manager of the expense's item of a custom dimension.
+  value:
+    type: string
+    description: >-
+      For SMART_ROLE the role name (ANY_USER, ANY_ADMIN, ANY_INTERNAL_ACCOUNTANT, ANY_EXTERNAL_ACCOUNTANT, TEAM_MANAGER,
+      DEPARTMENT_MANAGER, SUBMITTER_MANAGER, SUBMITTER_MANAGER_MANAGER, COST_CENTRE_MANAGER, COST_CARRIER_MANAGER).
+      For USER and TEAM the id of the user or team. For CUSTOM_DIMENSION_MANAGER the id of the custom dimension.
+  status:
+    type: string
+    enum: [ACTIVE, DISABLED]
+    description: DISABLED means the whole rule is switched off by the system.
+required:
+  - type
+  - value

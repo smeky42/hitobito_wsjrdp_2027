@@ -1,0 +1,16 @@
+type: object
+description: A step of an approval rule.
+properties:
+  thresholdLowerBoundary:
+    type: number
+    description: The step applies to expenses from this amount upwards. 0 means from any amount.
+    example: 5000
+  approverGroups:
+    type: array
+    description: >-
+      The step is complete when every group has one approval. A group is satisfied by any one of its approvers.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalPolicyApproverGroup'
+required:
+  - thresholdLowerBoundary
+  - approverGroups

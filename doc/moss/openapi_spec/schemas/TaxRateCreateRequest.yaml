@@ -1,0 +1,46 @@
+type: object
+description: Request to create a new custom tax rate in the authenticated user's organization.
+properties:
+  externalUserId:
+    type: string
+    description: |
+      External identifier of the actual person/user who initiated this action in the calling system.
+      Required for traceability and compliance reasons.
+    minLength: 1
+    maxLength: 255
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "john.doe@company.com"
+  country:
+    type: string
+    description: |
+      Country code where this tax rate applies (ISO 3166-1 alpha-2).
+      If omitted, defaults to the organisation's registration country.
+    pattern: '^[A-Z]{2}$'
+    example: "DE"
+  name:
+    type: string
+    description: Display name of the tax rate. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "Standard"
+  rate:
+    type: number
+    format: double
+    description: Tax rate percentage applied (e.g. 19 for 19%)
+    minimum: 0
+    example: 19.0
+  code:
+    type: string
+    description: Tax code used in the accounting system. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "000001"
+  reverseCharge:
+    type: boolean
+    description: Whether VAT is accounted for by the recipient under the reverse-charge mechanism. Defaults to false when omitted.
+    default: false
+    example: false
+required: [name, rate, code]

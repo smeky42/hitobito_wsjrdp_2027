@@ -1,0 +1,9 @@
+allOf:
+  - $ref: '../../openapi.yaml#/components/schemas/BaseResponse'
+  - type: object
+    properties:
+      data:
+        type: array
+        description: Recorded balances matching the search filters.
+        items:
+          $ref: '../../openapi.yaml#/components/schemas/BankBalance'

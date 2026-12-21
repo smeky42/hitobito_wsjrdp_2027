@@ -1,7 +1,8 @@
 type: object
 description: |
-  Accounting event summary. The amount is in the original event currency.
-  The optional homeAmount is in the organisation's home currency.
+  Accounting event summary. The amount is in the original event currency, excluding fees.
+  The optional homeAmount is in the organisation's home currency, excluding fees.
+  The optional homeTotalAmount includes payment and FX fees in the organisation's home currency.
   The optional settlementAmount is only populated for bank transaction events.
 properties:
   id:
@@ -39,6 +40,9 @@ properties:
     $ref: '../Money.yaml'
   homeAmount:
     $ref: '../Money.yaml'
+  homeTotalAmount:
+    description: Event amount in the organisation's home currency, including payment and FX fees. Equals homeAmount when there are no fees.
+    $ref: '../Money.yaml'
   settlementAmount:
     $ref: '../Money.yaml'
   createTime:
@@ -53,6 +57,8 @@ properties:
     example: "2026-07-01T10:15:30Z"
   latestAction:
     $ref: './AccountingEventActionSlim.yaml'
+  accountingPeriod:
+    $ref: '../../openapi.yaml#/components/schemas/AccountingPeriod'
   status:
     deprecated: true
     allOf:

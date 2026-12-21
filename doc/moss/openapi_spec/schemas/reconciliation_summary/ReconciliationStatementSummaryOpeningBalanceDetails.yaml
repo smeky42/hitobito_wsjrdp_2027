@@ -1,0 +1,25 @@
+type: object
+required:
+  - provider
+  - date
+  - balanceType
+  - balance
+description: The recorded bank balance used as the basis for the statement opening balance.
+properties:
+  provider:
+    $ref: '../../openapi.yaml#/components/schemas/BankTransactionProvider'
+    description: The provider of the recorded bank balance.
+  date:
+    type: string
+    format: date
+    description: Date of the recorded bank balance.
+    example: "2026-01-01"
+  balanceType:
+    $ref: '../../openapi.yaml#/components/schemas/BankBalanceType'
+    description: Type of the recorded bank balance.
+  balance:
+    $ref: '../../openapi.yaml#/components/schemas/Money'
+    description: The recorded bank balance in the bank account currency.
+    example:
+      amount: "3500.25"
+      currency: "EUR"

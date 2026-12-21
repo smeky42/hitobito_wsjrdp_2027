@@ -4,12 +4,14 @@ properties:
     description: The compliance status to override the document with. \
       - COMPLIANT - the document was marked earlier as non-compliant, but the user claims it's actually compliant \
       - NON_COMPLIANT - the document was marked earlier as compliant, but the user claims it's actually non-compliant \
-      - NON_COMPLIANT_BUT_ACCEPTED - the document was marked earlier as non-compliant, and the user confirms that, but accepts it anyway to proceed
+      - NON_COMPLIANT_BUT_ACCEPTED - the document was marked earlier as non-compliant, and the user confirms that, but accepts it anyway to proceed \
+      - NOT_APPLICABLE - the VAT compliance checks do not apply to the document, for example because VAT on the supply is not due in the country of the entity
     type: string
     enum:
       - COMPLIANT
       - NON_COMPLIANT
       - NON_COMPLIANT_BUT_ACCEPTED
+      - NOT_APPLICABLE
   comment:
     description: An optional comment to explain the override
     type: string

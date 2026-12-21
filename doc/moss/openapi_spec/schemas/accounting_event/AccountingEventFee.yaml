@@ -1,0 +1,12 @@
+type: object
+description: |
+  Payment or FX fee associated with an accounting event.
+  settlementAmount is in the settlement currency in which the fee was charged, before conversion.
+  homeAmount is in the organisation's home currency.
+properties:
+  type:
+    $ref: './AccountingEventFeeType.yaml'
+  settlementAmount:
+    $ref: '../Money.yaml'
+  homeAmount:
+    $ref: '../Money.yaml'

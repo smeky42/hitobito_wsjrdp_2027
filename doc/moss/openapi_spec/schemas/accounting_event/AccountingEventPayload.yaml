@@ -7,6 +7,11 @@ description: |
 properties:
   journalHeader:
     $ref: './AccountingEventJournalHeader.yaml'
+  fees:
+    type: array
+    description: Payment and FX fees associated with the event. May be absent for historical events.
+    items:
+      $ref: './AccountingEventFee.yaml'
   journalLines:
     type: array
     items:

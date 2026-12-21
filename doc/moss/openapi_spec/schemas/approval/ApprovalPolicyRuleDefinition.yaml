@@ -1,0 +1,45 @@
+type: object
+description: A rule of an approval policy. It applies to expenses of the given spend types that match the conditions.
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Unique identifier of the rule.
+  name:
+    type: string
+    description: Display name of the rule.
+    example: "Invoices above 5000"
+  status:
+    type: string
+    enum: [ACTIVE, DISABLED]
+    description: DISABLED means the rule is switched off by the system, for example by a pricing plan limit.
+  spendTypes:
+    type: array
+    description: Spend types the rule applies to.
+    items:
+      type: string
+      enum: [ALL_SPEND, CARD_OR_SUBSCRIPTION, INVOICE, REIMBURSEMENT, CARD_TRANSACTION, PURCHASE_REQUEST, UNKNOWN]
+  conditionGroups:
+    type: array
+    description: >-
+      The rule matches when any one group matches. A group matches when all of its conditions hold.
+      No groups means the rule matches every expense of its spend types.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalRuleConditionGroup'
+  steps:
+    type: array
+    description: Approval steps. Which step applies depends on the expense amount, see thresholdLowerBoundary.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalPolicyStepDefinition'
+  settings:
+    type: array
+    description: Additional behaviour settings of the rule.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalRuleSetting'
+required:
+  - id
+  - name
+  - spendTypes
+  - conditionGroups
+  - steps
+  - settings

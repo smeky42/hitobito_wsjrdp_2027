@@ -1,4 +1,13 @@
 type: object
+required:
+  - bankAccountId
+  - glAccountContinuityId
+  - fromDate
+  - toDate
+  - currency
+  - variance
+  - statementSummary
+  - ledgerSummary
 properties:
   bankAccountId:
     type: string
@@ -31,10 +40,8 @@ properties:
       amount: "20.25"
       currency: "EUR"
   statementSummary:
-    $ref: '../../openapi.yaml#/components/schemas/ReconciliationSummaryBreakdown'
+    $ref: '../../openapi.yaml#/components/schemas/ReconciliationStatementSummaryBreakdown'
     description: Summary breakdown derived from bank statement transactions.
   ledgerSummary:
     $ref: '../../openapi.yaml#/components/schemas/ReconciliationSummaryBreakdown'
     description: Summary breakdown derived from general ledger entries.
-required: [bankAccountId, glAccountContinuityId, fromDate, toDate, currency, variance, statementSummary, ledgerSummary]
-
