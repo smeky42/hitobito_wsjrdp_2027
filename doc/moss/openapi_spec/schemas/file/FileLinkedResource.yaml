@@ -1,0 +1,17 @@
+type: object
+description: >-
+  An expense the file is attached to, restricted to the expense ids given in the search request.
+  The `resourceId` is always one of the requested ids, so callers can attribute files to expenses
+  when searching several expense ids at once. A file attached to a reimbursement line is reported
+  for every requested split id of that line.
+properties:
+  resourceId:
+    type: string
+    format: uuid
+    description: The requested expense id the file is attached to.
+    example: "c3f67167-4927-4c6d-ae90-d4b55b211786"
+  resourceType:
+    type: string
+    description: Type of the resource the file is linked to (e.g. INVOICE, REIMBURSEMENT, CARD_TRANSACTION).
+    example: "REIMBURSEMENT"
+required: [resourceId, resourceType]

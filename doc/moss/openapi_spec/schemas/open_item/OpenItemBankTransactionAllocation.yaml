@@ -15,5 +15,10 @@ properties:
     description: Group identifier shared by bank transactions belonging to the same flow.
   amount:
     $ref: '../../openapi.yaml#/components/schemas/Money'
+  conversionRate:
+    type: number
+    description: Converts `amount` into the open item's currency. Present only for a cross-currency allocation.
+  convertedAmount:
+    $ref: '../../openapi.yaml#/components/schemas/Money'
   status:
     $ref: './OpenItemAllocationStatus.yaml'

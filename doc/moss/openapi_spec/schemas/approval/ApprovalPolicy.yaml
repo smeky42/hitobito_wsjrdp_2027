@@ -1,0 +1,25 @@
+type: object
+description: An active approval policy, made of rules that decide who has to approve which spend.
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Unique identifier of the policy.
+    example: "b8e7c123-4567-89ab-cdef-123456789012"
+  version:
+    type: integer
+    description: Version of the policy, incremented on every published change.
+    example: 3
+  publishedAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: When the policy was published (UTC).
+  rules:
+    type: array
+    description: Rules of the policy. The rule matching an expense decides its approval steps.
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalPolicyRuleDefinition'
+required:
+  - id
+  - rules

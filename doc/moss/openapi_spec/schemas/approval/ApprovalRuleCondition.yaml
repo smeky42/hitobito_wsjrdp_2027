@@ -1,0 +1,44 @@
+type: object
+description: >-
+  A condition of a rule. The type decides which other fields are set: FIXED_DIMENSION uses dimension, value and matchAny;
+  CUSTOM_DIMENSION uses dimensionId, value and matchAny; AMOUNT uses lowerThreshold and upperThreshold;
+  CARD_TYPE uses cardType. Unset fields are omitted.
+properties:
+  type:
+    type: string
+    enum: [FIXED_DIMENSION, CUSTOM_DIMENSION, AMOUNT, CARD_TYPE]
+  status:
+    type: string
+    enum: [ACTIVE, DISABLED]
+    description: DISABLED means the whole rule is switched off by the system.
+  operation:
+    type: string
+    enum: [EQ, NE]
+    description: Equal or not equal. Used by every type except AMOUNT.
+  dimension:
+    type: string
+    enum: [TEAM, DEPARTMENT, COST_CENTER, COST_CARRIER, SUPPLIER, EXPENSE_ACCOUNT, USER, VAT]
+    description: Built-in dimension compared by a FIXED_DIMENSION condition.
+  dimensionId:
+    type: string
+    format: uuid
+    description: Custom dimension compared by a CUSTOM_DIMENSION condition.
+  value:
+    type: string
+    format: uuid
+    description: Id of the dimension item to compare with. Empty when matchAny is true.
+  matchAny:
+    type: boolean
+    description: When true the condition accepts any value of the dimension.
+  lowerThreshold:
+    type: number
+    description: Inclusive lower amount bound of an AMOUNT condition.
+  upperThreshold:
+    type: number
+    description: Upper amount bound of an AMOUNT condition.
+  cardType:
+    type: string
+    enum: [PHYSICAL, VIRTUAL, MERCHANT, SINGLE_USE, PROJECT, UNKNOWN]
+    description: Card type of a CARD_TYPE condition.
+required:
+  - type

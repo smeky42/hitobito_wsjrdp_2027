@@ -1,0 +1,7 @@
+type: string
+description: Status to set on the expense account via create or update.
+enum:
+  - ACTIVE
+  - DEACTIVATED
+  - UNKNOWN_DEFAULT_OPEN_API
+example: ACTIVE

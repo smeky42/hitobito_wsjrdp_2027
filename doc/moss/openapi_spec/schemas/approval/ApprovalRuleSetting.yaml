@@ -1,0 +1,13 @@
+type: object
+description: >-
+  A behaviour setting of a rule. ALREADY_APPROVED decides what happens when the approver already approved an earlier step.
+  SUBMITTER_APPROVER decides what happens when the submitter is an approver.
+properties:
+  type:
+    type: string
+    enum: [ALREADY_APPROVED, SUBMITTER_APPROVER, UNKNOWN]
+  value:
+    type: string
+    enum: [REQUIRE_APPROVAL, SOMEONE_ELSE, AUTO_APPROVE]
+required:
+  - type

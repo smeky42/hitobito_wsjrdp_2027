@@ -1,0 +1,25 @@
+type: object
+required:
+  - filters
+properties:
+  filters:
+    type: object
+    description: Filters for balances belonging to the bank account in the path. All fields are optional.
+    properties:
+      balanceDateFrom:
+        type: string
+        format: date
+        description: Include balances on or after this date.
+        example: "2026-06-01"
+      balanceDateTo:
+        type: string
+        format: date
+        description: Include balances on or before this date.
+        example: "2026-06-30"
+      providers:
+        type: array
+        uniqueItems: true
+        minItems: 1
+        description: Include balances from any of these providers. Omit to include all providers.
+        items:
+          $ref: '../../openapi.yaml#/components/schemas/BankTransactionProvider'

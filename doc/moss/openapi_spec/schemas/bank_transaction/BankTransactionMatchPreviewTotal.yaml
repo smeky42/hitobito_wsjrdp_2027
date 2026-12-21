@@ -1,0 +1,8 @@
+type: object
+required:
+  - totalAmount
+properties:
+  totalAmount:
+    type: number
+    description: Signed total amount, in the preview currency.
+    example: -85.0

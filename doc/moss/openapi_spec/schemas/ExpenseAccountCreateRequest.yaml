@@ -1,0 +1,32 @@
+type: object
+description: Request to create a new expense account (chart of accounts entry) in the authenticated user's organization.
+properties:
+  externalUserId:
+    type: string
+    description: |
+      External identifier of the actual person/user who initiated this action in the calling system.
+      Required for traceability and compliance reasons.
+    minLength: 1
+    maxLength: 255
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "john.doe@company.com"
+  code:
+    type: string
+    description: Account number of the expense account in the accounting system. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "440050"
+  name:
+    type: string
+    description: Name of the expense account in Moss. Cannot be blank or contain leading/trailing whitespace.
+    minLength: 1
+    pattern: '^\S(.*\S)?$'
+    x-pattern-message: 'must not be blank or contain leading/trailing whitespace'
+    example: "Telefon"
+  status:
+    $ref: './ExpenseAccountWriteStatus.yaml'
+    description: ACTIVE or DEACTIVATED. Defaults to ACTIVE when omitted.
+    default: ACTIVE
+required: [code, name]

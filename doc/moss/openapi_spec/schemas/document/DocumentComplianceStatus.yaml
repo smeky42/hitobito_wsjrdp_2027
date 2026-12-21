@@ -7,6 +7,7 @@ description: |
   * `NON_COMPLIANT` - The document is not compliant.
   * `NON_COMPLIANT_BUT_ACCEPTED` - The document is not compliant, but the user has acknowledged and accepted the non-compliance.
   * `CANT_CHECK` - The document cannon be checked due to any errors.
+  * `NOT_APPLICABLE` - The VAT compliance checks do not apply to the document. Set either by the compliance check (see `complianceCheck.failedPreconditions`) or by a user override (see `complianceStatusOverride`).
   * `UNKNOWN_DEFAULT_OPEN_API` - Unknown status value (fallback for future statuses).
 enum:
   - NOT_CHECKED
@@ -16,6 +17,7 @@ enum:
   - NON_COMPLIANT_BUT_ACCEPTED
   - COMPLIANT_USER_OVERRIDDEN
   - CANT_CHECK
+  - NOT_APPLICABLE
   - UNKNOWN_DEFAULT_OPEN_API
 default: UNKNOWN_DEFAULT_OPEN_API
 example: "COMPLIANT"

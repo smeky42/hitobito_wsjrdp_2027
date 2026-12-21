@@ -1,0 +1,29 @@
+type: object
+description: |
+  Early-payment discount tier for a payment term update. The "lines" array on a payment term
+  update request, when provided, entirely replaces the existing set of lines.
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Identifier of an existing line to preserve. Omit when adding a new line.
+    example: "d6e4572f-d6ab-4901-9a7e-0ca7ab6ae537"
+  earlyPaymentDeadlineDays:
+    type: integer
+    minimum: 0
+    description: Deadline in days by which early payment must arrive to get the discount
+    example: 5
+  discountPercentage:
+    type: number
+    format: double
+    minimum: 0
+    maximum: 100
+    description: Percentage deducted from invoice amount for qualifying early payment
+    example: 3.0
+  discountLineNumber:
+    type: integer
+    minimum: 1
+    maximum: 2
+    description: "Index for ordering lines. Lower index = earlier deadline / higher discount; higher index = later deadline / lower discount"
+    example: 1
+required: [earlyPaymentDeadlineDays, discountPercentage, discountLineNumber]

@@ -21,6 +21,10 @@ properties:
     type: string
     description: Account number of the expense account in the accounting system
     example: "440050"
+  aiGuidance:
+    type: string
+    description: Guidance for AI on when to use this expense account
+    example: "Use for mobile and landline phone bills"
   createTime:
     type: string
     format: date-time

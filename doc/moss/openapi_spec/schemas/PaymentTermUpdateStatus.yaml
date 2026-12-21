@@ -1,0 +1,8 @@
+type: string
+description: Status to set on the payment term via update.
+enum:
+  - ACTIVE
+  - DEACTIVATED
+  - UNKNOWN_DEFAULT_OPEN_API
+default: UNKNOWN_DEFAULT_OPEN_API
+example: ACTIVE

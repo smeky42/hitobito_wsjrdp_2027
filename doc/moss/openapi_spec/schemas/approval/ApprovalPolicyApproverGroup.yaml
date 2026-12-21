@@ -1,0 +1,9 @@
+type: object
+description: A group of alternative approvers. One approval from any member satisfies the group.
+properties:
+  approvers:
+    type: array
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/ApprovalPolicyApprover'
+required:
+  - approvers

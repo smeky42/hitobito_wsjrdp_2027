@@ -6,6 +6,7 @@ required:
   - name
   - currency
   - status
+  - source
   - createTime
   - updateTime
 description: |
@@ -75,8 +76,10 @@ properties:
     example: "EUR"
   status:
     $ref: '../../openapi.yaml#/components/schemas/BankAccountV2Status'
+  source:
+    $ref: '../../openapi.yaml#/components/schemas/BankAccountSource'
   earliestClosingBalance:
-    $ref: '../../openapi.yaml#/components/schemas/BankBalance'
+    $ref: '../../openapi.yaml#/components/schemas/BankAccountClosingBalance'
     description: Earliest known closing balance for the bank account, if one has been recorded.
   createTime:
     type: string

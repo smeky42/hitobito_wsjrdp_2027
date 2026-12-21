@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Moss public API
-  version: 1.55.1
+  version: 1.60.1
   license:
     name: Proprietary
     url: https://getmoss.com/public/terms-and-conditions/20260206_INT-en_Nufin_GmbH_Moss_API_Terms_And_Conditions_v1.0.pdf
@@ -349,6 +349,10 @@ components:
       $ref: ./schemas/accounting_event/AccountingEventResponse.yaml
     AccountingEventPayload:
       $ref: ./schemas/accounting_event/AccountingEventPayload.yaml
+    AccountingEventFee:
+      $ref: ./schemas/accounting_event/AccountingEventFee.yaml
+    AccountingEventFeeType:
+      $ref: ./schemas/accounting_event/AccountingEventFeeType.yaml
     AccountingEventJournalHeader:
       $ref: ./schemas/accounting_event/AccountingEventJournalHeader.yaml
     AccountingEventExchangeRate:
@@ -837,14 +841,30 @@ components:
       $ref: ./schemas/PaymentTermResponse.yaml
     PaymentTermsResponse:
       $ref: ./schemas/PaymentTermsResponse.yaml
+    PaymentTermUpdateRequest:
+      $ref: ./schemas/PaymentTermUpdateRequest.yaml
+    PaymentTermUpdateRequestLine:
+      $ref: ./schemas/PaymentTermUpdateRequestLine.yaml
+    PaymentTermUpdateStatus:
+      $ref: ./schemas/PaymentTermUpdateStatus.yaml
+    PaymentTermCreateRequest:
+      $ref: ./schemas/PaymentTermCreateRequest.yaml
+    PaymentTermCreateRequestLine:
+      $ref: ./schemas/PaymentTermCreateRequestLine.yaml
     ExpenseAccount:
       $ref: ./schemas/ExpenseAccount.yaml
     ExpenseAccountStatus:
       $ref: ./schemas/ExpenseAccountStatus.yaml
+    ExpenseAccountWriteStatus:
+      $ref: ./schemas/ExpenseAccountWriteStatus.yaml
     ExpenseAccountResponse:
       $ref: ./schemas/ExpenseAccountResponse.yaml
     ExpenseAccountsResponse:
       $ref: ./schemas/ExpenseAccountsResponse.yaml
+    ExpenseAccountCreateRequest:
+      $ref: ./schemas/ExpenseAccountCreateRequest.yaml
+    ExpenseAccountUpdateRequest:
+      $ref: ./schemas/ExpenseAccountUpdateRequest.yaml
     Dimension:
       $ref: ./schemas/Dimension.yaml
     DimensionStatus:
@@ -879,6 +899,10 @@ components:
       $ref: ./schemas/TaxRateResponse.yaml
     TaxRatesResponse:
       $ref: ./schemas/TaxRatesResponse.yaml
+    TaxRateCreateRequest:
+      $ref: ./schemas/TaxRateCreateRequest.yaml
+    TaxRateUpdateRequest:
+      $ref: ./schemas/TaxRateUpdateRequest.yaml
     UserStatus:
       $ref: ./schemas/UserStatus.yaml
     UserRole:
@@ -1102,9 +1126,17 @@ components:
       $ref: ./schemas/bank_account/BankAccountIdentifierScheme.yaml
     BankAccountV2Status:
       $ref: ./schemas/bank_account/BankAccountV2Status.yaml
+    BankAccountSource:
+      $ref: ./schemas/bank_account/BankAccountSource.yaml
     BankAccountV2:
       $ref: ./schemas/bank_account/BankAccountV2.yaml
-    BankBalance:
+    BankAccountBalanceSearchRequest:
+      $ref: ./schemas/bank_account/BankAccountBalanceSearchRequest.yaml
+    BankAccountBalancesResponse:
+      $ref: ./schemas/bank_account/BankAccountBalancesResponse.yaml
+    BankBalanceType:
+      $ref: ./schemas/bank_account/BankBalanceType.yaml
+    BankAccountClosingBalance:
       type: object
       description: Closing balance of the bank account on a specific date.
       required:
@@ -1126,6 +1158,48 @@ components:
           amount: '10000.50'
           currency: EUR
         date: '2024-01-01'
+    BankBalance:
+      type: object
+      description: A recorded balance for a bank account.
+      required:
+        - id
+        - organisationId
+        - bankAccountId
+        - balanceType
+        - provider
+        - balance
+        - balanceDate
+        - createTime
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier of the balance record.
+        organisationId:
+          type: string
+          format: uuid
+          description: Organisation that owns the bank account.
+        bankAccountId:
+          type: string
+          format: uuid
+          description: UUID of the bank account associated with the balance.
+        balanceType:
+          $ref: '#/components/schemas/BankBalanceType'
+        provider:
+          $ref: '#/components/schemas/BankTransactionProvider'
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Balance amount and currency.
+        balanceDate:
+          type: string
+          format: date
+          description: Date to which the balance applies.
+          example: '2026-06-15'
+        createTime:
+          type: string
+          format: date-time
+          description: Time when the balance record was created.
+          example: '2026-06-15T12:01:02Z'
     BankAccountsV2Response:
       $ref: ./schemas/bank_account/BankAccountsV2Response.yaml
     BankAccountCreateRequest:
@@ -1196,6 +1270,16 @@ components:
       $ref: ./schemas/open_item/OpenItemMatchReason.yaml
     BankTransactionMatchCandidatesResponse:
       $ref: ./schemas/bank_transaction/BankTransactionMatchCandidatesResponse.yaml
+    BankTransactionMatchPreviewAllocation:
+      $ref: ./schemas/bank_transaction/BankTransactionMatchPreviewAllocation.yaml
+    BankTransactionMatchPreviewRequest:
+      $ref: ./schemas/bank_transaction/BankTransactionMatchPreviewRequest.yaml
+    BankTransactionMatchPreviewTotal:
+      $ref: ./schemas/bank_transaction/BankTransactionMatchPreviewTotal.yaml
+    BankTransactionMatchPreview:
+      $ref: ./schemas/bank_transaction/BankTransactionMatchPreview.yaml
+    BankTransactionMatchPreviewResponse:
+      $ref: ./schemas/bank_transaction/BankTransactionMatchPreviewResponse.yaml
     ReconciliationBankTransaction:
       $ref: ./schemas/reconciliation_bank_transaction/ReconciliationBankTransaction.yaml
     ReconciliationBankTransactionsResponse:
@@ -1238,6 +1322,10 @@ components:
       $ref: ./schemas/reconciliation_summary/ReconciliationSummaryResponse.yaml
     ReconciliationSummaryRequest:
       $ref: ./schemas/reconciliation_summary/ReconciliationSummaryRequest.yaml
+    ReconciliationStatementSummaryBreakdown:
+      $ref: ./schemas/reconciliation_summary/ReconciliationStatementSummaryBreakdown.yaml
+    ReconciliationStatementSummaryOpeningBalanceDetails:
+      $ref: ./schemas/reconciliation_summary/ReconciliationStatementSummaryOpeningBalanceDetails.yaml
     GeneralLedgerAccount:
       $ref: ./schemas/general_ledger_account/GeneralLedgerAccount.yaml
     GeneralLedgerAccountsResponse:
@@ -1246,22 +1334,10 @@ components:
       $ref: ./schemas/general_ledger_account/GeneralLedgerAccountResponse.yaml
     GeneralLedgerAccountsSearchRequest:
       $ref: ./schemas/general_ledger_account/GeneralLedgerAccountsSearchRequest.yaml
-    LedgerSyncType:
-      $ref: ./schemas/accounting_ledger_sync/LedgerSyncType.yaml
-    LedgerSyncStatus:
-      $ref: ./schemas/accounting_ledger_sync/LedgerSyncStatus.yaml
-    LedgerTypeSyncInfo:
-      $ref: ./schemas/accounting_ledger_sync/LedgerTypeSyncInfo.yaml
-    LedgerSyncInfo:
-      $ref: ./schemas/accounting_ledger_sync/LedgerSyncInfo.yaml
-    LedgerSyncInfoResponse:
-      $ref: ./schemas/accounting_ledger_sync/LedgerSyncInfoResponse.yaml
-    LedgerSyncParameters:
-      $ref: ./schemas/accounting_ledger_sync/LedgerSyncParameters.yaml
-    ScheduleLedgerSyncRequest:
-      $ref: ./schemas/accounting_ledger_sync/ScheduleLedgerSyncRequest.yaml
     File:
       $ref: ./schemas/file/File.yaml
+    FileLinkedResource:
+      $ref: ./schemas/file/FileLinkedResource.yaml
     FileSearchRequest:
       $ref: ./schemas/file/FileSearchRequest.yaml
     FileSearchResponse:
@@ -2242,6 +2318,11 @@ components:
           description: Present only when overallStatus is COMPLETED__NOT_COMPLIANT or FAILED__CHECK_FAILED.
           allOf:
             - $ref: '#/components/schemas/DocumentComplianceCheckNarrative'
+        failedPreconditions:
+          type: array
+          description: The preconditions for running the compliance checks that the document does not meet. Each entry explains why the checks do not apply. Present only when overallStatus is COMPLETED__NOT_APPLICABLE.
+          items:
+            $ref: '#/components/schemas/DocumentComplianceCheckFailedPrecondition'
         updatedBy:
           $ref: '#/components/schemas/DocumentActor'
     DocumentComplianceCheckValidationType:
@@ -2261,6 +2342,7 @@ components:
         - IN_PROGRESS: Verification is in progress.
         - COMPLETED__COMPLIANT: All checks are COMPLIANT or NOT_APPLICABLE.
         - COMPLETED__NOT_COMPLIANT: One or more checks are NOT_COMPLIANT.
+        - COMPLETED__NOT_APPLICABLE: One or more preconditions are not met (see failedPreconditions), so the checks do not apply.
         - FAILED__CHECK_FAILED: No checks are NOT_COMPLIANT, but one or more are CHECK_FAILED.
         - FAILED__GENERIC_ERROR: Compliance check failed.
       enum:
@@ -2268,11 +2350,34 @@ components:
         - IN_PROGRESS
         - COMPLETED__COMPLIANT
         - COMPLETED__NOT_COMPLIANT
+        - COMPLETED__NOT_APPLICABLE
         - FAILED__CHECK_FAILED
         - FAILED__GENERIC_ERROR
         - UNKNOWN_DEFAULT_OPEN_API
       default: UNKNOWN_DEFAULT_OPEN_API
       example: COMPLETED__COMPLIANT
+    DocumentComplianceCheckFailedPrecondition:
+      type: object
+      description: A precondition for running the compliance checks that the document does not meet.
+      required:
+        - preconditionType
+      properties:
+        preconditionType:
+          $ref: '#/components/schemas/DocumentComplianceCheckPreconditionType'
+    DocumentComplianceCheckPreconditionType:
+      type: string
+      description: |
+        A condition that must hold for the compliance checks to apply to a document.
+        - SUPPLY_TAXABLE_IN_ENTITY_COUNTRY: VAT on the supply is due in the country of the entity (not met, for example, for a taxi ride in New York).
+        - INVOICE_REQUIRED: The supply requires a VAT invoice (not met for VAT-exempt supplies with no invoice requirement).
+        - DOCUMENT_TYPE_SUPPORTED: The document type is covered by the compliance checks (not met, for example, for credit notes).
+      enum:
+        - SUPPLY_TAXABLE_IN_ENTITY_COUNTRY
+        - INVOICE_REQUIRED
+        - DOCUMENT_TYPE_SUPPORTED
+        - UNKNOWN_DEFAULT_OPEN_API
+      default: UNKNOWN_DEFAULT_OPEN_API
+      example: SUPPLY_TAXABLE_IN_ENTITY_COUNTRY
     DocumentComplianceCheckIndividualResult:
       type: object
       description: Result of a single compliance check.
@@ -2808,6 +2913,24 @@ components:
       $ref: ./schemas/approval/PendingApprovalOption.yaml
     PendingApprovalSlot:
       $ref: ./schemas/approval/PendingApprovalSlot.yaml
+    ApprovalPoliciesResponse:
+      $ref: ./schemas/approval/ApprovalPoliciesResponse.yaml
+    ApprovalPolicy:
+      $ref: ./schemas/approval/ApprovalPolicy.yaml
+    ApprovalPolicyRuleDefinition:
+      $ref: ./schemas/approval/ApprovalPolicyRuleDefinition.yaml
+    ApprovalRuleConditionGroup:
+      $ref: ./schemas/approval/ApprovalRuleConditionGroup.yaml
+    ApprovalRuleCondition:
+      $ref: ./schemas/approval/ApprovalRuleCondition.yaml
+    ApprovalPolicyStepDefinition:
+      $ref: ./schemas/approval/ApprovalPolicyStepDefinition.yaml
+    ApprovalPolicyApproverGroup:
+      $ref: ./schemas/approval/ApprovalPolicyApproverGroup.yaml
+    ApprovalPolicyApprover:
+      $ref: ./schemas/approval/ApprovalPolicyApprover.yaml
+    ApprovalRuleSetting:
+      $ref: ./schemas/approval/ApprovalRuleSetting.yaml
   headers:
     X-RateLimit-Limit:
       description: Maximum number of requests allowed in the current rate limit window for the used scope.
@@ -3222,6 +3345,102 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+    patch:
+      tags:
+        - Expense Accounts
+      operationId: updateExpenseAccount
+      summary: Update expense account
+      description: |
+        Partially updates an existing expense account within the authenticated user's organization.
+        Only the fields provided in the request body are changed; omitted fields keep their current value.
+        Use status DEACTIVATED to archive an account or ACTIVE to reactivate it.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: expenseAccountId
+          in: path
+          description: UUID of the expense account to update
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: 837574c8-e813-4bb3-b31e-c7358758c29c
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseAccountUpdateRequest'
+      responses:
+        '200':
+          description: Expense account updated successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid expense account ID format, validation errors, or an empty update request)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Expense account not found in organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Account number already used by another expense account (`ERR_EXPENSE_ACCOUNT_ALREADY_EXISTS`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /v1/expense-accounts:
     get:
       tags:
@@ -3338,6 +3557,90 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    post:
+      tags:
+        - Expense Accounts
+      operationId: createExpenseAccount
+      summary: Create expense account
+      description: Creates a new expense account (chart of accounts entry) within the authenticated user's organization.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseAccountCreateRequest'
+      responses:
+        '201':
+          description: Expense account created successfully
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URI of the created expense account
+              example: /v1/expense-accounts/837574c8-e813-4bb3-b31e-c7358758c29c
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid data format or validation errors)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Account number already exists (`ERR_EXPENSE_ACCOUNT_ALREADY_EXISTS`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
           content:
             application/json:
               schema:
@@ -4647,6 +4950,101 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+    patch:
+      tags:
+        - Payment Terms
+      operationId: updatePaymentTerm
+      summary: Update payment term
+      description: |
+        Partially updates an existing payment term within the authenticated user's organization.
+        Only the fields provided in the request body are changed; omitted fields keep their current value.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: paymentTermId
+          in: path
+          description: UUID of the payment term to update
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: f68cb07b-151f-4a6d-908d-c752a3af3da0
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentTermUpdateRequest'
+      responses:
+        '200':
+          description: Payment term updated successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid payment term ID format, validation errors, or an empty update request)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Payment term not found in organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Payment term conflicts with its current state in the accounting system (`ERR_PAYMENT_TERM_CONFLICT`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /v1/payment-terms:
     get:
       tags:
@@ -4772,6 +5170,92 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
           $ref: '#/components/responses/GatewayTimeout'
+    post:
+      tags:
+        - Payment Terms
+      operationId: createPaymentTerm
+      summary: Create payment term
+      description: |
+        Creates a new payment term within the authenticated user's organization.
+        The payment term is always created with status ACTIVE.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentTermCreateRequest'
+      responses:
+        '201':
+          description: Payment term created successfully
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URI of the created payment term
+              example: /v1/payment-terms/f68cb07b-151f-4a6d-908d-c752a3af3da0
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid data format or validation errors)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Payment term conflicts with its current state in the accounting system (`ERR_PAYMENT_TERM_CONFLICT`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
   /v1/tax-rates/{taxRateId}:
     get:
       tags:
@@ -4833,6 +5317,102 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Tax rate not found in organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    patch:
+      tags:
+        - Tax Rates
+      operationId: updateTaxRate
+      summary: Update tax rate
+      description: |
+        Partially updates an existing tax rate within the authenticated user's organization.
+        Only the fields provided in the request body are changed; omitted fields keep their current value.
+        country and type cannot be changed after creation.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: taxRateId
+          in: path
+          description: UUID of the tax rate to update
+          required: true
+          schema:
+            type: string
+            format: uuid
+            example: e852fc73-1f4b-4ce7-937f-ac5ee2231ddc
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxRateUpdateRequest'
+      responses:
+        '200':
+          description: Tax rate updated successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid tax rate ID format, validation errors, or an empty update request)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Tax rate not found in organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Tax rate conflicts with its current state in the accounting system (`ERR_TAX_RATE_CONFLICT`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
           content:
             application/json:
               schema:
@@ -4966,6 +5546,90 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    post:
+      tags:
+        - Tax Rates
+      operationId: createTaxRate
+      summary: Create tax rate
+      description: Creates a new custom tax rate within the authenticated user's organization.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: moss-trace-id
+          in: header
+          description: Request tracing identifier
+          required: false
+          schema:
+            type: string
+            example: 026cb8891f2f1bc257f6876ce4878a3f
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxRateCreateRequest'
+      responses:
+        '201':
+          description: Tax rate created successfully
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URI of the created tax rate
+              example: /v1/tax-rates/e852fc73-1f4b-4ce7-937f-ac5ee2231ddc
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/X-RateLimit-Limit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/X-RateLimit-Remaining'
+            X-RateLimit-Reset:
+              $ref: '#/components/headers/X-RateLimit-Reset'
+            X-RateLimit-Scope:
+              $ref: '#/components/headers/X-RateLimit-Scope'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BaseResponse'
+        '400':
+          description: Bad request (e.g., invalid data format or validation errors)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (e.g., user has no organizations, insufficient scope privileges)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            Conflict:
+            * Tax rate conflicts with its current state in the accounting system (`ERR_TAX_RATE_CONFLICT`)
+            * Resource is managed by an active accounting integration (`ERR_MANAGED_RESOURCE_IMMUTABLE`)
           content:
             application/json:
               schema:

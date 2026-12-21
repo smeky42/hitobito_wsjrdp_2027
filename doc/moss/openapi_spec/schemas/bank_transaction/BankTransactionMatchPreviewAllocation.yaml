@@ -1,0 +1,19 @@
+type: object
+required:
+  - openItemId
+properties:
+  openItemId:
+    type: string
+    format: uuid
+    description: ID of the open item to include in the preview.
+    example: "123e4567-e89b-12d3-a456-426614174000"
+  amount:
+    type: string
+    format: decimal
+    description: >
+      Exact amount to allocate to this open item, in the bank transaction's original currency. Must not be
+      negative and must not exceed the open item's available amount. When omitted, the full available amount is
+      used, i.e. the open item's outstanding amount plus any amount already allocated to it from this bank
+      transaction. This differs from `/open-items/match`, which leaves already matched open items untouched and
+      fills new open items without an `amount` only from what is left of the bank transaction, oldest first.
+    example: "120.50"

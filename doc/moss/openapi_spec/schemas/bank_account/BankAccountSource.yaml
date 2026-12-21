@@ -1,0 +1,9 @@
+type: string
+description: Source from which the bank account was added.
+enum:
+  - MOSS
+  - MANUAL
+  - OPEN_BANKING
+  - UNKNOWN_DEFAULT_OPEN_API
+default: UNKNOWN_DEFAULT_OPEN_API
+example: "MANUAL"

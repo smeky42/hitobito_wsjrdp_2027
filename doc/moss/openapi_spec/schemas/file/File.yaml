@@ -29,4 +29,11 @@ properties:
     format: date-time
     description: Creation timestamp (ISO-8601)
     example: "2025-08-25T09:57:31.194Z"
+  linkedResources:
+    type: array
+    items:
+      $ref: '../../openapi.yaml#/components/schemas/FileLinkedResource'
+    description: >-
+      Only returned by the file search. The requested expense ids this file is attached to.
+      Empty when none of the requested ids matched directly.
 required: [id, organisationId, name, originalName, size, createTime]

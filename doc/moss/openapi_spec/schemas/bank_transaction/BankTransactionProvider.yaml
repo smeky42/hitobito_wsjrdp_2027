@@ -5,15 +5,17 @@ enum:
   - YAPILY
   - EBICS
   - CSV
+  - MANUAL
   - UNKNOWN_DEFAULT_OPEN_API
 example: "MOSS"
 description: |
-  The source of the bank transaction.
+  The source of a bank transaction or recorded bank balance.
   
   **Types:**
   - `MOSS`: Transactions made using Moss accounts.
-  - `FIN_API`: Bank transaction imported from Open Banking API.
-  - `YAPILY`: Bank transaction imported from Yapily.
-  - `EBICS`: Bank transaction imported from EBICS.
-  - `CSV`: Bank transaction uploaded via CSV.
+  - `FIN_API`: Bank transaction or balance imported from Open Banking API.
+  - `YAPILY`: Bank transaction or balance imported from Yapily.
+  - `EBICS`: Bank transaction or balance imported from EBICS.
+  - `CSV`: Bank transaction or balance uploaded via CSV.
+  - `MANUAL`: Bank transaction or balance added manually.
   - `UNKNOWN_DEFAULT_OPEN_API`: Unknown type value (fallback for future types)
