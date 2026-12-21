@@ -19,9 +19,8 @@ describe Fin::LedgerAccountsFilterSchema do
 
   # Invented numbers and names. Six-digit numbers starting with 1-9 are
   # Personenkonten and barred from this table by a CHECK constraint.
-  def account(number, name: nil, short_name: nil, account_kind: "EXPENSE", moss_status: nil)
-    WsjrdpLedgerAccount.create!(number: number, name: name, short_name: short_name,
-      account_kind: account_kind, moss_status: moss_status, visibility: "visible")
+  def account(number, name: nil, short_name: nil, account_kind: "EXPENSE")
+    WsjrdpLedgerAccount.create!(number: number, name: name, short_name: short_name, account_kind: account_kind)
   end
 
   # The Konto is a BANK account, so signed_base_amount is +amount for "D" and
@@ -123,36 +122,11 @@ describe Fin::LedgerAccountsFilterSchema do
     end
   end
 
-  # The user decision behind the ENUM: Moss knows an account as active or
-  # deactivated, and one it does not know at all (NULL) counts as INAKTIV -- in
-  # the filter exactly as in the cell and the sort.
-  describe "the Moss status" do
-    before do
-      account("1210", moss_status: "active")
-      account("1220", moss_status: "deactivated")
-      account("1230", moss_status: nil)
-    end
-
-    it "counts a NULL status as deactivated" do
-      expect(numbers([[["moss_status", "in", "deactivated"]]])).to eq(%w[1220 1230])
-      expect(numbers([[["moss_status", "in", "active"]]])).to eq(%w[1210])
-    end
-
-    it "negates over the same COALESCE, so no row falls through the gap" do
-      expect(numbers([[["moss_status", "not_in", "active"]]])).to eq(%w[1220 1230])
-    end
-
-    it "offers exactly the three options, labelled aktiv, inaktiv and gelöscht" do
-      options = schema.find(:moss_status).options.pairs
-      expect(options).to eq([["active", "aktiv"], ["deactivated", "inaktiv"], ["deleted", "gelöscht"]])
-    end
-  end
-
   describe "the catalog and the wire form" do
     it "offers the filterable attributes with their short keys" do
-      expect(schema.attributes.keys).to eq(%i[name account_kind moss_status])
-      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q ak ms])
-      expect(schema.catalog[:attributes].pluck(:key)).to eq(%i[name account_kind moss_status])
+      expect(schema.attributes.keys).to eq(%i[name account_kind status owner_moss_status])
+      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q ak st oms])
+      expect(schema.catalog[:attributes].pluck(:key)).to eq(%i[name account_kind status owner_moss_status])
     end
 
     it "round-trips a Kontoart condition through the short-key wire form" do

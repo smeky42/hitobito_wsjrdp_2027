@@ -468,8 +468,8 @@ appends regular columns to the block, keyed by their **column name** (raw
 semantics: the technical name, not the label). `exclude:` leaves keys of the
 source out — compared verbatim against its keys — for entries a regular field
 already shows or that are pure noise; it does not touch the `also:` columns.
-`fin_source_columns(record, "moss")` lists a record's own columns of one
-source system (`moss_uuid`, `default_moss_team_uuid`, …) for `also:`.
+`fin_source_columns(record, "datev")` lists a record's own columns of one
+source system (`datev_short_name`, `datev_nummer_fremdsystem`, …) for `also:`.
 A record without a jsonb column of a source passes `nil` as the source; the
 block then lists its `also:` columns only.
 
@@ -584,16 +584,16 @@ The Kreditoren detail is the worked example of all five:
 = fin_detail(account, ctx) do |d|
   - d.header back: personal_accounts_path, back_label: "Zurück zu Kreditoren",
       label: "Kreditor #{account.number}", title: account.name
-  - d.attrs :name, :short_name, :aliases, :moss_status
-  - d.attrs :moss_account_holder_name, :iban, :bic, :moss_vat_id,
-      :moss_default_payment_method, :address,
-      iban: {blank: :unset}, bic: {blank: :unset}
-  - d.attrs :moss_default_ledger_account_number, :moss_default_cost_center_number,
-      :moss_default_sphere_number, :moss_default_team_name, blank: :unset
-  - d.attrs :description, :comment, :represented_person
+  - d.attrs :name, :short_name, :aliases, :status
+  - d.attrs :description, :comment
+  - if account.owner
+    - d.attrs :moss_owner, :moss_owner_status, :moss_iban, :moss_bic, :moss_address,
+        :moss_default_cost_center, :moss_uuid, title: "Moss",
+        moss_iban: {blank: :unset}, moss_bic: {blank: :unset}, moss_default_cost_center: {blank: :unset}
+  - d.attrs :represented_person
   - d.raw_data do
-    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten"
-    - d.raw_entries :other_moss_columns, title: "Moss Rohdaten"
+    - d.raw_entries :other_datev_columns, title: "DATEV Rohdaten",
+        also: fin_source_columns(account, "datev")
   - d.bookings supplier_bookings(account.number),
       show_all_path: bookings_filter_path([[["any_account", "in", account.number]]]),
       all_label: "In Buchungen-Ansicht öffnen"

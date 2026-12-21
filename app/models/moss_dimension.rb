@@ -7,9 +7,7 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# A dimension in Moss (API /v1/dimensions). Its items have no table of their
-# own: the cost center items are WsjrdpCostCenter rows, the cost carrier items
-# WsjrdpSphere rows, each linked by `moss_uuid`. `items_table` names that table.
+# A dimension in Moss (API /v1/dimensions) with its items.
 class MossDimension < ActiveRecord::Base
   include MossSyncedRecord
 
@@ -17,26 +15,27 @@ class MossDimension < ActiveRecord::Base
   COST_CENTER_UUID = "00000000-0000-0000-0000-000000000001"
   COST_CARRIER_UUID = "00000000-0000-0000-0000-000000000002"
 
-  ITEM_MODELS = {
-    "wsjrdp_cost_centers" => "WsjrdpCostCenter",
-    "wsjrdp_spheres" => "WsjrdpSphere"
-  }.freeze
-
-  # The table of a dimension's items, by dimension.
-  ITEMS_TABLES = {COST_CENTER_UUID => "wsjrdp_cost_centers", COST_CARRIER_UUID => "wsjrdp_spheres"}.freeze
-
   STATUS_ACTIVE = "ACTIVE"
   STATUS_DELETED = "DELETED"
 
+  # The models whose numbers the items of a dimension may own.
+  NUMBER_MODELS = %w[WsjrdpCostCenter WsjrdpSphere].freeze
+
   validates :moss_dimension_uuid, presence: true, uniqueness: true
-  validates :items_table, inclusion: {in: ITEM_MODELS.keys}, allow_nil: true
+  validates :number_model, inclusion: {in: NUMBER_MODELS}, uniqueness: true, allow_nil: true
 
-  scope :active, -> { where(status: STATUS_ACTIVE) }
+  alias_attribute :status, :moss_status
 
-  # The dimension's items, or nil when Hitobito keeps none.
-  def items
-    ITEM_MODELS[items_table]&.constantize&.all
-  end
+  # rubocop:disable Rails/HasManyOrHasOneDependent -- references may dangle
+  has_many :items, class_name: "MossDimensionItem",
+    primary_key: :moss_dimension_uuid, foreign_key: :moss_dimension_uuid, inverse_of: :dimension
+  # rubocop:enable Rails/HasManyOrHasOneDependent
+
+  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
+
+  def self.for_number_model(model) = find_by(number_model: model.name)
+
+  def number_model_class = (number_model.constantize if NUMBER_MODELS.include?(number_model))
 
   def to_s = name.presence || moss_dimension_uuid
 end

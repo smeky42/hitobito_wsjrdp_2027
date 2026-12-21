@@ -32,17 +32,23 @@ module Fin::CostCentersHelper
     end
   end
 
-  # The Moss status in words, as every other finance view spells it.
-  def fin_format_wsjrdp_cost_center_moss_status(cost_center)
-    moss_status_cell(cost_center.moss_status)
+  # The manager of the Moss item that owns the number: a link to the person,
+  # with the new-tab companion icon of the finance rows, else the name Moss
+  # gives.
+  def fin_format_wsjrdp_cost_center_manager(cost_center)
+    item = cost_center.owner or return
+    item.manager ? assoc_link_with_newtab(item.manager) : item.manager_name
   end
 
-  # The person responsible for the cost center: a link to them, with the new-tab
-  # companion icon of the finance rows. `manager_name` beside it is the name the
-  # master data carries as text, whether or not it resolves to a person here.
-  def fin_format_wsjrdp_cost_center_manager(cost_center)
-    person = cost_center.manager
-    person && assoc_link_with_newtab(person)
+  # The person search for the manager of the owner item. An emptied name
+  # removes the manager.
+  def fin_cost_center_manager_input(f, _row)
+    manager = f.object.owner&.manager
+    safe_join([hidden_field_tag("#{f.object_name}[manager_person_id]", manager&.id, id: "#{f.object_name}_manager_person_id"),
+      text_field_tag(:manager_name, manager&.to_s, id: "#{f.object_name}_manager_name",
+        class: "form-control form-control-sm", placeholder: t("global.search.placeholder_person"),
+        data: {provide: "entity", id_field: "#{f.object_name}_manager_person_id",
+               no_results_message: t("global.no_list_entries"), url: query_people_path})])
   end
 
   # The total budget somebody set by hand for the whole period.
@@ -57,10 +63,6 @@ module Fin::CostCentersHelper
 
   def fin_format_wsjrdp_cost_center_is_unit_cost_center(cost_center)
     fin_unit_cost_center_label(cost_center.is_unit_cost_center)
-  end
-
-  def fin_format_wsjrdp_cost_center_visibility(cost_center)
-    fin_account_visibility_label(cost_center.visibility)
   end
 
   # The views of the Kostenstellen list (WsjrdpCostCenter::VIEWS): the label of

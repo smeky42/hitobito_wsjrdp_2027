@@ -109,7 +109,8 @@ module Fin::BookkeepingHelper
       "name" => ->(a) { a.name.presence || bookkeeping_muted_dash },
       "short_name" => ->(a) { a.short_name.presence || bookkeeping_muted_dash },
       "account_kind" => ->(a) { account_kind_label(a.account_kind).presence || bookkeeping_muted_dash },
-      "moss_status" => ->(a) { moss_status_cell(a.moss_status) },
+      "status" => ->(a) { fin_number_status_cell(a.status) },
+      "owner_moss_status" => ->(a) { fin_owner_moss_status_cell(a.owner_moss_status) },
       "is_unit_budget" => ->(a) { account_unit_budget_label(a.is_unit_budget) },
       "booking_sum" => ->(a) { bookkeeping_sum_cell(a.booking_sum) },
       "booking_count" => ->(a) { a.booking_count })
@@ -123,7 +124,8 @@ module Fin::BookkeepingHelper
       "number" => ->(c) { c.number },
       "name" => ->(c) { c.name.presence || bookkeeping_muted_dash },
       "short_name" => ->(c) { c.short_name.presence || bookkeeping_muted_dash },
-      "moss_status" => ->(c) { moss_status_cell(c.moss_status) },
+      "status" => ->(c) { fin_number_status_cell(c.status) },
+      "owner_moss_status" => ->(c) { fin_owner_moss_status_cell(c.owner_moss_status) },
       "is_unit_cost_center" => ->(c) { fin_unit_cost_center_label(c.is_unit_cost_center) },
       "booking_sum" => ->(c) { bookkeeping_sum_cell(c.booking_sum) },
       "booking_count" => ->(c) { c.booking_count })
@@ -136,7 +138,8 @@ module Fin::BookkeepingHelper
     summary_columns(Fin::BookkeepingSummaryColumns::PERSONAL_ACCOUNTS,
       "number" => ->(a) { a.number },
       "name" => ->(a) { a.name.presence || bookkeeping_muted_dash },
-      "moss_status" => ->(a) { moss_status_cell(a.moss_status) },
+      "status" => ->(a) { fin_number_status_cell(a.status) },
+      "owner_moss_status" => ->(a) { fin_owner_moss_status_cell(a.owner_moss_status) },
       "is_unit_budget" => ->(a) { account_unit_budget_label(a.is_unit_budget) },
       "booking_balance" => ->(a) { bookkeeping_sum_cell(a.booking_balance) },
       "booking_count" => ->(a) { a.booking_count })
@@ -153,36 +156,52 @@ module Fin::BookkeepingHelper
       "is_finalized" => ->(b) { b.is_finalized ? "ja" : "nein" })
   end
 
-  # THE "Moss Status" cell of the three summary tables (Sachkonten,
-  # Kostenstellen and Kreditoren): the word alone, tinted -- a muted green for
-  # aktiv, the muted grey for inaktiv. Colour is never the only cue; the word
-  # says the same thing. The colours live in shared/wsjrdp/_moss_status_styles,
-  # which every page showing such a cell renders.
-  def moss_status_cell(status)
-    variant = moss_status_active?(status) ? "active" : "inactive"
-    content_tag(:span, moss_status_label(status), class: "moss-status moss-status-#{variant}")
-  end
-
-  # The values a summary list knows -- aktiv, inaktiv and gelöscht -- where a
-  # record Moss does not know at all (moss_status NULL) counts as inaktiv, exactly like
-  # the COALESCE the filter attribute and the column's sort use.
-  # (fin_status_label stays for the places that show the raw Moss status of any
-  # record, e.g. the detail formatters of Fin::CostCentersHelper and
-  # Fin::PersonalAccountsHelper.)
-  def moss_status_label(status)
-    key = if moss_status_active?(status) then "active"
-    elsif status == WsjrdpCostCenter::STATUS_DELETED then "deleted"
-    else
-      "deactivated"
+  # The status of a number: its icon, tinted, the word as tooltip and for
+  # screen readers (shared/wsjrdp/_number_status_styles).
+  def fin_number_status_cell(status)
+    label = Fin::NumberStatuses.label(status)
+    content_tag(:span, class: "number-status #{Fin::NumberStatuses.css_class(status)}", title: label) do
+      safe_join([content_tag(:i, "", class: Fin::NumberStatuses.icon(status), "aria-hidden": "true"),
+        content_tag(:span, label, class: "visually-hidden")])
     end
-    I18n.t("fin.moss_status.#{key}")
   end
 
-  # The bookkeeping models spell the Moss states
-  # identically, so one comparison serves both pages.
-  def moss_status_active?(status)
-    status == WsjrdpCostCenter::STATUS_ACTIVE
+  def fin_owner_moss_status_cell(status)
+    status.present? ? fin_moss_status_label(status) : bookkeeping_muted_dash
   end
+
+  # DELETED orange, as Moss shows deleted records.
+  def fin_moss_status_label(status)
+    label = Fin::MossOrganisationFilter.status_label(status)
+    (status == Wsjrdp::Sync::NumberLinks::DELETED) ? content_tag(:span, label, class: "moss-status-deleted") : label
+  end
+
+  # The status and the Moss owner on the detail of a number.
+  %w[wsjrdp_cost_center wsjrdp_ledger_account wsjrdp_personal_account].each do |model|
+    define_method(:"fin_format_#{model}_status") do |record|
+      safe_join([fin_number_status_cell(record.status), Fin::NumberStatuses.label(record.status)], " ")
+    end
+    define_method(:"fin_format_#{model}_moss_owner") { |record| record.owner&.to_s }
+    define_method(:"fin_format_#{model}_moss_owner_status") { |record| fin_moss_owner_status(record.owner) }
+  end
+
+  def fin_moss_owner_status(owner)
+    return if owner.nil?
+    return {value: fin_moss_status_label(owner.moss_status), help: "nicht mehr in Moss"} if owner.removed_from_moss?
+
+    fin_moss_status_label(owner.moss_status)
+  end
+
+  # The choices of a number's status on its edit page.
+  def fin_number_status_options(record) = fin_number_statuses(record).map { |status| [Fin::NumberStatuses.label(status), status] }
+
+  def fin_number_status_editable?(record) = can?(:update, record) && fin_number_statuses(record).many?
+
+  def fin_number_statuses(record) = Fin::NumberStatuses.choosable(record.status, manage: can?(:admin_finance, record))
+
+  def fin_number_status_help = "Nur „Aktiv“ steht in Auswahllisten. Ein Abgleich mit Moss setzt den Status neu, " \
+    "wenn sich der Moss-Status des Besitzers ändert; eine gebuchte Nummer bleibt dabei aktiv. " \
+    "Löschen und Wiederherstellen nur mit Verwaltungsrecht."
 
   # --- Unit-Budget on an ACCOUNT ---------------------------------------------
 
@@ -198,19 +217,6 @@ module Fin::BookkeepingHelper
   def fin_account_description_help = "Für alle sichtbar, die dieses Konto sehen."
 
   def fin_account_comment_help = "Nur sichtbar für Personen mit Finanz-Schreibrechten."
-
-  FIN_ACCOUNT_VISIBILITIES = {"auto" => "automatisch", "visible" => "immer anzeigen",
-                              "hidden" => "ausblenden"}.freeze
-
-  def fin_account_visibility_label(value) = FIN_ACCOUNT_VISIBILITIES.fetch(value.to_s, value)
-
-  def fin_account_visibility_options = FIN_ACCOUNT_VISIBILITIES.map { |value, label| [label, value] }
-
-  def fin_account_visibility_help(record, auto_rule, editing)
-    if editing then "Bei „automatisch“: #{auto_rule}"
-    elsif record.visibility == "auto" then auto_rule.upcase_first
-    end
-  end
 
   # The aliases of a Sachkonto or Kreditor, each with the other accounts it
   # names as well.

@@ -125,9 +125,8 @@ cost-center flags go with the column, and a group's `cost_center_numbers` entry
 is master data a human may have set as well — there is no way to tell the two
 apart afterwards, so it stays.
 
-Sachkonten and Personenkonten use **disjoint** number ranges (the
-`chk_ledger_account_number_not_personal_account` and
-`chk_personal_account_number_six_digits` constraints enforce it), so one union
+Sachkonten and Personenkonten use **disjoint** number ranges (the models
+enforce it: a personal-account number is one digit longer), so one union
 of the two tables is an unambiguous `number -> flag` lookup, and a `LEFT JOIN`
 over it can never multiply a booking row.
 

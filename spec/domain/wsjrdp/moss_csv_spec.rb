@@ -103,16 +103,24 @@ describe Wsjrdp::MossCsv do
     end
   end
 
-  it "reads the supplier export" do
+  it "reads the supplier export and keeps its columns without a field" do
     result = read("Supplier Name,Supplier Number,IBAN,Status,Type,Account Holder Name,Verifier\n" \
       "Verein,700043,,ACTIVE,COMPANY,Verein e.V.,\n")
 
     aggregate_failures do
       expect(result.kind).to eq(:moss_suppliers)
-      expect(result.rows).to eq([{"name" => "Verein", "number" => "700043", "type" => "COMPANY",
-                                  "account_holder_name" => "Verein e.V.", "verifier" => ""}])
-      expect(result.ignored_columns).to eq(%w[IBAN Status])
+      expect(result.rows).to eq([{"name" => "Verein", "number" => "700043", "iban" => "", "status" => "ACTIVE",
+                                  "type" => "COMPANY", "account_holder_name" => "Verein e.V.",
+                                  "other_columns" => {"Verifier" => ""}}])
+      expect(result.ignored_columns).to eq([])
     end
+  end
+
+  it "tells the cost center, cost carrier and expense account exports apart" do
+    kinds = ["Cost Center Number,Cost Center Name,Status,Manager", "Cost Carrier Number,Cost Carrier Name,Status,Manager",
+      "Name,Expense Account - Number,Category,Status"].map { |header| read("#{header}\n1,2,3,4\n").kind }
+
+    expect(kinds).to eq(%i[moss_cost_centers moss_cost_carriers moss_expense_accounts])
   end
 
   it "gives an unknown file no kind and no rows, but counts its rows" do

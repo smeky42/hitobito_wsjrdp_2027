@@ -27,6 +27,10 @@ module Wsjrdp::Sync
 
     def self.label = I18n.t("fin.sync.parts.#{key}._label")
 
+    # The advisory locks writing takes: the part's own, and that of every
+    # other part writing the same rows.
+    def self.lock_keys = [key]
+
     attr_reader :context
 
     def initialize(context)
@@ -52,8 +56,7 @@ module Wsjrdp::Sync
     def warning(code, items = {}, **values) = notice(Plan::WARNING, code, items, **values)
 
     def notice(level, code, items, **values)
-      Plan::Warning.new(level: level, code: code, items: items.sort.to_h,
-        message: I18n.t("fin.sync.notices.#{code}", count: items.size, **values))
+      Plan::Warning.new(level: level, code: code, items: items.sort.to_h, values: values.stringify_keys)
     end
   end
 end

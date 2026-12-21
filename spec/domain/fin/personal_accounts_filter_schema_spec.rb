@@ -11,17 +11,17 @@ require "spec_helper"
 
 # The Kreditoren filter schema (Fin::PersonalAccountsFilterSchema) compiled
 # against the REAL relation it is bound to
-# (WsjrdpPersonalAccount.with_booking_summary): the two aggregate columns, the
-# COALESCEd Moss status and the text search over both name columns. The generic
+# (WsjrdpPersonalAccount.with_booking_summary): the two aggregate columns
+# and the text search over both name columns. The generic
 # engine is covered standalone in spec/domain/wsjrdp/filtering_engine_spec.rb.
 describe Fin::PersonalAccountsFilterSchema do
   let(:schema) { described_class.bound }
 
   # Numbers are invented (the table's CHECK constraints want six digits, a
   # creditor starting 7-9).
-  def account(number, name: nil, short_name: nil, moss_status: "active")
+  def account(number, name: nil, short_name: nil, status: "active")
     WsjrdpPersonalAccount.create!(number: number, name: name, short_name: short_name,
-      account_kind: "CREDITOR", moss_status: moss_status)
+      account_kind: "CREDITOR", status: status)
   end
 
   # One booking whose KONTO is the creditor, so its leg is +amount for "D" and
@@ -111,36 +111,11 @@ describe Fin::PersonalAccountsFilterSchema do
     end
   end
 
-  # The user decision behind the ENUM: Moss knows an account as active or
-  # deactivated, and an account it does not know at all (NULL) counts as
-  # INAKTIV -- in the filter exactly as in the cell and the sort.
-  describe "the Moss status" do
-    before do
-      account("700201", moss_status: "active")
-      account("700202", moss_status: "deactivated")
-      account("700203", moss_status: nil)
-    end
-
-    it "counts a NULL status as deactivated" do
-      expect(numbers([[["moss_status", "in", "deactivated"]]])).to eq(%w[700202 700203])
-      expect(numbers([[["moss_status", "in", "active"]]])).to eq(%w[700201])
-    end
-
-    it "negates over the same COALESCE, so no row falls through the gap" do
-      expect(numbers([[["moss_status", "not_in", "active"]]])).to eq(%w[700202 700203])
-    end
-
-    it "offers exactly the three options, labelled aktiv, inaktiv and gelöscht" do
-      options = schema.find(:moss_status).options.pairs
-      expect(options).to eq([["active", "aktiv"], ["deactivated", "inaktiv"], ["deleted", "gelöscht"]])
-    end
-  end
-
   describe "the catalog and the wire form" do
     it "offers the filterable attributes with their short keys" do
       expect(schema.catalog[:attributes].pluck(:key))
-        .to eq(%i[name booking_balance_abs booking_balance booking_count moss_status])
-      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q bba bb bc ms])
+        .to eq(%i[name booking_balance_abs booking_balance booking_count status owner_moss_status])
+      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q bba bb bc st oms])
     end
 
     # The two Saldo attributes are ONE picker entry with a sign toggle; |Saldo|
@@ -188,9 +163,9 @@ describe Fin::PersonalAccountsFilterSchema do
     end
 
     it "parses a host-pinned tree strictly and compiles it onto the relation" do
-      account("700301", moss_status: "active")
-      account("700302", moss_status: "deactivated")
-      query = described_class.parse_fixed!([[["moss_status", "in", "active"]]], schema: schema)
+      account("700301", status: "active")
+      account("700302", status: "deactivated")
+      query = described_class.parse_fixed!([[["status", "in", "active"]]], schema: schema)
       scope = described_class.compile(query, schema: schema, relation: WsjrdpPersonalAccount.all)
       expect(scope.pluck(:number)).to eq(%w[700301])
     end
@@ -198,7 +173,7 @@ describe Fin::PersonalAccountsFilterSchema do
     it "raises for an unknown attribute and for an operator the attribute lacks" do
       expect { described_class.parse_fixed!([[["typo", "in", "x"]]], schema: schema) }
         .to raise_error(ArgumentError, /unknown attribute "typo"/)
-      expect { described_class.parse_fixed!([[["moss_status", "gt", 1]]], schema: schema) }
+      expect { described_class.parse_fixed!([[["status", "gt", 1]]], schema: schema) }
         .to raise_error(ArgumentError, /does not offer operator "gt"/)
     end
   end

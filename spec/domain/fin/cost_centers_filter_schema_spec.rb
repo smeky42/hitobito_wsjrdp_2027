@@ -11,7 +11,7 @@ require "spec_helper"
 
 # The Kostenstellen filter schema (Fin::CostCentersFilterSchema) compiled against
 # the REAL relation it is bound to (WsjrdpCostCenter.with_booking_summary): the
-# two aggregate columns, the COALESCEd Moss status, the text search over both
+# two aggregate columns, the status and the owner's Moss status, the text search over both
 # name columns and the catalog-less `number` the page's hidden fixed slot uses.
 # The generic engine is covered standalone in
 # spec/domain/wsjrdp/filtering_engine_spec.rb.
@@ -19,9 +19,8 @@ describe Fin::CostCentersFilterSchema do
   let(:schema) { described_class.bound }
 
   # Numbers and names are invented; cost-center numbers may contain letters.
-  def cost_center(number, name: nil, short_name: nil, moss_status: "active")
-    WsjrdpCostCenter.create!(number: number, name: name, short_name: short_name,
-      moss_status: moss_status)
+  def cost_center(number, name: nil, short_name: nil, status: "active", moss_uuid: nil)
+    WsjrdpCostCenter.create!(number: number, name: name, short_name: short_name, status: status, moss_uuid: moss_uuid)
   end
 
   # The Konto is a BANK account, so signed_base_amount is +amount for "D" and
@@ -113,28 +112,20 @@ describe Fin::CostCentersFilterSchema do
     end
   end
 
-  # The user decision behind the ENUM: Moss knows a cost center as active or
-  # deactivated, and one it does not know at all (NULL) counts as INAKTIV -- in
-  # the filter exactly as in the cell and the sort.
-  describe "the Moss status" do
-    before do
-      cost_center("K510", moss_status: "active")
-      cost_center("K520", moss_status: "deactivated")
-      cost_center("K530", moss_status: nil)
-    end
+  describe "the status" do
+    it "filters on the row's status and on the Moss status of its owner" do
+      uuid = SecureRandom.uuid
+      MossDimensionItem.create!(moss_dimension_item_uuid: uuid, moss_dimension_uuid: MossDimension::COST_CENTER_UUID,
+        code: "K510", moss_status: "DEACTIVATED")
+      cost_center("K510", status: "active", moss_uuid: uuid)
+      cost_center("K520", status: "deleted")
 
-    it "counts a NULL status as deactivated" do
-      expect(numbers([[["moss_status", "in", "deactivated"]]])).to eq(%w[K520 K530])
-      expect(numbers([[["moss_status", "in", "active"]]])).to eq(%w[K510])
-    end
-
-    it "negates over the same COALESCE, so no row falls through the gap" do
-      expect(numbers([[["moss_status", "not_in", "active"]]])).to eq(%w[K520 K530])
-    end
-
-    it "offers exactly the three options, labelled aktiv, inaktiv and gelöscht" do
-      options = schema.find(:moss_status).options.pairs
-      expect(options).to eq([["active", "aktiv"], ["deactivated", "inaktiv"], ["deleted", "gelöscht"]])
+      aggregate_failures do
+        expect(numbers([[["status", "in", "active"]]])).to eq(%w[K510])
+        expect(numbers([[["status", "not_in", "active"]]])).to eq(%w[K520])
+        expect(numbers([[["owner_moss_status", "in", "DEACTIVATED"]]])).to eq(%w[K510])
+        expect(numbers([[["owner_moss_status", "blank"]]])).to eq(%w[K520])
+      end
     end
   end
 
@@ -148,7 +139,7 @@ describe Fin::CostCentersFilterSchema do
     end
 
     it "stays out of the picker while remaining compilable" do
-      expect(schema.catalog[:attributes].pluck(:key)).to eq(%i[name moss_status booking_count])
+      expect(schema.catalog[:attributes].pluck(:key)).to eq(%i[name status owner_moss_status booking_count])
       expect(schema.find(:number)).to be_present
     end
 
@@ -165,8 +156,8 @@ describe Fin::CostCentersFilterSchema do
 
   describe "the catalog and the wire form" do
     it "offers the filterable attributes with their short keys" do
-      expect(schema.attributes.keys).to eq(%i[name moss_status booking_count number])
-      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q ms bc nr])
+      expect(schema.attributes.keys).to eq(%i[name status owner_moss_status booking_count number])
+      expect(schema.attributes.values.map(&:short_key)).to eq(%i[q st oms bc nr])
     end
 
     it "round-trips the ≠ 0 preset condition through the short-key wire form" do
@@ -180,7 +171,7 @@ describe Fin::CostCentersFilterSchema do
     it "raises for an unknown attribute and for an operator the attribute lacks" do
       expect { described_class.parse_fixed!([[["typo", "in", "x"]]], schema: schema) }
         .to raise_error(ArgumentError, /unknown attribute "typo"/)
-      expect { described_class.parse_fixed!([[["moss_status", "gt", 1]]], schema: schema) }
+      expect { described_class.parse_fixed!([[["status", "gt", 1]]], schema: schema) }
         .to raise_error(ArgumentError, /does not offer operator "gt"/)
     end
   end

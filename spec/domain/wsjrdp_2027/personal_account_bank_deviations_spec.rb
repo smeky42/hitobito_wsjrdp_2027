@@ -15,14 +15,16 @@ describe Wsjrdp2027::PersonalAccountBankDeviations do
       sepa_address: "Hauptstraße 3, 55595 Burgsponheim")
   end
 
+  # An account owned by a Moss supplier with these bank details.
   def account(**attrs)
-    WsjrdpPersonalAccount.new(moss_account_holder_name: "Joerg Hediard", iban: "DE02120300000000202051",
-      bic: "BYLADEMMXXX", street: "Hauptstraße 3", post_code: "55595", city: "Burgsponheim", **attrs)
+    WsjrdpPersonalAccount.new(owner: MossSupplier.new(moss_supplier_uuid: SecureRandom.uuid, moss_status: "ACTIVE",
+      account_holder_name: "Joerg Hediard", iban: "DE02120300000000202051", bic: "BYLADEMMXXX",
+      street: "Hauptstraße 3", post_code: "55595", city: "Burgsponheim", **attrs))
   end
 
   it "ignores spacing, punctuation, transliteration, a BIC's branch XXX and fields the person leaves empty" do
     aggregate_failures do
-      expect(described_class.of(account(moss_account_holder_name: "Joerg, Hediard"), person)).to eq({})
+      expect(described_class.of(account(account_holder_name: "Joerg, Hediard"), person)).to eq({})
       expect(described_class.of(account(bic: nil), Person.new(sepa_iban: "DE02120300000000202051"))).to eq({})
     end
   end
@@ -40,7 +42,7 @@ describe Wsjrdp2027::PersonalAccountBankDeviations do
   end
 
   it "names each differing field with the person's value, a missing one included" do
-    deviations = described_class.of(account(iban: "DE89370400440532013000", moss_account_holder_name: nil), person)
+    deviations = described_class.of(account(iban: "DE89370400440532013000", account_holder_name: nil), person)
 
     expect(deviations).to eq(iban: "DE02120300000000202051", account_holder: "Jörg Hédiard")
   end
@@ -57,12 +59,14 @@ describe Wsjrdp2027::PersonalAccountBankDeviations do
     end
   end
 
-  it "names no differences of an account deleted in Moss, but of a deactivated one" do
+  it "names no differences without a usable supplier, but for a deactivated one" do
     other_iban = "DE89370400440532013000"
 
     aggregate_failures do
-      expect(described_class.for_refund(account(iban: other_iban, moss_status: "deleted"), person)).to eq({})
-      expect(described_class.for_refund(account(iban: other_iban, moss_status: "deactivated"), person)).to have_key(:iban)
+      expect(described_class.for_refund(account(iban: other_iban, moss_status: "DELETED"), person)).to eq({})
+      expect(described_class.for_refund(account(iban: other_iban, moss_removed_at: Time.current), person)).to eq({})
+      expect(described_class.for_refund(WsjrdpPersonalAccount.new(iban: other_iban), person)).to eq({})
+      expect(described_class.for_refund(account(iban: other_iban, moss_status: "DEACTIVATED"), person)).to have_key(:iban)
     end
   end
 end

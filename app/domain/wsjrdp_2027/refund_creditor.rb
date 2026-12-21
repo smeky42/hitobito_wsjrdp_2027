@@ -92,15 +92,15 @@ module Wsjrdp2027
 
     # Where a creditor, as the last sync brought it, differs from what it
     # should be: {field => what it should be}. Either cost center will do.
-    # None for an account deleted in Moss.
+    # None without a usable Moss supplier.
     def deviations(account)
-      return {} if account.deleted?
+      supplier = account.usable_supplier or return({})
 
-      actual = {iban: account.iban, bic: account.bic, account_holder: account.moss_account_holder_name,
-                ledger_account: account.moss_default_ledger_account_number,
-                cost_center: account.moss_default_cost_center_number, sphere: account.moss_default_sphere_number,
-                team: account.moss_default_team_name, street_and_number: account.street, zip_code: account.post_code,
-                town: account.city}
+      actual = {iban: supplier.iban, bic: supplier.bic, account_holder: supplier.account_holder_name,
+                ledger_account: supplier.default_ledger_account_number,
+                cost_center: supplier.default_cost_center_number, sphere: supplier.default_sphere_number,
+                team: supplier.default_team_name, street_and_number: supplier.street, zip_code: supplier.post_code,
+                town: supplier.city}
       wanted = expected
       wanted.reject do |field, value|
         allowed = (field == :cost_center) ? [cost_center, cost_center_alternative] : [value]

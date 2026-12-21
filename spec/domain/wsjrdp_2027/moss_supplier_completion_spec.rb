@@ -58,10 +58,22 @@ describe Wsjrdp2027::MossSupplierCompletion do
 
     result = complete
 
-    expect(result.account).to have_attributes(number: "700154", represented_person_id: person.id)
+    expect(result.account).to have_attributes(number: "700154", represented_person_id: person.id,
+      moss_uuid: supplier_id, status: "active", account_kind: "CREDITOR")
+    expect(MossSupplier.find_by(moss_supplier_uuid: supplier_id)).to have_attributes(code: "700154", moss_status: "ACTIVE")
     expect(row.reload.refund_account).to eq(result.account)
     expect(record.content).to include("outcome" => "created", "account_number" => "700154", "completed_by" => "button")
     expect(record).not_to be_open
+  end
+
+  it "moves the number from a deleted supplier with the same code to the one it read" do
+    stub_supplier("700154")
+    deleted = MossSupplier.create!(moss_supplier_uuid: SecureRandom.uuid, code: "700154", moss_status: "DELETED")
+    account = WsjrdpPersonalAccount.create!(number: "700154", name: "TN #{person.id}", account_kind: "CREDITOR",
+      moss_uuid: deleted.moss_supplier_uuid, status: "deleted")
+
+    expect(complete.account).to eq(account)
+    expect(account.reload).to have_attributes(moss_uuid: supplier_id, status: "active")
   end
 
   it "links a personal account the sync brought in, without asking Moss, and leaves a sent deregistration alone" do
@@ -90,12 +102,15 @@ describe Wsjrdp2027::MossSupplierCompletion do
   describe "a supplier Moss replaced by a copy under another id" do
     before { record }
 
-    def named_account(number, iban: nil, **attrs)
-      WsjrdpPersonalAccount.create!(number: number, name: "TN #{person.id}", iban: iban,
-        moss_status: WsjrdpPersonalAccount::STATUS_ACTIVE, **attrs)
+    # An account whose number an active supplier of that name owns, created
+    # in Moss at `created`.
+    def named_account(number, iban: nil, created: Time.current, **attrs)
+      supplier = MossSupplier.create!(moss_supplier_uuid: SecureRandom.uuid, code: number, name: "TN #{person.id}",
+        moss_status: "ACTIVE", iban: iban, moss_created_at: created)
+      WsjrdpPersonalAccount.create!(number: number, name: "TN #{person.id}", moss_uuid: supplier.moss_supplier_uuid, **attrs)
     end
 
-    it "takes the one active account of that name with the IBAN sent, never one linked to another person" do
+    it "takes the one active supplier of that name with the IBAN sent, never one linked to another person" do
       named_account("700160", iban: "DE89370400440532013000")
       named_account("700159", iban: iban, represented_person_id: people(:yp_a_2).id)
       copy = named_account("700161", iban: iban)
@@ -109,13 +124,13 @@ describe Wsjrdp2027::MossSupplierCompletion do
       end
     end
 
-    it "takes the only active account of that name whatever its IBAN" do
+    it "takes the only active supplier of that name whatever its IBAN" do
       copy = named_account("700161", iban: "DE89370400440532013000")
       expect(complete(read: false).account).to eq(copy)
     end
 
-    it "skips an account that existed before the attempt started" do
-      named_account("700161").update_columns(created_at: 1.day.ago)
+    it "skips a supplier Moss created before the attempt started" do
+      named_account("700161", created: 1.day.ago)
 
       expect(complete(read: false).outcome).to eq("waiting")
     end
@@ -138,16 +153,19 @@ describe Wsjrdp2027::MossSupplierCompletion do
     end
   end
 
-  it "leaves the attempt untouched when a person page finds only an inactive personal account" do
-    WsjrdpPersonalAccount.create!(number: "700161", name: "TN #{person.id}", represented_person_id: person.id)
+  it "leaves the attempt untouched when a person page finds only an active number whose supplier Moss deleted" do
+    gone = MossSupplier.create!(moss_supplier_uuid: SecureRandom.uuid, code: "700161", moss_status: "DELETED")
+    WsjrdpPersonalAccount.create!(number: "700161", name: "TN #{person.id}", represented_person_id: person.id,
+      account_kind: "CREDITOR", moss_uuid: gone.moss_supplier_uuid)
     record
 
     expect { described_class.complete_open(person, actor: actor) }.not_to(change { record.content })
   end
 
-  it "ends the attempt when a person page finds an active personal account linked by hand" do
+  it "ends the attempt when a person page finds a payable personal account linked by hand" do
+    owner = MossSupplier.create!(moss_supplier_uuid: SecureRandom.uuid, code: "700162", moss_status: "ACTIVE")
     account = WsjrdpPersonalAccount.create!(number: "700162", name: "TN #{person.id}", represented_person_id: person.id,
-      moss_status: WsjrdpPersonalAccount::STATUS_ACTIVE)
+      account_kind: "CREDITOR", moss_uuid: owner.moss_supplier_uuid)
     record
 
     described_class.complete_open(person, actor: actor)

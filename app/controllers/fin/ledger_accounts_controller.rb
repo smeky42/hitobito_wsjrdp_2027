@@ -19,6 +19,7 @@
 # its own, is not a row of this list.
 class Fin::LedgerAccountsController < Fin::FinController
   include Fin::BookkeepingSummaries
+  include Fin::NumberStatusChange
 
   before_action :authorize_action
 
@@ -30,16 +31,15 @@ class Fin::LedgerAccountsController < Fin::FinController
   # The Sachkonten list and the bookings table inside an account's detail. The
   # list declares its own policy, filter included.
   #
-  # No "Schnellauswahl" presets: which accounts of the chart are worth showing
-  # at all is what #visible_ledger_accounts already decides, so the filter above
-  # the list is entirely the user's.
+  # The quick filter on the status shows the active accounts by default.
   SUMMARY_POLICY = wsjrdp_expandable_table_policy prefix: "",
     columns: Fin::BookkeepingSummaryColumns::LEDGER_ACCOUNTS.codec,
     # No sort by default: the rows arrive in their natural order, by number.
     sort: {hidden: [["number", "asc"]]},
     cols: {default: Fin::BookkeepingSummaryColumns::LEDGER_ACCOUNTS.default_keys},
     per_page: {default: Fin::BookkeepingSummaries::SUMMARY_DEFAULT_PER},
-    filter: {policy: :remember, schema: Fin::LedgerAccountsFilterSchema},
+    filter: {policy: :remember, schema: Fin::LedgerAccountsFilterSchema,
+             fixed_groups: [Fin::NumberStatuses::STATUS_GROUP]},
     pane: {default: 1}
   ITEM_BOOKINGS_POLICY = wsjrdp_expandable_table_policy(**Fin::BookkeepingSummaries
     .item_bookings_policy_options(row_param: :number, nested: true))
@@ -96,7 +96,7 @@ class Fin::LedgerAccountsController < Fin::FinController
   def update
     @account = WsjrdpLedgerAccount.find_by!(number: params[:number])
     authorize!(:update, @account)
-    if @account.update(account_params)
+    if @account.update(authorize_status_change!(@account, account_params))
       redirect_to ledger_account_path(@account.number),
         notice: "Sachkonto #{@account.number} aktualisiert."
     else
@@ -120,7 +120,7 @@ class Fin::LedgerAccountsController < Fin::FinController
   # The fields of a Sachkonto Hitobito owns. Everything else on the record comes
   # from the DATEV or the Moss export and is rewritten by the next import.
   def account_params
-    params.require(:wsjrdp_ledger_account).permit(:is_unit_budget, :visibility, :description, :comment, aliases: [])
+    params.require(:wsjrdp_ledger_account).permit(:is_unit_budget, :status, :description, :comment, aliases: [])
   end
 
   def detail_format_context
@@ -140,20 +140,11 @@ class Fin::LedgerAccountsController < Fin::FinController
       summary_table_state.filter.scope(visible_ledger_accounts)
   end
 
-  # The accounts the Sachkonten overview shows, with their two-sided booking
-  # totals. Hitobito-own visibility (column wsjrdp_ledger_accounts.visibility;
-  # NOT the Moss status): shown when `visible`, or `auto` AND (Moss active OR the
-  # account is booked -- which the summary's own booking_count answers). `hidden`
-  # never shows. Personal accounts (creditors) live in their own overview.
-  #
-  # It is a decision of the LIST, not of the record: an account it leaves out
-  # still has its detail page.
+  # The accounts of the Sachkonten list with their two-sided booking totals,
+  # without the personal accounts. An account the list leaves out still has
+  # its detail page.
   def visible_ledger_accounts
-    WsjrdpLedgerAccount.with_booking_summary
-      .where.not(account_kind: PERSONAL_ACCOUNT_KINDS)
-      .where("visibility = 'visible' OR (visibility = 'auto' AND " \
-             "(moss_status = :active OR booking_count > 0))",
-        active: WsjrdpLedgerAccount::STATUS_ACTIVE)
+    WsjrdpLedgerAccount.with_booking_summary.where.not(account_kind: PERSONAL_ACCOUNT_KINDS)
   end
 
   # Account detail lists show every booking that touches the account -- on

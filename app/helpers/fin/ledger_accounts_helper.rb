@@ -22,11 +22,6 @@ module Fin::LedgerAccountsHelper
     account_kind_label(account.account_kind)
   end
 
-  # The Moss status in words, as every other finance view spells it.
-  def fin_format_wsjrdp_ledger_account_moss_status(account)
-    moss_status_cell(account.moss_status)
-  end
-
   # Whether a booking on this account belongs to a unit's budget. The column is
   # NOT NULL, so the field always says ja or nein -- what the two accounts of a
   # BOOKING then make of it is DatevBooking's three-step rule.
@@ -36,7 +31,5 @@ module Fin::LedgerAccountsHelper
 
   def fin_format_wsjrdp_ledger_account_aliases(account) = fin_account_aliases_value(account)
 
-  def fin_format_wsjrdp_ledger_account_visibility(account)
-    fin_account_visibility_label(account.visibility)
-  end
+  def fin_format_wsjrdp_ledger_account_moss_category(account) = account.owner&.category
 end

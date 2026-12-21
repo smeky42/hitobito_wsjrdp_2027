@@ -5,11 +5,12 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 
--# The creditor linked to the person, as the last sync brought it, each value
+-# The creditor linked to the person, its Moss supplier as the last sync brought it, each value
 -# marked where it differs from what the refund creditor should be.
 -#
 -# Locals: account (WsjrdpPersonalAccount)
 - deviations = @refund_creditor.deviations(account)
+- supplier = account.usable_supplier
 = refund_creditor_deviation_warning(account, deviations)
 %p
   = link_to @refund_creditor.moss_suppliers_url, target: "_blank", rel: "noopener", title: "In neuem Tab öffnen" do
@@ -18,19 +19,19 @@
 = render_attrs_list do
   = labeled("Nummer, Name") do
     = moss_supplier_number_and_name(account.number, account.name)
-  - {ledger_account: account.moss_default_ledger_account_number, cost_center: account.moss_default_cost_center_number,
-     sphere: account.moss_default_sphere_number, team: account.moss_default_team_name, iban: account.iban,
-     bic: account.bic, account_holder: account.moss_account_holder_name,
-     payment_method: account.moss_default_payment_method}.each do |field, value|
+  - {ledger_account: supplier&.default_ledger_account_number, cost_center: supplier&.default_cost_center_number,
+     sphere: supplier&.default_sphere_number, team: supplier&.default_team_name, iban: supplier&.iban,
+     bic: supplier&.bic, account_holder: supplier&.account_holder_name,
+     payment_method: supplier&.default_payment_method}.each do |field, value|
     = labeled(t("people.refund_creditor.#{field}")) do
       = refund_creditor_value(field, value)
       = refund_creditor_deviation(deviations, field)
       - if %i[account_holder iban bic].include?(field)
         = wsjrdp_copy_icon(deviations[field] || value)
   = labeled("Adresse") do
-    - address = [account.street, [account.post_code, account.city].compact_blank.join(" "), account.country].compact_blank.join(", ")
+    - address = supplier ? [supplier.street, [supplier.post_code, supplier.city].compact_blank.join(" "), supplier.country].compact_blank.join(", ") : ""
     = address.presence || moss_supplier_unknown
     = wsjrdp_copy_icon(address)
     = Wsjrdp2027::PersonalAccountBankDeviations::ADDRESS_FIELDS.lazy.filter_map { |field| refund_creditor_deviation(deviations, field) }.first
   = labeled("Zuletzt in Moss geändert") do
-    = account.moss_updated_at ? l(account.moss_updated_at, format: :short) : moss_supplier_unknown
+    = supplier&.moss_updated_at ? l(supplier.moss_updated_at, format: :short) : moss_supplier_unknown

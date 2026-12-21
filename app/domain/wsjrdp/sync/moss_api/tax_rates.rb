@@ -20,7 +20,7 @@ module Wsjrdp::Sync::MossApi
     def attributes(record)
       {moss_tax_rate_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
        tax_type: record["type"], country: record["country"], name: text(record["name"]), rate: record["rate"],
-       code: text(record["code"]), reverse_charge: record["reverseCharge"], status: record["status"],
+       code: text(record["code"]), reverse_charge: record["reverseCharge"], moss_status: record["status"],
        moss_created_at: instant(record["createTime"]), moss_updated_at: instant(record["updateTime"])}
     end
 

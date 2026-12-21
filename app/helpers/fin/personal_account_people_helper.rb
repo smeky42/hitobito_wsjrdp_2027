@@ -24,7 +24,7 @@ module Fin::PersonalAccountPeopleHelper
       "match" => ->(row) { personal_account_iban_match(row) },
       "account" => ->(row) { link_to(row.account.number, personal_account_page_path(row.account)) },
       "name" => ->(row) { row.account.name },
-      "iban" => ->(row) { row.account.iban },
+      "iban" => ->(row) { row.account.bank_details&.iban },
       "bank" => ->(row) { personal_account_bank_deviations(row) },
       "person" => ->(row) { personal_account_person(row.person) },
       "status" => ->(row) { fin_person_status(row.person) },

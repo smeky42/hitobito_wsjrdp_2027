@@ -54,8 +54,9 @@ module Wsjrdp2027
 
     def self.field_group(row) = ADDRESS_ROWS.include?(row) ? "address" : row.to_s
 
-    # The columns a value may be taken from: not an account deleted in Moss.
-    def choice_sources = account.deleted? ? columns - ["personal_account"] : columns
+    # The columns a value may be taken from: not an account without a usable
+    # Moss supplier.
+    def choice_sources = account.usable_supplier? ? columns : columns - ["personal_account"]
 
     # The fields in which those sources differ, so one has to be chosen.
     def choice_fields
@@ -131,7 +132,7 @@ module Wsjrdp2027
 
     def personal_account_sepa
       parts = rows("personal_account")
-      code = SepaAccount::COUNTRIES[account.country.to_s.downcase]
+      code = SepaAccount::COUNTRIES[account.bank_details&.country.to_s.downcase]
       country = (code unless code.nil? || code == "DE" || parts.values_at(*ADDRESS_ROWS).all?(&:blank?))
       address = [parts[:street_and_number], [parts[:zip_code], parts[:town]].compact_blank.join(" "), country]
       DeregistrationSnapshot::Sepa.new(sepa_name: parts[:account_holder], sepa_iban: parts[:iban],

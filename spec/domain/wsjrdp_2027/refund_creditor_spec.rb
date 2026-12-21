@@ -177,21 +177,24 @@ describe Wsjrdp2027::RefundCreditor do
   end
 
   it "names where a synced creditor differs from what it should be, either cost center being fine" do
-    account = WsjrdpPersonalAccount.new(iban: "DE02120300000000202051", moss_account_holder_name: "Jemand Anderes",
-      moss_default_ledger_account_number: "41030", moss_default_cost_center_number: "8000",
-      moss_default_sphere_number: "3", moss_default_team_name: "Finance", street: "Musterweg 1a", post_code: "12345",
-      city: "Musterstadt")
+    supplier = MossSupplier.new(moss_status: "ACTIVE", iban: "DE02120300000000202051",
+      account_holder_name: "Jemand Anderes", street: "Musterweg 1a", post_code: "12345", city: "Musterstadt",
+      default_expense_account: MossExpenseAccount.new(ledger_account: WsjrdpLedgerAccount.new(number: "41030")),
+      default_cost_center: MossDimensionItem.new(cost_center: WsjrdpCostCenter.new(number: "8000")),
+      default_cost_carrier: MossDimensionItem.new(sphere: WsjrdpSphere.new(number: "3")),
+      default_team: MossTeam.new(name: "Finance"))
+    account = WsjrdpPersonalAccount.new(owner: supplier)
 
     aggregate_failures do
       expect(creditor.deviations(account)).to eq(account_holder: "Kim Alex Muster-Beispiel")
-      account.moss_status = "deleted"
+      supplier.moss_status = "DELETED"
       expect(creditor.deviations(account)).to eq({})
     end
   end
 
   it "takes a name as SEPA writes it for the same name" do
     person.update!(sepa_name: "Jörg Hédiard")
-    account = WsjrdpPersonalAccount.new(moss_account_holder_name: "Joerg Hediard")
+    account = WsjrdpPersonalAccount.new(owner: MossSupplier.new(account_holder_name: "Joerg Hediard"))
 
     expect(described_class.new(person.reload).deviations(account)).not_to have_key(:account_holder)
   end

@@ -12,9 +12,10 @@ module Fin::SyncChangesColumns
   # A change, the notices about its record and the changes that belong to
   # it (a Moss user's person). A change whose record is unchanged but
   # whose ref is set stands for that record (the person of an unchanged
-  # Moss user).
-  Row = Data.define(:change, :notices, :position, :related) do
-    def initialize(change:, notices:, position:, related: []) = super
+  # Moss user). moss_status: the Moss status of the record, or of the owner
+  # of a number, once the part is written.
+  Row = Data.define(:change, :notices, :position, :related, :moss_status) do
+    def initialize(change:, notices:, position:, related: [], moss_status: nil) = super
 
     def changes = [change, *related]
   end
@@ -25,6 +26,8 @@ module Fin::SyncChangesColumns
     c.column key: "record", abbr: "rc", label: "Datensatz", width: "10rem", target_width: "16rem", truncate: true,
       sort: ->(row) { row.change.label.to_s.downcase }, default: true
     c.column key: "values", abbr: "vl", label: "Ziele", width: "10rem", grow: 4, default: true
+    c.column key: "moss_status", abbr: "ms", label: "Moss-Status", width: "8.5rem", truncate: true,
+      sort: ->(row) { row.moss_status.to_s }, default: true
     c.column key: "hints", abbr: "hn", label: "Hinweise", width: "12rem", target_width: "18rem",
       sort: ->(row) { -row.notices.size }, default: true
   end
@@ -32,12 +35,13 @@ module Fin::SyncChangesColumns
   # One row per record: a change with a ref to another change of the plan
   # goes into that change's row.
   def self.rows(plan)
-    keys = plan.changes.to_set { |change| change.key.to_s.downcase }
-    attached, own = plan.changes.partition { |change| change.ref && keys.include?(change.ref.to_s.downcase) }
-    by_ref = attached.group_by { |change| change.ref.to_s.downcase }
+    key_id = Wsjrdp::Sync::Plan.method(:key_id)
+    keys = plan.changes.to_set { |change| key_id.call(change.key) }
+    attached, own = plan.changes.partition { |change| change.ref && keys.include?(key_id.call(change.ref)) }
+    by_ref = attached.group_by { |change| key_id.call(change.ref) }
     own.each_with_index.map do |change, position|
-      key = change.key.to_s.downcase
-      notices = plan.notices_by_key[key].presence || (change.ref ? plan.notices_by_key[change.ref.to_s.downcase] : [])
+      key = key_id.call(change.key)
+      notices = plan.notices_by_key[key].presence || (change.ref ? plan.notices_by_key[key_id.call(change.ref)] : [])
       Row.new(change: change, notices: notices, position: position, related: by_ref[key] || [])
     end
   end

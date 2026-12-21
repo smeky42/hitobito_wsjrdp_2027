@@ -42,7 +42,8 @@ module Fin::MossOrganisationHelper
   def moss_org_user_reference(user, uuid)
     return moss_org_reference(nil, uuid) unless user
 
-    parts = [moss_org_kind_icon(:moss_user), moss_org_link_with_newtab(user.to_s, moss_user_path(user))]
+    parts = [moss_org_kind_icon(:moss_user), moss_org_link_with_newtab(moss_user_label(user.full_name, user.moss_user_uuid),
+      moss_user_path(user))]
     if user.person
       parts << content_tag(:span, moss_org_person_with_icon(user.person), class: "ms-3 d-inline-block")
     end
@@ -60,8 +61,15 @@ module Fin::MossOrganisationHelper
       parts << link_to(icon(:user), person_path(person), class: "text-muted me-1", data: {turbo_frame: "_top"},
         title: "Hitobito-Person: #{person}", "aria-label": "Hitobito-Person: #{person}")
     end
-    parts << moss_org_link(user.to_s, moss_user_path(user))
+    parts << moss_org_link(moss_user_label(user.full_name, user.moss_user_uuid), moss_user_path(user))
     safe_join(parts)
+  end
+
+  # A Moss user by name; without one, the start of its UUID, which no name looks like.
+  def moss_user_label(name, uuid)
+    return name if name.present?
+
+    content_tag(:span, "#{uuid.to_s.first(8)}…", class: "font-monospace small", title: uuid)
   end
 
   # A Hitobito person in a list cell: its icon and its link.

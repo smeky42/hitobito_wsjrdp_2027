@@ -19,9 +19,9 @@ module Wsjrdp2027
 
     # The fields in which a personal account differs from the account the
     # person's refund goes to: the one stored on the current deregistration,
-    # else the person's bank account. None for an account deleted in Moss.
+    # else the person's bank account. None without a usable Moss supplier.
     def for_refund(account, person)
-      return {} if account.deleted?
+      return {} unless account.usable_supplier?
 
       of(account, DeregistrationSnapshot.for(person).sepa)
     end
@@ -52,9 +52,11 @@ module Wsjrdp2027
       SepaAccount.address_parts(DeregistrationSnapshot::Sepa.new(sepa_address: line)).map { |part| comparable(part) }.join("|")
     end
 
+    # The bank details of the account's Moss supplier; all blank without one.
     def actual(account)
-      {account_holder: account.moss_account_holder_name, iban: account.iban, bic: account.bic,
-       street_and_number: account.street, zip_code: account.post_code, town: account.city}
+      bank = account.bank_details
+      {account_holder: bank&.account_holder_name, iban: bank&.iban, bic: bank&.bic,
+       street_and_number: bank&.street, zip_code: bank&.post_code, town: bank&.city}
     end
 
     def expected(bank)

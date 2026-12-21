@@ -27,21 +27,22 @@ chosen at once; `source` says what a part reads (`moss_api`, `moss_csv`):
 | `moss_api.organisation_structure.teams` | `/v1/teams` | `moss_teams` |
 | `moss_api.organisation_structure.users` | `/v1/users` | `moss_users` |
 | `moss_api.master_data.dimensions` | `/v1/dimensions` | `moss_dimensions` |
-| `moss_api.master_data.cost_centers` | items of dimension `…0001` | `wsjrdp_cost_centers` |
-| `moss_api.master_data.spheres` | items of dimension `…0002` | `wsjrdp_spheres` |
-| `moss_api.master_data.ledger_accounts` | `/v1/expense-accounts` | `wsjrdp_ledger_accounts` |
+| `moss_api.master_data.cost_centers` | items of dimension `…0001` | `moss_dimension_items`, links `wsjrdp_cost_centers` |
+| `moss_api.master_data.spheres` | items of dimension `…0002` | `moss_dimension_items`, links `wsjrdp_spheres` |
+| `moss_api.master_data.ledger_accounts` | `/v1/expense-accounts` | `moss_expense_accounts`, links `wsjrdp_ledger_accounts` |
 | `moss_api.master_data.payment_terms` | `/v1/payment-terms` | `moss_payment_terms` |
 | `moss_api.master_data.tax_rates` | `/v1/tax-rates` | `moss_tax_rates` |
-| `moss_api.master_data.suppliers` | `/v1/suppliers` | `wsjrdp_personal_accounts` |
+| `moss_api.master_data.suppliers` | `/v1/suppliers` | `moss_suppliers`, links `wsjrdp_personal_accounts` |
 | `moss_api.master_data.bank_accounts` | `/v1/bank-accounts` and each `/balance` | `wsjrdp_fin_accounts` |
 | `moss_csv.users` | the user list export (`users.csv`) | `moss_users` |
-| `moss_csv.suppliers` | the supplier list export (`suppliers.csv`) | `wsjrdp_personal_accounts` |
+| `moss_csv.cost_centers` | the cost center export | `moss_dimension_items` |
+| `moss_csv.cost_carriers` | the cost carrier export | `moss_dimension_items` |
+| `moss_csv.expense_accounts` | the expense account export | `moss_expense_accounts` |
+| `moss_csv.suppliers` | the supplier list export (`suppliers.csv`) | `moss_suppliers` |
 
 - A key never changes: the history and the file names rely on it.
 - Labels: `fin.sync.parts.<key>._label`.
-- `depends_on` comes along automatically (Benutzer → Teams → Abteilungen;
-  Lieferanten → Teams, Kostenstellen, Sphären, Sachkonten,
-  Zahlungsbedingungen, Steuersätze).
+- `depends_on` comes along automatically (Benutzer → Teams → Abteilungen).
 
 A part (`Wsjrdp::Sync::Part`) has three steps:
 
@@ -54,9 +55,14 @@ A part (`Wsjrdp::Sync::Part`) has three steps:
   part (a person's fields to their Moss user). The notices come in three levels:
   a **warning** (yellow) needs a second confirmation, an **important** hint
   (blue) and a **hint** (grey) do not. What concerns a deactivated Moss
-  user is a hint. A notice lists its records (`items`); the
-  page links each one that is in its table, with its status and, for a
-  user, the e-mail. It writes nothing.
+  user is a hint. A notice keeps its records (`items`, key => facts) and
+  the `values` its text needs; the text itself comes from the locale when
+  a page shows it. The facts are enough to show a record whose row is gone:
+  values from Moss carry the prefix `moss_` (`moss_name`, `moss_email`,
+  `moss_status`, `moss_code`), a person always `person_id`, `person_name`
+  and `wsjrdp_role`. The page shows the records as a table, linked where the
+  row is still there. Plans stored before this keep a text per record and
+  their message, and show as a list. It writes nothing.
 - `apply(data, plan)` writes the plan and returns the rows written
   (`Wsjrdp::Sync::Stats`: inserted, updated, deleted, soft_deleted -- the
   last for rows marked as gone; marking rows seen does not count).
@@ -86,9 +92,10 @@ never changes the plan of a later one.
   the other order. A list still short is a
   warning, and then nothing is marked removed and no row is made for a
   department Moss does not list.
-- Teams and users are read as the whole list, and each other status as
-  its own list: archived teams; invited, deactivated, hidden and staged
-  users. This covers a status that Moss leaves out of the whole list.
+- Teams, users and the four master-data lists are read as the whole list,
+  and each other status as its own list: archived teams; invited,
+  deactivated, hidden and staged users; deactivated and deleted master
+  records. This covers a status that Moss leaves out of the whole list.
   Moss counts every status in the whole list's total, also those it
   leaves out of the list.
 - Moss sends no status for a department and does not list a deleted
@@ -132,34 +139,95 @@ comes from the CSV export only.
 
 ### The master data
 
-The tables of cost centers, spheres, ledger accounts and creditors are
-keyed by number and written by the DATEV and CSV imports too:
+The cost centers, cost carriers, expense accounts and suppliers are Moss
+lists like the others (`Wsjrdp::Sync::MossApi::MasterPart`): each record
+gets a row in its Moss table, keyed by its UUID, with its code and
+`moss_status` as Moss sends them. A dimension part compares, removes and
+counts only the items of its dimension. A supplier keeps its references as
+UUIDs (`default_*_uuid`); pages find the number through the referenced
+record. Account holder, type, a cost center's manager and an expense
+account's category come from the CSV exports only.
 
-- A Moss record finds its row by `moss_uuid`, else by number; else it is
-  new. Moss is the system of record for what it returns: name, status,
-  bank details, address, the Moss columns. Text is trimmed.
-- A record whose UUID belongs to a row of another number, whose number
-  belongs to a row of another UUID, or whose number Moss returns twice is a
-  warning naming both UUIDs and numbers, and is not written.
-- A code that is no number of the table (letters in an account, a creditor
-  outside 7xxxxx–9xxxxx) is a warning, and is not written; a row it already
-  has keeps its status.
-- A row Moss no longer returns keeps everything but `moss_status`, which
-  becomes NULL. Moss's statuses are kept in lower case (`active`,
-  `deactivated`, `deleted`).
-- A changed name is an important hint.
-- Moss drops the leading zeros of an account number; they are added up to
-  `WsjrdpLedgerAccount::NUMBER_LENGTH`, DATEV's Sachkontenlänge (5 in
-  SKR 42). Another length also needs the two number CHECK constraints of
-  the ledger and personal accounts changed.
+After the Moss rows, the part links the numbers of its number table (see
+Owner of a number), in the same transaction. A link change is keyed
+`number:<number>` and targets the number model. It writes only
+`moss_uuid`, `status`, `name` and, on a new personal account,
+`account_kind` `CREDITOR`; never IBAN, BIC or address.
 
-A supplier keeps each Moss reference as a UUID (`default_moss_*_uuid`)
-and, next to it, what it names: the account, cost center and sphere
-number, the team name. A reference no list has is an important hint.
-Account holder, type and `other_moss_columns`
-come from the CSV export only; the ledger accounts' category and the cost
-centers' manager too. A new ledger account keeps `account_kind` UNKNOWN
-until DATEV sets it.
+Notices, only about records Moss lists as ACTIVE or DEACTIVATED, in every
+run:
+
+| Notice | Level |
+|---|---|
+| `incomplete`, `many_removed` | as for every list |
+| `several_candidates` | important |
+| `code_is_no_number` | hint |
+| `name_changed`, for a record that owns a number | important |
+| `booked_kept_active`, also for a DELETED owner | hint |
+
+An owner change shows in the list of changes.
+
+**Lock.** Writing a part takes the advisory lock of its key. The CSV part
+of the same table and the supplier completion take the lock of the API
+part too. A part that waits more than 15 seconds for a lock stops the run
+with a message; it stays as it was, and „Weiter schreiben“ tries again. So only one writer at a time sets `moss_uuid` of a table; the
+partial unique index on `moss_uuid` is the backstop.
+
+### Owner of a number
+
+`Wsjrdp::Sync::NumberLinks` is one pure function. It takes the Moss records
+(UUID, code, Moss status, removed, status before) and the number rows
+(number, `moss_uuid`, status, name), and gives the link changes. The API
+part feeds it the Moss table as it is once the part is written, so a
+record missing from a short list keeps its number. The supplier completion
+feeds it the suppliers of one code.
+
+A code gives a number only by the rule of its table; any other code links
+to nothing, and `code_is_no_number` names the rule and the reason per
+record. Codes are compared with case.
+
+| Table | Code gives number N when |
+|---|---|
+| cost centers, cost carriers | the trimmed code is a regular number |
+| ledger accounts | the code, padded with zeros to the Sachkontenlänge, is no personal-account number |
+| personal accounts | the code is a creditor number |
+
+Election per number:
+
+1. Candidates are the records whose code gives the number. A DELETED or
+   removed record is a candidate only when it is the current owner.
+2. Tiers: ACTIVE, then DEACTIVATED, then DELETED (removed counts as
+   DELETED). Only the best tier with a candidate counts.
+3. One candidate in that tier wins, also against a current owner of a
+   lower tier.
+4. Several: the current owner wins when it is one of them. Else the number
+   keeps its owner, or stays without one, and the part gives
+   `several_candidates`.
+5. No candidate: `moss_uuid` becomes NULL.
+
+A record owns at most one number.
+
+An ACTIVE record whose number has no row creates the row: number, Moss
+name, `status` `active`, `moss_uuid`. Other columns keep their defaults (a
+ledger account's `account_kind` is UNKNOWN until DATEV sets it). A
+DEACTIVATED or DELETED record without a row stays unlinked.
+
+**Status.** Before is the Moss status of the current owner before the
+write; after is that of the owner after the link, a removed owner counting
+as DELETED. When after is ACTIVE, DEACTIVATED or DELETED and differs from
+before, `status` becomes after in lower case; else it stays. So a number
+that loses its owner keeps its status, and an owner replaced by a new
+ACTIVE record in the same run changes nothing.
+
+A booked number that is `active` stays `active` when after is DEACTIVATED
+or DELETED; the notice `booked_kept_active` names it. Booked means: a
+ledger or personal account in `account_number` or
+`offsetting_account_number`, a cost
+center in `cost_center_number` or `secondary_cost_center_number`, a sphere
+in `sphere_number` of `datev_bookings`.
+
+**Name.** The Moss name is written when the row's name is blank, or equal
+to the Moss name in CP1252 but different in Unicode (`Wsjrdp::Cp1252`).
 
 ### The bank accounts
 
@@ -209,22 +277,31 @@ e-mail, ignoring case; a later row of the same e-mail is left out.
   that is Moss's stand-in for a deleted user gets `person_not_needed`.
 - The run keeps the account only when a lookup used it.
 
-The supplier list (`moss_csv.suppliers`) matches its rows to
-`wsjrdp_personal_accounts` by number; a later row of the same number and a
-row without a valid creditor number are important hints and left out.
+The cost centers, cost carriers, expense accounts and suppliers
+(`Wsjrdp::Sync::MossCsv::MasterRecords`) write only their Moss table, never
+a number row, and never add a row:
 
-- A known account gets only what the API does not give: account holder,
-  type and the verifier (`Verifier` in `other_moss_columns`, its other keys
-  stay; a file without that column keeps it, a blank cell clears it).
-  Everything else comes from the Moss API part.
-- A number not in the table is looked up as for users, in the list the
-  Moss API part reads (`GET /v1/suppliers`; a second pass in the other sort
-  order when the first misses records). Exactly one supplier of that
-  number creates the account with the columns the Moss API part writes,
-  plus those of the file. None, several, one whose UUID Hitobito has under
-  another number, or no Moss account chosen are important hints.
-- After writing, it completes the open supplier creations of persons, as
-  the Moss API part does: each one is stored and linked to its person.
+- A row finds its record by its trimmed code, as Moss has it (no padding),
+  among the records of the table (of a dimension: its items) that are
+  neither removed nor DELETED. Exactly one match is written; none or
+  several are a warning and the row is left out. A later row of the same
+  code is an important hint and left out.
+- The name and the columns the Moss API fills too take the file's value
+  unless its cell is blank. The status is not written.
+- Only the file fills: a cost center's or cost carrier's `manager_name`, an
+  expense account's `category`, a supplier's `supplier_type` and
+  `account_holder_name`; a blank cell clears them.
+- The columns of an expense-account or supplier file without a field set
+  their key in `other_moss_columns`; a blank cell removes the key, other
+  keys stay.
+- `manager_person_id` is the one person the manager name names: first and
+  last name, else the first word of the first name and the last name,
+  ignoring case and spaces. A changed name drops the person; a set person
+  of an unchanged name stays.
+- Writing takes the lock of the API part of the same table too. The user
+  list does the same.
+- After writing, the supplier list completes the open supplier creations
+  of persons, as the Moss API part does.
 
 ## A run
 
@@ -254,22 +331,31 @@ and `status` (`succeeded`, `failed` with `error_message`, or `stale` when a
 part's plan had changed), in `timings`.
 
 A run's detail is one partial (`fin/sync_runs/_detail`), on its page and
-in a row of the runs table: the core data, „Ablauf“ (the phases), and the
+in a row of the runs table, which loads it when the row opens: the core data, „Ablauf“ (the phases), and the
 parts as an expandable table (status, changes, rows written, duration, a
 badge per notice level). A part opens its notices (each unfolds its
-records), its changes and its files.
+records), its changes and its files. Each part also has a page of its own
+(`/fin/sync/runs/:id/parts/:part_id`) with its changes open.
+
+Most notice tables end in a column marked „jetzt“. It shows the records as
+they are now, not as the run saw them: a mark of a person or a Moss user,
+the status of a number or an account, the name or owner of a number. Where
+the reader has the right, the mark is a switch (`Fin::SyncSwitch`) that
+changes the record in place.
 
 The changes are a table of their own per part (Aktion, Datensatz, Ziele,
-Hinweise), paged when there are more than 25: 50 a page on the run's page,
-25 in a row. One row per record: a Moss user's row also carries the Moss
+Moss-Status, Hinweise), paged when there are more than 50. One row per record: a Moss user's row also carries the Moss
 fields of its person (`ref`). „Datensatz“ links the record once it is in
-its table. „Ziele“ says per model what is written: „MossUser neu“,
+its table; a Moss master record has no page and links the page of the
+number it owns, if any. „Ziele“ says per model what is written: „MossUser neu“,
 „Person: 2 Felder neu“, „Person: 1 Feld geändert“, „MossUser unverändert“.
+„Moss-Status“ shows only for a master-data part: the status of the Moss
+record, or of the owner of a number, once the part is written; the quick
+filter „ohne DELETED“ is on by default.
 A row opens one group of fields per model; a notice's chip stands at its
-field, else below the fields. On the run's page the header
-is shown, everything is open and the buttons follow; in a row everything
-is closed and there are no buttons. The tables come from
-`Fin::SyncTables`, which both controllers include.
+field, else below the fields. On the run's page the header and the buttons
+are shown, the phases and the parts folded; in a row there are no buttons. The tables come from
+`Fin::SyncTables`.
 
 The run ends `applied`, `partly_applied` or `unchanged`, with the rows
 written per part and summed up for the run (`stats` → `modified_rows`; the

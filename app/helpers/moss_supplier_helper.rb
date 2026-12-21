@@ -59,13 +59,13 @@ module MossSupplierHelper
   end
 
   # A warning for each personal account whose bank details differ from the
-  # refund account, with its values, and a hint for each one deleted in
-  # Moss; nil where all match.
+  # refund account, with its values, and a hint for each one without a
+  # usable Moss supplier; nil where all match.
   def personal_account_bank_warnings(person, accounts)
     stored = Wsjrdp2027::DeregistrationSnapshot.for(person).refund_stored?
     reference = stored ? "den Bankdaten der Abmeldung" : "der Kontoverbindung der Person"
     warnings = accounts.filter_map do |account|
-      next deleted_personal_account_hint(account, "small") if account.deleted?
+      next personal_account_without_supplier_hint(account, "small") unless account.usable_supplier?
 
       fields = Wsjrdp2027::PersonalAccountBankDeviations.for_refund(account, person).keys
       next if fields.empty?
@@ -110,10 +110,10 @@ module MossSupplierHelper
   end
 
   # The warning above a refund personal account whose values differ from
-  # what they should be, or a hint that it is deleted in Moss; nil where all
-  # match.
+  # what they should be, or a hint that it has no usable Moss supplier; nil
+  # where all match.
   def refund_creditor_deviation_warning(account, deviations)
-    return deleted_personal_account_hint(account, "mb-2") if account.deleted?
+    return personal_account_without_supplier_hint(account, "mb-2") unless account.usable_supplier?
     return if deviations.empty?
 
     fields = deviations.keys.map { |field| t("people.refund_creditor.#{field}") }
@@ -122,8 +122,9 @@ module MossSupplierHelper
     end
   end
 
-  def deleted_personal_account_hint(account, css)
-    tag.div("Kreditor #{account.number} ist in Moss gelöscht und wird nicht verglichen.", class: "#{css} text-muted")
+  def personal_account_without_supplier_hint(account, css)
+    tag.div("Kreditor #{account.number} hat in Moss keinen Lieferanten oder einen gelöschten und wird nicht verglichen.",
+      class: "#{css} text-muted")
   end
 
   def refund_creditor_deviation_summary

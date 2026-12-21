@@ -20,11 +20,17 @@ describe Wsjrdp2027::MossSupplierDraft do
 
   def draft(origin, values = {}) = described_class.new(person, actor: actor, origin: origin, values: values)
 
+  # The number row, owned by a Moss record of this status.
+  def owned(model, number, uuid, status)
+    owner = (model == WsjrdpLedgerAccount) ? MossExpenseAccount.new(moss_expense_account_uuid: uuid) :
+      MossDimensionItem.new(moss_dimension_item_uuid: uuid, moss_dimension_uuid: MossDimension::COST_CENTER_UUID)
+    owner.update!(code: number, moss_status: status)
+    model.find_or_initialize_by(number: number).update!(moss_uuid: uuid)
+  end
+
   it "builds the body from the person's account, cost center 8000 and the Moss ids of the defaults" do
-    WsjrdpLedgerAccount.find_or_initialize_by(number: "41030").update!(moss_uuid: "00000000-0000-0000-0000-000000041030",
-      moss_status: "active")
-    WsjrdpCostCenter.find_or_initialize_by(number: "8000").update!(moss_uuid: "00000000-0000-0000-0000-000000008000",
-      moss_status: "active")
+    owned(WsjrdpLedgerAccount, "41030", "00000000-0000-0000-0000-000000041030", "ACTIVE")
+    owned(WsjrdpCostCenter, "8000", "00000000-0000-0000-0000-000000008000", "ACTIVE")
     WsjrdpSphere.find_or_initialize_by(number: "3").update!(moss_uuid: "00000000-0000-0000-0000-000000000003")
     MossTeam.find_or_initialize_by(name: "Finance").update!(moss_team_uuid: "00000000-0000-0000-0000-00000000f1a0",
       status: "ACTIVE")
@@ -52,10 +58,12 @@ describe Wsjrdp2027::MossSupplierDraft do
     expect(draft("deregistration").prefill_note).to start_with("Vorbelegt aus Rückzahlungskonto der Abmeldung (ohne Kontoinhaber*in, IBAN DE0212")
   end
 
-  it "offers as defaults only what Moss offers" do
-    WsjrdpLedgerAccount.find_or_initialize_by(number: "41030").update!(moss_uuid: "00000000-0000-0000-0000-000000041030",
-      moss_status: "deactivated")
+  it "offers as defaults only numbers whose owner is active in Moss, whatever their own status" do
+    owned(WsjrdpLedgerAccount, "41030", "00000000-0000-0000-0000-000000041030", "DEACTIVATED")
+    owned(WsjrdpCostCenter, "8000", "00000000-0000-0000-0000-000000008000", "ACTIVE")
+    WsjrdpCostCenter.find_by(number: "8000").update!(status: "deleted")
 
+    expect(draft("fee").form.errors[:cost_center]).to be_empty
     expect(draft("fee").form.errors[:ledger_account]).to include("ist in Moss nicht wählbar")
   end
 

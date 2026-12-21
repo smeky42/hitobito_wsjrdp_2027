@@ -47,7 +47,7 @@ module Fin::MossUsersFilterSchema
       column: ->(t) { [t[:first_name], t[:last_name], Arel.sql(Fin::MossUsersColumns::NAME_SQL), t[:email]] }
     s.attribute key: :status, short_key: :st, label: "Status",
       type: Fin::MossOrganisationFilter::STATUS, operators: %i[in not_in blank],
-      column: :status, options: STATUS_OPTIONS
+      column: :moss_status, options: STATUS_OPTIONS
     s.attribute key: :roles, short_key: :rl, label: "Rolle",
       type: ROLES_TYPE, operators: %i[in not_in], column: :roles, options: ROLE_OPTIONS
     s.attribute key: :team, short_key: :tm, label: "Team",

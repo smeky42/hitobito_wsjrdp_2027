@@ -18,6 +18,7 @@
 # footer sum the FILTERED set.
 class Fin::PersonalAccountsController < Fin::FinController
   include Fin::BookkeepingSummaries
+  include Fin::NumberStatusChange
   include Fin::ReturnPath
 
   before_action :authorize_action
@@ -45,7 +46,8 @@ class Fin::PersonalAccountsController < Fin::FinController
     sort: {hidden: [["number", "asc"]]},
     cols: {default: Fin::BookkeepingSummaryColumns::PERSONAL_ACCOUNTS.default_keys},
     per_page: {default: Fin::BookkeepingSummaries::SUMMARY_DEFAULT_PER},
-    filter: {policy: :remember, schema: Fin::PersonalAccountsFilterSchema, presets: PRESETS},
+    filter: {policy: :remember, schema: Fin::PersonalAccountsFilterSchema, presets: PRESETS,
+             fixed_groups: [Fin::NumberStatuses::STATUS_GROUP]},
     pane: {default: 1}
   ITEM_BOOKINGS_POLICY = wsjrdp_expandable_table_policy(**Fin::BookkeepingSummaries
     .item_bookings_policy_options(row_param: -> { @account&.number }, nested: true))
@@ -56,7 +58,7 @@ class Fin::PersonalAccountsController < Fin::FinController
 
   def item_bookings_table_state = wsjrdp_expandable_table_state(ITEM_BOOKINGS_POLICY)
 
-  # The Kreditoren list: every listed supplier the filter leaves, ordered and
+  # The Kreditoren list: every supplier the filter leaves, ordered and
   # paged by the summary table's state. Those without any booking appear with
   # 0/0.
   def personal_accounts
@@ -98,7 +100,7 @@ class Fin::PersonalAccountsController < Fin::FinController
   def update
     @account = requested_account
     authorize!(:update, @account)
-    @account.assign_attributes(account_params)
+    @account.assign_attributes(authorize_status_change!(@account, account_params))
     unlink_person_if_name_emptied
     write_person_link_meta
     if @account.save
@@ -137,7 +139,7 @@ class Fin::PersonalAccountsController < Fin::FinController
   # The fields of a Kreditor Hitobito owns. Everything else on the record comes
   # from the DATEV or the Moss export and is rewritten by the next import.
   def account_params
-    params.require(:wsjrdp_personal_account).permit(:short_name, :is_unit_budget, :visibility,
+    params.require(:wsjrdp_personal_account).permit(:short_name, :is_unit_budget, :status,
       :description, :comment, :represented_person_id, aliases: [])
   end
 
@@ -169,7 +171,7 @@ class Fin::PersonalAccountsController < Fin::FinController
   # (state.filter.scope), and what both footer totals aggregate over.
   def filtered_accounts
     @filtered_accounts ||=
-      summary_table_state.filter.scope(WsjrdpPersonalAccount.with_booking_summary.listed)
+      summary_table_state.filter.scope(WsjrdpPersonalAccount.with_booking_summary)
   end
 
   # Supplier detail lists show every booking that touches the account -- on

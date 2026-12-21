@@ -226,8 +226,8 @@ module Wsjrdp2027::Person
 
       has_many :accounting_entries, -> { order(:created_at, :id) }, inverse_of: :subject, dependent: :destroy
       has_many :direct_debit_pre_notifications, -> { order(:created_at, :id) }, inverse_of: :subject, class_name: "WsjrdpDirectDebitPreNotification", dependent: :destroy
-      has_many :managed_cost_centers, -> { order(:number, :id) }, inverse_of: :manager, class_name: "WsjrdpCostCenter", foreign_key: :manager_person_id, dependent: :nullify
-      has_many :managed_spheres, -> { order(:number, :id) }, inverse_of: :manager, class_name: "WsjrdpSphere", foreign_key: :manager_person_id, dependent: :nullify
+      has_many :managed_cost_center_items, -> { cost_centers }, inverse_of: :manager, class_name: "MossDimensionItem", foreign_key: :manager_person_id, dependent: :nullify
+      has_many :managed_cost_centers, -> { order(:number, :id) }, through: :managed_cost_center_items, source: :cost_center
       has_many :personal_accounts, -> { order(:number, :id) }, inverse_of: :represented_person, class_name: "WsjrdpPersonalAccount", foreign_key: :represented_person_id, dependent: :nullify
       # The Moss subject moved to the BOOKING level with the unification and is
       # now the CONTRIBUTION subject (whose Beitrag a booking concerns).

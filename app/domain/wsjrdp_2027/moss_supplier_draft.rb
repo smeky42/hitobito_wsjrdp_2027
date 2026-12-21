@@ -42,10 +42,15 @@ module Wsjrdp2027
     REFUND_COST_CENTERS = [RefundCreditor::COST_CENTER, RefundCreditor::COST_CENTER_ALTERNATIVE]
       .map { |label| label.split.first }.freeze
 
-    # What Moss lets a creditor's defaults be: active, with a Moss id.
-    def self.ledger_accounts = WsjrdpLedgerAccount.active.where.not(moss_uuid: nil).order(:number)
+    # What Moss lets a creditor's defaults be: numbers whose owner is active
+    # in Moss.
+    def self.ledger_accounts
+      WsjrdpLedgerAccount.joins(:owner).merge(MossExpenseAccount.in_moss.where(moss_status: "ACTIVE")).order(:number)
+    end
 
-    def self.cost_centers = WsjrdpCostCenter.active.where.not(moss_uuid: nil).order(:number)
+    def self.cost_centers
+      WsjrdpCostCenter.joins(:owner).merge(MossDimensionItem.in_moss.where(moss_status: "ACTIVE")).order(:number)
+    end
 
     def self.teams = MossTeam.active.in_moss.order(:name)
 

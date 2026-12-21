@@ -28,7 +28,7 @@ module Fin::MossTeamsFilterSchema
       column: :name
     s.attribute key: :status, short_key: :st, label: "Status",
       type: Fin::MossOrganisationFilter::STATUS, operators: %i[in not_in blank],
-      column: :status, options: STATUS_OPTIONS
+      column: :moss_status, options: STATUS_OPTIONS
     s.attribute key: :department, short_key: :dp, label: "Abteilung",
       type: Fin::MossOrganisationFilter::UUID_REFERENCE, operators: %i[in not_in present blank],
       column: :moss_department_uuid, options: DEPARTMENT_OPTIONS

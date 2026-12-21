@@ -7,14 +7,17 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# Whether a record stands in its list: by the list's own rule (auto), always
-# (visible) or never (hidden).
-module WsjrdpListVisibility
+# Whether a number is in use: active (offered in selection menus),
+# deactivated (in Moss) or deleted (in DATEV or Moss, kept in Hitobito).
+module WsjrdpNumberStatus
   extend ActiveSupport::Concern
 
-  VALUES = %w[auto visible hidden].freeze
+  STATUS_ACTIVE = "active"
+  STATUS_DEACTIVATED = "deactivated"
+  STATUS_DELETED = "deleted"
+  STATUSES = [STATUS_ACTIVE, STATUS_DEACTIVATED, STATUS_DELETED].freeze
 
   included do
-    validates :visibility, inclusion: {in: VALUES}
+    enum :status, STATUSES.index_with(&:itself), validate: true
   end
 end

@@ -24,6 +24,11 @@ module Wsjrdp::Sync
     # Another run already wrote the part with data fetched later.
     class NewerWritten < StandardError; end
 
+    # Another writer held the data too long; the part stays as it was.
+    class LockTimeout < StandardError; end
+
+    LOCK_TIMEOUT_SECONDS = 15
+
     # expected_digest: the run's plan_digest as the caller saw it; the run is
     # refused if its plans have changed since.
     def initialize(run, actor:, confirmed:, warnings_confirmed:, expected_digest: nil, now: Time.current)
@@ -43,6 +48,8 @@ module Wsjrdp::Sync
         Timing.record(@run, "apply") { status = write_parts }
       rescue Superseded
         return @run
+      rescue LockTimeout => e
+        error = e.message
       rescue => e # never leave the run "applying"
         error = Wsjrdp::Sync.error_text(e)
       end
@@ -63,7 +70,7 @@ module Wsjrdp::Sync
         warnings = @run.warnings?
         raise Refused, :warnings_not_confirmed if warnings && !@warnings_confirmed
 
-        @run.update!(status: WsjrdpSyncRun::APPLYING, confirmed_by: @actor, confirmed_at: @now,
+        @run.update!(status: WsjrdpSyncRun::APPLYING, error_message: nil, confirmed_by: @actor, confirmed_at: @now,
           progress_deadline_at: Deadline.from,
           **(warnings ? {warnings_confirmed_by: @actor, warnings_confirmed_at: @now} : {}))
       end
@@ -110,7 +117,8 @@ module Wsjrdp::Sync
       handler = part.part_class.new(context)
       Timing.record(part, "apply") do |timing|
         ActiveRecord::Base.transaction do
-          lock(part.part_key)
+          ActiveRecord::Base.connection.execute("SET LOCAL lock_timeout = '#{LOCK_TIMEOUT_SECONDS}s'")
+          part.part_class.lock_keys.sort.each { |key| lock(key) }
           raise NewerWritten, I18n.t("fin.sync.run.newer_written") if newer_written?(part)
 
           data = context.data_of(part.part_key) || raise(Files::Missing, "the files of the part are gone")
@@ -133,6 +141,9 @@ module Wsjrdp::Sync
       true
     rescue Superseded
       raise
+    rescue ActiveRecord::LockWaitTimeout, ActiveRecord::Deadlocked => e
+      Rails.logger.warn("sync part #{part.part_key} of run #{@run.id} waited in vain: #{e.class}: #{e.message}")
+      raise LockTimeout, I18n.t("fin.sync.run.lock_timeout")
     rescue => e
       Rails.logger.error("sync part #{part.part_key} of run #{@run.id} failed: #{e.class}: #{e.message}")
       part.update!(status: WsjrdpSyncRunPart::FAILED,
@@ -141,9 +152,9 @@ module Wsjrdp::Sync
     end
 
     # One run at a time writes a part, until its transaction ends.
-    def lock(part_key)
+    def lock(key)
       connection = ActiveRecord::Base.connection
-      connection.execute("SELECT pg_advisory_xact_lock(hashtext(#{connection.quote(part_key)}))")
+      connection.execute("SELECT pg_advisory_xact_lock(hashtext(#{connection.quote(key)}))")
     end
 
     # Whether another run wrote this part with newer data.

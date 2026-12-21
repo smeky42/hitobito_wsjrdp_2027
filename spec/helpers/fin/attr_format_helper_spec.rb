@@ -249,9 +249,9 @@ describe Fin::AttrFormatHelper do
     end
 
     it "tells the two jsonb columns apart by the raw source" do
-      account.other_moss_columns = {"Kurzbezeichnung" => "Moss-Wert"}
-      moss_ctx = ctx.with_raw_source(:other_moss_columns)
-      expect(helper.fin_raw_format(account, "Kurzbezeichnung", moss_ctx).value).to eq("Moss-Wert")
+      account.additional_info = {"Kurzbezeichnung" => "Anderer Wert"}
+      other_ctx = ctx.with_raw_source(:additional_info)
+      expect(helper.fin_raw_format(account, "Kurzbezeichnung", other_ctx).value).to eq("Anderer Wert")
       expect(helper.fin_raw_format(account, "Kurzbezeichnung", raw_ctx).value).to eq("TESTKRED")
     end
 

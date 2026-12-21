@@ -29,17 +29,6 @@ module Fin::LedgerAccountsFilterSchema
       .map { |kind| [kind, I18n.t("fin.account_kind.#{kind}", default: kind)] }
   })
 
-  # Moss knows an account as active, deactivated or deleted; one it does not know at all
-  # has moss_status NULL. NULL counts as INAKTIV here (the column's own comment
-  # says the same), which is why the attribute filters on
-  # COALESCE(moss_status, 'deactivated') rather than on the raw column -- the
-  # same expression the table's "Moss Status" cell and its sort use.
-  MOSS_STATUS_OPTIONS = Wsjrdp::Filtering::Options.values(-> {
-    [[WsjrdpLedgerAccount::STATUS_ACTIVE, I18n.t("fin.moss_status.active")],
-      [WsjrdpLedgerAccount::STATUS_DEACTIVATED, I18n.t("fin.moss_status.deactivated")],
-      [WsjrdpLedgerAccount::STATUS_DELETED, I18n.t("fin.moss_status.deleted")]]
-  })
-
   # All case variants of the text operators, the same list the Buchungen page
   # offers (Fin::DatevBookingsFilterSchema::TEXT_OPERATORS), glob pair included:
   # an account name is exactly the kind of value one wants to match with
@@ -64,13 +53,8 @@ module Fin::LedgerAccountsFilterSchema
     s.attribute key: :account_kind, short_key: :ak, label: "Kontoart",
       type: Wsjrdp::Filtering::Types::ENUM, operators: %i[in not_in],
       column: :account_kind, options: ACCOUNT_KIND_OPTIONS
-    s.attribute key: :moss_status, short_key: :ms, label: "Moss Status",
-      type: Wsjrdp::Filtering::Types::ENUM, operators: %i[in not_in],
-      column: ->(t) {
-        Arel::Nodes::NamedFunction.new("COALESCE",
-          [t[:moss_status], Arel::Nodes.build_quoted(WsjrdpLedgerAccount::STATUS_DEACTIVATED)])
-      },
-      options: MOSS_STATUS_OPTIONS
+    Fin::NumberStatuses.attribute(s)
+    Fin::NumberStatuses.owner_attribute(s)
   end
 
   # `except:` lets the host page hide attributes (the table's `exclude:`). The

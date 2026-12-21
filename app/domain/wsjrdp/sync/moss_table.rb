@@ -11,22 +11,24 @@ module Wsjrdp::Sync
   # Compares a list from Moss with a table keyed by Moss UUID that has
   # last_seen_at and moss_removed_at (MossSyncedRecord), and writes the
   # difference. A row Moss no longer returns is marked, never deleted; a
-  # row that comes back is restored.
+  # row that comes back is restored. Given a relation, it compares, removes
+  # and counts only the rows of the relation.
   class MossTable
     # rows: {uuid => attributes}, as the table's columns, the UUID included.
     # placeholders: rows Moss does not list but that are wanted. They are
     # made once, marked removed and never seen. A row already in the table
     # gets their attributes when it is removed.
     # removed: attributes every row gets when it is removed.
-    def initialize(model, uuid_column, rows, placeholders: {}, removed: {})
-      @model = model
+    def initialize(relation, uuid_column, rows, placeholders: {}, removed: {})
+      @relation = relation.all
+      @model = @relation.klass
       @uuid_column = uuid_column.to_s
       @removed = cast(removed.stringify_keys)
       @rows = cast_rows(rows)
       @placeholders = cast_rows(placeholders).reject { |uuid, _| @rows.key?(uuid) }
     end
 
-    def existing = @existing ||= @model.all.index_by { |record| record[@uuid_column] }
+    def existing = @existing ||= @relation.index_by { |record| record[@uuid_column] }
 
     # The changes; label gives the text shown for a record or attributes.
     def changes(&label)

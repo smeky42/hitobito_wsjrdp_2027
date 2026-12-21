@@ -14,6 +14,7 @@
 # cost center only.
 class WsjrdpSubCostCenter < ActiveRecord::Base
   include WsjrdpBudgetable
+  include WsjrdpNumberStatus
 
   # The keys are spelled out on both sides: the link is by the cost center's
   # `number`, not by its id (`primary_key`), and the column holding it is

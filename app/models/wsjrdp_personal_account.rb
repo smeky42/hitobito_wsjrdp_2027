@@ -12,35 +12,26 @@
 # 1xxxxx-6xxxxx); see doc/fin/personal_accounts.md for which column
 # comes from which system.
 class WsjrdpPersonalAccount < ActiveRecord::Base
-  STATUS_ACTIVE = "active"
-  STATUS_DEACTIVATED = "deactivated"
-  STATUS_DELETED = "deleted"
-  CREDITOR_NUMBER = /\A[7-9]\d{#{WsjrdpLedgerAccount::NUMBER_LENGTH}}\z/
+  # The first digit of a regular number, by account kind.
+  FIRST_DIGITS = {"CREDITOR" => "7-9", "DEBITOR" => "1-6"}.freeze
   # The people that were rejected as the person this account stands for.
   DENIED_PEOPLE_KEY = "denylist_represented_person_candidates"
+  BankDetails = Data.define(:account_holder_name, :iban, :bic, :street, :address_second_line, :post_code, :city,
+    :country)
 
-  include WsjrdpListVisibility
+  include WsjrdpMasterNumber
+  include WsjrdpNumberStatus
 
   validates :number, presence: true, uniqueness: true
+  validate :regular_number_fits_account_kind
   normalizes :aliases, with: ->(aliases) { aliases.map(&:squish).compact_blank.uniq }
 
   belongs_to :represented_person, class_name: "Person", optional: true,
     inverse_of: :personal_accounts
 
-  # A supplier's default Moss team, by Moss UUID; may dangle.
-  belongs_to :default_moss_team, class_name: "MossTeam", optional: true,
-    primary_key: :moss_team_uuid, foreign_key: :default_moss_team_uuid, inverse_of: :default_suppliers
-  # A supplier's defaults in Moss, by Moss UUID; each may dangle.
-  belongs_to :default_moss_expense_account, class_name: "WsjrdpLedgerAccount", optional: true,
-    primary_key: :moss_uuid, foreign_key: :default_moss_expense_account_uuid, inverse_of: false
-  belongs_to :default_moss_cost_center, class_name: "WsjrdpCostCenter", optional: true,
-    primary_key: :moss_uuid, foreign_key: :default_moss_cost_center_uuid, inverse_of: false
-  belongs_to :default_moss_cost_carrier, class_name: "WsjrdpSphere", optional: true,
-    primary_key: :moss_uuid, foreign_key: :default_moss_cost_carrier_uuid, inverse_of: false
-  belongs_to :default_moss_payment_term, class_name: "MossPaymentTerm", optional: true,
-    primary_key: :moss_payment_term_uuid, foreign_key: :default_moss_payment_term_uuid, inverse_of: :suppliers
-  belongs_to :default_moss_vat_rate, class_name: "MossTaxRate", optional: true,
-    primary_key: :moss_tax_rate_uuid, foreign_key: :default_moss_vat_rate_uuid, inverse_of: :suppliers
+  # The Moss supplier that owns the number.
+  belongs_to :owner, class_name: "MossSupplier", optional: true,
+    primary_key: :moss_supplier_uuid, foreign_key: :moss_uuid, inverse_of: :personal_account
 
   # Bookings whose Konto (account) is this personal account
   # rubocop:disable Rails/HasManyOrHasOneDependent -- deliberately no
@@ -59,22 +50,18 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
     foreign_key: :bookkeeping_account_number,
     inverse_of: :bookkeeping_account, dependent: :nullify
 
-  # moss_status is NULL for accounts without a Moss connection
-  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
-  scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
-  scope :deleted, -> { where(moss_status: STATUS_DELETED) }
-  # The Kreditoren the list shows and its name search finds.
-  scope :listed, -> {
-    where(visibility: "visible").or(where(visibility: "auto", moss_status: STATUS_ACTIVE))
-  }
   # The accounts that stand for the person, by number.
   scope :representing, ->(person) { where(represented_person_id: person.id).order(:number) }
+
+  # Active numbers whose Moss supplier is active, so payments can go to them.
+  scope :payable, -> { active.joins(:owner).merge(MossSupplier.active_in_moss) }
 
   # Every personal account with its two-sided booking totals as REAL columns:
   #
   #   booking_balance  SUM of DatevBooking.legs' signed_leg_amount for this
   #                    account number, 0 when it has no booking
   #   booking_count    how many bookings touch the account, 0 when none
+  #   owner_moss_status  the owner's Moss status (DELETED once removed)
   #
   # Both are computed in ONE derived table aliased back to
   # `wsjrdp_personal_accounts`, so they are ordinary columns of the relation:
@@ -95,20 +82,24 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
     from(Arel.sql(<<~SQL.squish))
       (SELECT pa.*,
               COALESCE(l.booking_balance, 0) AS booking_balance,
-              COALESCE(l.booking_count, 0) AS booking_count
+              COALESCE(l.booking_count, 0) AS booking_count,
+              #{Fin::NumberStatuses.owner_moss_status_sql("moss_suppliers", "moss_supplier_uuid", "pa")} AS owner_moss_status
          FROM wsjrdp_personal_accounts pa
          LEFT JOIN (#{totals.to_sql}) l ON l.leg_account_number = pa.number)
       AS wsjrdp_personal_accounts
     SQL
   }
 
-  def number_in_url? = number.to_s.match?(/\A[A-Za-z0-9]+\z/)
+  # The Moss supplier that owns the number, unless Moss deleted it.
+  def usable_supplier = owner&.then { |supplier| supplier if supplier.usable? }
 
-  def active?
-    moss_status == STATUS_ACTIVE
+  def usable_supplier? = !usable_supplier.nil?
+
+  # The bank details of the usable supplier; nil without one.
+  def bank_details
+    supplier = usable_supplier or return
+    BankDetails.new(**BankDetails.members.index_with { |field| supplier.public_send(field) })
   end
-
-  def deleted? = moss_status == STATUS_DELETED
 
   def denied_represented_person_ids = Array(additional_info.to_h[DENIED_PEOPLE_KEY]).map(&:to_i)
 
@@ -147,7 +138,41 @@ class WsjrdpPersonalAccount < ActiveRecord::Base
     Fin::PersonalAccountPersonLinks.named_person_id(name) == person.id
   end
 
+  # One digit more than a ledger account number.
+  def self.number_length = WsjrdpLedgerAccount.number_length + 1
+
+  # The pattern of a regular number of an account kind.
+  def self.number_format(kind) = /\A[#{FIRST_DIGITS.fetch(kind)}]\d{#{number_length - 1}}\z/
+
+  # A Moss supplier code as a creditor number, nil when it is none.
+  def self.number_from(code) = super&.then { |number| number if number_format("CREDITOR").match?(number) }
+
+  def self.number_problem(code)
+    super || (creditor_number_problem(trimmed_code(code)) unless number_from(code))
+  end
+
+  def self.creditor_number_problem(number)
+    if !number.match?(/\A\d+\z/) then "letters"
+    elsif number.length != number_length then "length"
+    else
+      "first_digit"
+    end
+  end
+  private_class_method :creditor_number_problem
+
+  def self.number_rule_values = {length: number_length, first_digits: FIRST_DIGITS.fetch("CREDITOR").tr("-", "–")}
+
+  # Bookings name a personal account where they name a ledger account.
+  def self.booked_numbers = WsjrdpLedgerAccount.booked_numbers
+
   private
+
+  def regular_number_fits_account_kind
+    return if number.blank? || WsjrdpMasterNumber.special?(number)
+    return if FIRST_DIGITS.key?(account_kind) && self.class.number_format(account_kind).match?(number)
+
+    errors.add(:number, :invalid)
+  end
 
   def write_denied_represented_person_ids(ids)
     info = additional_info.to_h.merge(DENIED_PEOPLE_KEY => ids)

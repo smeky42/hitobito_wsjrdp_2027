@@ -152,6 +152,13 @@ sync:
   # keeps the deadline set when the run started or was applied.
   deadline_moves_per_part: true
 
+# The finance tables.
+fin:
+  # DATEV's "Sachkontenlänge": characters of a ledger account number. A
+  # personal account number has one more. The sync pads shorter Moss codes
+  # with leading zeros. A value outside 1 to 30, or a missing one, raises an error.
+  ledger_account_number_length: 5
+
 # Stored documents (Wsjrdp2027::DocumentStore, doc/wsjrdp/documents.md).
 documents:
   # The upload root the documents' relative paths start from; empty means

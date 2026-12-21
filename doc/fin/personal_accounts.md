@@ -2,9 +2,11 @@
 
 This document describes, how supplier/creditor master data flows between
 **Moss** (spend management, the system where suppliers are created) and **DATEV
-Rechnungswesen** (bookkeeping), and how it maps onto our
-[`wsjrdp_personal_accounts`](../../db/migrate/20260823000200_add_wsjrdp_personal_accounts.rb)
-table. Based on a field-by-field comparison of two real exports of the same 88
+Rechnungswesen** (bookkeeping), and how it maps onto our tables:
+`moss_suppliers` holds the Moss suppliers, `wsjrdp_personal_accounts` the
+numbers with their DATEV and Hitobito values. A number row links the one
+supplier that owns its number (`moss_uuid`; doc/fin/master_numbers.md).
+Based on a field-by-field comparison of two real exports of the same 88
 creditors:
 
 * A Moss supplier export (27 columns, UTF-8; the columns are
@@ -26,9 +28,8 @@ creditors:
   (supplier, payables). Its number is one digit longer than the Sachkontenlänge
   ("Personen-Kontonummer: Sachkontennummernlänge + 1", doc 1003221) — with our
   5-digit chart (SKR 42) personal accounts are 6-digit: Debitoren
-  `1xxxxx`–`6xxxxx`, Kreditoren `7xxxxx`–`9xxxxx`. Our CHECK constraints
-  `chk_personal_account_number_six_digits` and
-  `chk_personal_account_kind_matches_number` encode exactly that.
+  `1xxxxx`–`6xxxxx`, Kreditoren `7xxxxx`–`9xxxxx`. The model takes the length
+  from the setting `fin.ledger_account_number_length`.
 * **Moss is the primary source for suppliers.** Suppliers are created/edited in
   Moss; an automatic sync (Moss → DATEV, via the DATEV Rechnungsdatenservice
   used by the [Moss–DATEV
@@ -42,12 +43,12 @@ creditors:
 ## Common fields
 
 Several fields/columns contain identical values, i.e., are truly synced between
-Moss and DATEV. In the Hitobito database we use non-prefixed column names for
-them:
+Moss and DATEV. Both tables use the same column names for them; the Moss
+value is in `moss_suppliers`, the DATEV value in `wsjrdp_personal_accounts`:
 
-| Moss column | DATEV field (exact) | eq/n | `wsjrdp_personal_accounts` column |
+| Moss column | DATEV field (exact) | eq/n | Column |
 |---|---|---|---|
-| `Supplier Number` | `Konto` | 88/88 | `number` (shared key) |
+| `Supplier Number` | `Konto` | 88/88 | `code` (Moss), `number` (DATEV) |
 | `Supplier Name` | `Name (Adressattyp Unternehmen)` | 86/88 ¹ | `name` |
 | `IBAN` | `IBAN-Nr. 1` | 59/59 | `iban` |
 | `SWIFT-Code` | `SWIFT-Code 1` | 51/51 | `bic` |
@@ -69,11 +70,10 @@ otherwise a DATEV import silently degrades the stored Unicode, cf.,
 ² The second address line is empty on all 88 rows on **both** sides, so there
 is no row on which the two could be compared — the pairing rests on the field
 semantics (Moss API `address.addressLine2`, DATEV's Rechnungsadresse block),
-not on observed data. Both branches map it, so whichever export carries a
-value first will fill `address_second_line`.
+not on observed data. Both sources map it onto `address_second_line` of
+their table.
 
-On import, both importing Moss and importing DATEV personal account data may
-write these common columns, cf., [Importing](#importing).
+Each source writes only its own table, cf., [Importing](#importing).
 
 
 ## Fields with same information but distinct encoding
@@ -83,9 +83,9 @@ dedicated database column.
 
 | Moss | DATEV | Relation | Stored — Moss side | Stored — DATEV side |
 |---|---|---|---|---|
-| `Type` = `COMPANY` | `Adressattyp` = `2` | Same meaning. DATEV codes (doc 1003221 field 7, there spelled "Adressatentyp"): `0` = keine Angabe, `1` = natürliche Person, `2` = Unternehmen (default). All 88 rows carry `2`. Note this says *company vs. natural person*, it does not say Kreditor. Moss API enum: only supplier objects, always companies here. | `moss_type` (enum verbatim) | `other_datev_columns["Adressattyp"]` |
-| `Payment Method` = `SEPA` | `Zahlungsträger` = `7` | DATEV codes (field 136): blank/`0` = per master data, `7` = SEPA-Überweisung mit einer Rechnung, `8` = SEPA-Überweisung mit mehreren Rechnungen, `9` = keine Überweisungen, Schecks. 79 of 88 rows carry `7`; 9 rows have no Zahlungsträger despite Moss `SEPA`. | `moss_default_payment_method` (value verbatim) | `other_datev_columns["Zahlungsträger"]` |
-| *(Moss API `id`, a UUID)* | `Nummer Fremdsystem` | **The sync's foreign key**: first 15 characters of the Moss supplier UUID (field 220 is `Text 15`). Populated on 77/88 rows — the remainder were presumably created before the sync or manually in DATEV. | `moss_uuid` — written by the Moss API sync; the CSV export does not carry the UUID | `datev_nummer_fremdsystem` |
+| `Type` = `COMPANY` | `Adressattyp` = `2` | Same meaning. DATEV codes (doc 1003221 field 7, there spelled "Adressatentyp"): `0` = keine Angabe, `1` = natürliche Person, `2` = Unternehmen (default). All 88 rows carry `2`. Note this says *company vs. natural person*, it does not say Kreditor. Moss API enum: only supplier objects, always companies here. | `moss_suppliers.supplier_type` (enum verbatim) | `other_datev_columns["Adressattyp"]` |
+| `Payment Method` = `SEPA` | `Zahlungsträger` = `7` | DATEV codes (field 136): blank/`0` = per master data, `7` = SEPA-Überweisung mit einer Rechnung, `8` = SEPA-Überweisung mit mehreren Rechnungen, `9` = keine Überweisungen, Schecks. 79 of 88 rows carry `7`; 9 rows have no Zahlungsträger despite Moss `SEPA`. | `moss_suppliers.default_payment_method` (value verbatim) | `other_datev_columns["Zahlungsträger"]` |
+| *(Moss API `id`, a UUID)* | `Nummer Fremdsystem` | **The sync's foreign key**: first 15 characters of the Moss supplier UUID (field 220 is `Text 15`). Populated on 77/88 rows — the remainder were presumably created before the sync or manually in DATEV. | `moss_suppliers.moss_supplier_uuid` — from the Moss API; the CSV export does not carry the UUID. The number row's `moss_uuid` names its owner. | `datev_nummer_fremdsystem` |
 
 
 ## Derived / redundant DATEV fields
@@ -132,80 +132,73 @@ branch):
   `SEPA-Mandatsreferenz 1..10`, the natürliche-Person name fields, `Sprache`,
   the individual fields (`Indiv. Feld 1..15`), and `Abw. Kontoinhaber 1..10`.
 
-**Moss only** (already covered by our schema):
+**Moss only** (columns of `moss_suppliers`):
 
 | Moss column | Meaning (per [Moss API](https://developers.getmoss.com/api/get-supplier-by-id)) | Our column |
 |---|---|---|
 | `Status` (`ACTIVE`/`DEACTIVATED`; API enum also `DELETED`) | supplier lifecycle in Moss: 79 active, 9 deactivated | `moss_status` |
-| `Vat ID` | Tax identifier of the supplier (API `vatIdNo`). **Not reliably a VAT id**: Moss accepts whatever is entered. 19 of 88 rows are populated; 10 of those are a real USt-IdNr and equal DATEV's `EU-Land` + `EU-UStID` concatenated (10/10 verified). The other 9 have no DATEV counterpart at all (`EU-UStID` empty, because that field only ever holds a USt-IdNr): 5 are a German *Steuernummer* in slash notation (`12/345/67890` and variants), the remaining 4 are bare digit strings of 9–11 digits with no separator. So treat the DATEV correspondence as conditional, and do not parse the first two characters as a country code without checking. | `moss_vat_id` |
-| `Expense account` / `Expense account code` | default expense sub-category (API `defaultExpenseAccountId`, resolved to name/number) | `moss_default_ledger_account_number` (code; the name goes to `other_moss_columns`) |
-| `Cost Center Name`/`Cost Center Number` | default cost center (API `defaultCostCenterId`) | `moss_default_cost_center_number` (the name goes to `other_moss_columns`) |
-| `Cost Carrier Name`/`Cost Carrier Number` | default cost carrier = our tax sphere (API `defaultCostCarrierId`) | `moss_default_sphere_number` (the name goes to `other_moss_columns`) |
-| `Team Name` | default team (API `defaultTeamId`) — Moss concept, absent in DATEV | `moss_default_team_name` |
-| `VAT Code`/`VAT Rate`/`VAT Name` | default VAT rate (API `defaultVatRateId`, resolved) | `other_moss_columns`; the API sync stores the UUID in `default_moss_vat_rate_uuid` (`moss_tax_rates`) |
-| `Payment term - Number`/`- Description` | default payment terms (API `paymentTermId`, resolved) | `other_moss_columns`; the API sync stores the UUID in `default_moss_payment_term_uuid` (`moss_payment_terms`) |
-| `Account Holder Name` | bank account holder if it differs from the supplier name. DATEV has per-bank equivalents (`Abw. Kontoinhaber 1..10`), unpopulated here, so there is nothing to reconcile — hence the `moss_` prefix. | `moss_account_holder_name` |
-| `Currency` | Supplier default currency (API `currency`, ISO 4217): EUR on 78, PLN on 2, empty on 8 of 88. Worth keeping: the two PLN suppliers are **exactly** the creditors of our four foreign-currency bookings, so the field predicts where `transaction_currency ≠ base_currency` occurs. DATEV has no counterpart — its DebKred field `Währungssteuerung` is unused in our data. | `moss_default_currency` |
+| `Vat ID` | Tax identifier of the supplier (API `vatIdNo`). **Not reliably a VAT id**: Moss accepts whatever is entered. 19 of 88 rows are populated; 10 of those are a real USt-IdNr and equal DATEV's `EU-Land` + `EU-UStID` concatenated (10/10 verified). The other 9 have no DATEV counterpart at all (`EU-UStID` empty, because that field only ever holds a USt-IdNr): 5 are a German *Steuernummer* in slash notation (`12/345/67890` and variants), the remaining 4 are bare digit strings of 9–11 digits with no separator. So treat the DATEV correspondence as conditional, and do not parse the first two characters as a country code without checking. | `vat_id` |
+| `Expense account` / `Expense account code` | default expense sub-category (API `defaultExpenseAccountId`) | `default_expense_account_uuid` (API) |
+| `Cost Center Name`/`Cost Center Number` | default cost center (API `defaultCostCenterId`) | `default_cost_center_uuid` (API) |
+| `Cost Carrier Name`/`Cost Carrier Number` | default cost carrier = our tax sphere (API `defaultCostCarrierId`) | `default_cost_carrier_uuid` (API) |
+| `Team Name` | default team (API `defaultTeamId`) — Moss concept, absent in DATEV | `default_team_uuid` (API) |
+| `VAT Code`/`VAT Rate`/`VAT Name` | default VAT rate (API `defaultVatRateId`, resolved) | `default_vat_rate_uuid` (API, `moss_tax_rates`) |
+| `Payment term - Number`/`- Description` | default payment terms (API `paymentTermId`, resolved) | `default_payment_term_uuid` (API, `moss_payment_terms`) |
+| `Account Holder Name` | bank account holder if it differs from the supplier name. DATEV has per-bank equivalents (`Abw. Kontoinhaber 1..10`), unpopulated here, so there is nothing to reconcile. | `account_holder_name` (CSV) |
+| `Currency` | Supplier default currency (API `currency`, ISO 4217): EUR on 78, PLN on 2, empty on 8 of 88. Worth keeping: the two PLN suppliers are **exactly** the creditors of our four foreign-currency bookings, so the field predicts where `transaction_currency ≠ base_currency` occurs. DATEV has no counterpart — its DebKred field `Währungssteuerung` is unused in our data. | `currency` |
 
 The second address line is not listed here: both systems have the field (Moss
-`Second line`, DATEV `Adresszusatz (Rechnungsadresse)`), both branches map it
+`Second line`, DATEV `Adresszusatz (Rechnungsadresse)`), both sources map it
 onto `address_second_line`, and both are empty on all 88 rows — see the
 [Common fields](#common-fields) table, footnote ².
 
 
 ## Importing
 
-Both DATEV and Moss data is fed into the same table. The import upserts on the
-account number and derives `account_kind` (`CREDITOR`/`DEBITOR`) from the number
-range. Each writes **only its own** columns: the DATEV branch never touches
-`moss_*` / `other_moss_columns`, the Moss branch never touches `datev_*` /
-`other_datev_columns`, and neither touches the Hitobito-owned `short_name`,
-`aliases`, `description`, `comment`, `visibility`, `represented_person_id` and
-`additional_info`
-(`display_short_name` — short_name falling back to name — is generated by the
-database and cannot be written at all). Fields without a dedicated column are
-preserved verbatim in the respective JSONB column `other_*_columns`, keyed by
-their original header, so nothing an export ships is silently dropped.
+Each source writes its own table:
 
-The two branches deliberately differ in how they treat the **shared** text
-fields (`name`, `street`, `address_second_line`, `city`):
+* **Moss → `moss_suppliers`**: the Synchronisation ([sync.md](sync.md)),
+  from the API and from the supplier CSV export. It keeps the Unicode Moss
+  stores. On a number row it writes only `moss_uuid`, `status`, the name by
+  the name rule of the sync and, on a new row, `account_kind`; never bank
+  details or address.
+* **DATEV → `wsjrdp_personal_accounts`**: the DebKred import of
+  wsjrdp_scripts. It derives `account_kind` (`CREDITOR`/`DEBITOR`) from the
+  number range and never touches the Hitobito-owned `short_name`, `aliases`,
+  `description`, `comment`, `status`, `represented_person_id` and
+  `additional_info` (`display_short_name` — short_name falling back to name —
+  is generated by the database and cannot be written at all). Fields without
+  a column stay verbatim in `other_datev_columns`, keyed by their header.
+  * An empty bank or address field clears the stored value; only an empty
+    `name` keeps the stored one.
+  * `name` is compared transliteration-aware: a DATEV name equal to the
+    stored one in CP1252 does not overwrite it
+    ([datev_cp1252.md](datev_cp1252.md)).
+  * `iban` and `bic` come from the bank slot marked `Kennz. Hauptbankverb.`;
+    without such a slot they stay empty. Every slot stays in
+    `other_datev_columns`.
+  * `datev_seen_at` is the creation time of the newest DATEV file that
+    contained the number.
 
-* **Moss import — plain overwrite.** Moss stores Unicode and is the system of
-  record for suppliers, so a differing value simply wins. Because the two
-  systems are kept in sync, a difference is also a signal: the import logs it
-  as suspected sync drift before applying it.
-* **Moss API sync** (`/fin/sync`, see [sync.md](sync.md)) — like the Moss
-  import, but it never writes `moss_account_holder_name`, `moss_type`,
-  `address_second_line` or `other_moss_columns`: the API has no such fields.
-* **DATEV import — transliteration-aware.** A DATEV export is CP1252 and
-  cannot carry characters outside that charset, so `Gdańsk` arrives as
-  `Gdansk`. Details about this issue and the handling are described in
-  [datev_cp1252.md](datev_cp1252.md). The protection covers **every free-text
-  column the DATEV branch writes**, `datev_short_name` and the values inside
-  `other_datev_columns` included.
+The DATEV bank details and address of a personal account are stored only:
+no page shows them and no reader uses them.
 
 
 ## Consequences for our model
 
-* Only the columns both systems genuinely share stay unprefixed: `number`,
-  `name`, `iban`, `bic`, `street`, `address_second_line`, `post_code`, `city`
-  and `country` — either import may write them.
-* Everything a single system owns carries its prefix — `moss_status`,
-  `moss_type`, `moss_vat_id`, `moss_default_currency`,
-  `moss_default_payment_method`, `moss_account_holder_name`, `moss_default_*` on
-  the one side, `datev_short_name` and `datev_nummer_fremdsystem` on the
-  other. `moss_uuid` and the `default_moss_*_uuid` references come from the
-  Moss API sync only.
+* The bank details of a Kreditor are those of its owner supplier
+  (`WsjrdpPersonalAccount#bank_details`: account holder, IBAN, BIC,
+  address), when the supplier exists and is neither removed from Moss nor
+  DELETED — a usable supplier. Without one there are none.
 * Unmapped extra fields land in `other_moss_columns` / `other_datev_columns`
   keyed by the original header, so nothing an export ships is silently dropped.
 * The DATEV bank slots 2–5 need no model of their own: in the current data they
-  only ever duplicate `IBAN-Nr. 1`, so `iban` / `bic` lose nothing.  They
-  survive inside `other_datev_columns`. Should a supplier ever gain a genuinely
+  only ever duplicate the main slot. Should a supplier ever gain a genuinely
   second account, that assumption has to be rechecked — the marker to watch is
   `Kennz. Hauptbankverb. n` pointing at a slot with a different IBAN.
 * All 88 personal accounts are Kreditoren today. Debitoren (`1xxxxx`–`6xxxxx`,
-  `account_kind = 'DEBITOR'`) are prepared for in the schema (CHECK constraints,
-  `account_type` routing in `datev_bookings`) but unused.
+  `account_kind = 'DEBITOR'`) are prepared for in the schema (`account_type`
+  routing in `datev_bookings`) but unused.
 
 
 ## The person a personal account stands for
@@ -221,7 +214,7 @@ it. The tab Abstimmung › Kreditoren ↔ Personen
   column IBAN-Abgleich says so. A suggestion is preselected only where the
   IBAN matches and all bank details equal the refund account's (holder,
   IBAN, BIC, address; `Wsjrdp2027::PersonalAccountBankDeviations`), and
-  never for an account deleted in Moss.
+  never for an account without a usable supplier.
 * Linking never overwrites a link. `represented_person_link_meta` keeps who
   linked it, when, and whether the IBAN matched (`name_iban` or `name`;
   doc/fin/recon_linking.md).
@@ -238,8 +231,9 @@ it. The tab Abstimmung › Kreditoren ↔ Personen
   The fee page warns by the same rule. The deregistration tab compares the
   same bank details, plus the default ledger account, cost center, sphere
   and team. A field the refund account leaves empty is not compared. All of
-  them skip an account deleted in Moss, but not a deactivated one. The row's
-  detail shows a deleted account's values but offers none to take over.
+  them skip an account without a usable supplier, but not one with a
+  deactivated supplier. Such an account has no values to compare or take
+  over.
 * A row's detail shows the bank details of the personal account, the person
   and the current deregistration side by side. Grey, dotted text marks where the
   person differs from the deregistration. That is no error: the refund may go
@@ -292,9 +286,10 @@ each at the field its pointer names. An uncertain address only warns.
 * Moss answers with the new supplier's id. Its creditor number comes a moment
   later: first Moss shows the name as a provisional code ("TN17"), then the
   accounting link sets the number. `Wsjrdp2027::MossSupplierCompletion` reads
-  the supplier until it has its number, then stores it as a personal account
-  the way the supplier sync stores it, links it to the person, and from the
-  Abmeldung page as the refund account of the current deregistration.
+  the supplier until it has its number, then stores it in `moss_suppliers`,
+  links its number the way the supplier sync does (under the lock of the
+  supplier sync), links the account to the person, and from the Abmeldung
+  page as the refund account of the current deregistration.
 * It reads first from the page, after pauses of 1, 2, 3, 5 and then 8
   seconds, with a spinner, for about a minute (Moss took 31 s once); then
   `MossSupplierCompletionJob` goes on in the background after 30 s, 1, 2,
@@ -308,9 +303,10 @@ each at the field its pointer names. An uncertain address only warns.
   end with an active account that already stands for the person. Such a
   link is set by hand. The fee and deregistration pages check for it when
   the viewer may create the person's personal account.
-  Otherwise it takes the one active account of the name sent that stands
-  for no one else and arrived after the attempt started. Where several
-  have the name, it takes the one with the IBAN sent. Where several still
+  Otherwise it takes the account of the one ACTIVE supplier of the name
+  sent that Moss created after the attempt started, if that account is
+  active and stands for no one else. Where several have the name, it takes
+  the one with the IBAN sent. Where several still
   fit, the attempt waits and both pages show a hint. For a created attempt,
   `found_by` in the file says how the account was found.
 * Each attempt is a JSON file under `private/moss/writes/`
@@ -327,19 +323,18 @@ controller:
 
 - `/fin/bookkeeping/personal_accounts/:number` for a number of letters and
   digits only. This also works for a number without master data.
-- `/fin/bookkeeping/personal_accounts/by_id/:id` for any other number, such
-  as `~<moss-uuid>`.
+- `/fin/bookkeeping/personal_accounts/by_id/:id` for any other number (a
+  special number, doc/fin/master_numbers.md).
 
 Links are built with `personal_account_page_path` (and
 `edit_personal_account_page_path`), which picks the number form when it can.
 An unsaved account whose number does not fit has no page URL.
 
-## Visibility in the list
+## Status in the list
 
-The Kreditoren list shows a Kreditor set to "immer anzeigen", never one set to
-"ausblenden", and one on "automatisch" while it is active in Moss. A Kreditor
-the list leaves out is not found by its name search either; its own page stays
-reachable.
+The Kreditoren list shows active Kreditoren by default; the status filter
+shows the others (doc/fin/master_numbers.md). Its own page stays reachable
+whatever the status.
 
 ## Aliases
 

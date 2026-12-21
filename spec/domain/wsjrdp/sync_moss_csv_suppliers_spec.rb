@@ -9,92 +9,56 @@
 
 require "spec_helper"
 
-# The supplier list of the Moss CSV source, with a fake Moss client for the
-# lookups. The data is made up (spec/fixtures/files/moss).
+# The supplier list of the Moss CSV source, read from a file and planned
+# and applied. The data is made up.
 describe Wsjrdp::Sync::MossCsv::Suppliers do
-  include SyncSpecHelpers
+  let(:context) { Wsjrdp::Sync::Context.new(data: {}, now: Time.current, actor: people(:cmt_leader)) }
+  let(:header) { "Supplier Name,Supplier Number,Status,Type,Account Holder Name,IBAN,Vat ID,Verifier,VAT Name\n" }
 
-  let(:actor) { people(:cmt_leader) }
-  let(:documents_root) { Pathname(Dir.mktmpdir("wsjrdp-documents")) }
-  let(:credential) { double(kind: nil, account_key: "lesen", version_id: nil) }
-  let(:header) { "Supplier Name,Supplier Number,Status,Type,Account Holder Name,Verifier\n" }
-  let!(:account) do
-    WsjrdpPersonalAccount.create!(number: "700043", name: "Verein Stuttgart", moss_status: "active",
-      moss_type: "COMPANY", other_moss_columns: {"Verifier" => "Alt", "VAT Name" => "Vorsteuer"})
+  def supplier(uuid, code, status = "ACTIVE", **attributes)
+    MossSupplier.create!(moss_supplier_uuid: "5a000000-0000-4000-8000-#{uuid.rjust(12, "0")}", code: code,
+      moss_status: status, **attributes)
   end
 
-  before do
-    allow(Wsjrdp2027::DocumentStore).to receive(:root).and_return(documents_root)
-    allow(Wsjrdp::Sync::MossApi).to receive_messages(credential: credential, client: client, credential_source: "YAML")
+  def plan_and_apply(csv)
+    part = described_class.new(context)
+    plan = part.plan("rows" => Wsjrdp::MossCsv.read(header + csv, filename: "suppliers.csv").rows)
+    part.apply({}, plan)
+    part.applied
+    plan
   end
 
-  after { FileUtils.rm_rf(documents_root) }
-
-  def upload(csv, account_key: "lesen")
-    item = Wsjrdp::Sync::MossCsv::Upload::Item.new(filename: "suppliers.csv", bytes: (header + csv).b)
-    Wsjrdp::Sync::MossCsv::Upload.new(files: [item], actor: actor, origin: "ui", account_key: account_key).call
-  end
-
-  def apply(run) = Wsjrdp::Sync::Apply.new(run.reload, actor: actor, confirmed: true, warnings_confirmed: true).call
-
-  def part(run) = run.parts.reload.find { |record| record.part_key == described_class.key }
-
-  def notice_codes(run) = part(run).plan_object.warnings.map(&:code)
-
-  it "writes account holder and type of a known account, clears a blank verifier and keeps other Moss columns" do
-    run = upload(<<~CSV)
-      Verein Stuttgart,700043,ACTIVE,COMPANY,Verein e.V.,
-      Verein Doppelt,700043,ACTIVE,COMPANY,Anders,Neu
-      Ohne Nummer,AB12,ACTIVE,COMPANY,Ohne,
+  it "writes the one live supplier of a code, adds none and skips a code with several or no live supplier" do
+    account = WsjrdpPersonalAccount.create!(number: "700043", name: "Verein Stuttgart")
+    written = supplier("1", "700043", name: "Verein", iban: "DE02120300000000202051", vat_id: "DE1",
+      other_moss_columns: {"Verifier" => "Alt", "VAT Name" => "Vorsteuer", "From API" => "x"})
+    deleted = supplier("2", "700043", "DELETED", name: "Verein alt")
+    %w[3 4].each { |uuid| supplier(uuid, "700077") }
+    supplier("5", "700088", moss_removed_at: Time.current)
+    plan = nil
+    csv = <<~CSV
+      Verein Stuttgart,700043 ,ACTIVE,COMPANY,Verein e.V.,DE89370400440532013000,,Neu,
+      Verein Doppelt,700043,ACTIVE,COMPANY,Anders,,,,
+      Zweimal,700077,ACTIVE,COMPANY,Zweimal,,,,
+      Entfernt,700088,ACTIVE,COMPANY,Entfernt,,,,
+      Ohne Code,,ACTIVE,COMPANY,Ohne,,,,
     CSV
-
-    expect(notice_codes(run)).to contain_exactly("csv_duplicate_number", "csv_invalid_number")
-    apply(run)
-
-    expect(account.reload).to have_attributes(moss_account_holder_name: "Verein e.V.", moss_type: "COMPANY",
-      other_moss_columns: {"VAT Name" => "Vorsteuer"}, name: "Verein Stuttgart")
-  end
-
-  it "creates an account from the one Moss supplier of the number, and says why it creates no other" do
-    WsjrdpPersonalAccount.create!(number: "700099", moss_uuid: "5a000000-0000-4000-8000-000000700050")
-    lists["suppliers"].push(*%w[c1 c2].map { |id| {"id" => id, "code" => "700077", "name" => "Zweimal"} })
-    lists["suppliers"] << lists["suppliers"].find { |supplier| supplier["code"] == "700131" } # repeated by paging
-    run = upload(<<~CSV)
-      Hostel Gdańsk,700131,ACTIVE,COMPANY,Hostel sp. z o.o.,Prüferin
-      Konflikt GmbH,700050,ACTIVE,COMPANY,Konflikt GmbH,
-      Zweimal,700077,ACTIVE,COMPANY,Zweimal,
-      Niemand,700088,ACTIVE,COMPANY,Niemand,
-    CSV
-
-    expect(notice_codes(run)).to contain_exactly("moss_supplier_with_other_number", "several_moss_suppliers",
-      "no_moss_supplier")
     allow(Wsjrdp2027::MossWriteRecord).to receive(:open).and_call_original
-    apply(run)
 
-    expect(Wsjrdp2027::MossWriteRecord).to have_received(:open).with(Wsjrdp2027::MossSupplierCreation::ACTION)
+    expect { plan = plan_and_apply(csv) }.not_to change(MossSupplier, :count)
 
-    expect(WsjrdpPersonalAccount.find_by!(number: "700131")).to have_attributes(
-      moss_uuid: "5a000000-0000-4000-8000-000000700131", name: "Hostel Gdańsk", moss_status: "active",
-      account_kind: "CREDITOR", moss_default_currency: "PLN", moss_account_holder_name: "Hostel sp. z o.o.",
-      moss_type: "COMPANY", other_moss_columns: {"Verifier" => "Prüferin"}
-    )
-    expect(WsjrdpPersonalAccount.where(number: %w[700050 700077 700088])).to be_empty
-  end
-
-  it "keeps the verifier when the file lacks the column, and lists each row without a number" do
-    rows = [{"number" => "700043", "name" => "Verein Stuttgart", "account_holder_name" => "Verein e.V.", "type" => "COMPANY"},
-      {"number" => "", "name" => "Ohne A"}, {"number" => "", "name" => "Ohne B"}]
-    plan = described_class.new(Wsjrdp::Sync::Context.new(data: {}, now: Time.current, actor: actor)).plan("rows" => rows)
-
-    expect(plan.changes.map(&:values)).to eq([{"moss_account_holder_name" => [nil, "Verein e.V."]}])
-    expect(plan.warnings.map(&:keys)).to eq([["Ohne A", "Ohne B"]])
-  end
-
-  it "looks nothing up without an account" do
-    allow(client).to receive(:list).and_call_original
-    run = upload("Hostel Gdańsk,700131,ACTIVE,COMPANY,Hostel,\n", account_key: nil)
-
-    expect(notice_codes(run)).to eq(["supplier_not_looked_up"])
-    expect(client).not_to have_received(:list)
+    aggregate_failures do
+      expect(Wsjrdp::Sync::MossCsv.parts_for([:moss_suppliers])).to eq([described_class])
+      expect(plan.warnings.to_h { |notice| [notice.code, notice.keys] }).to eq(
+        "csv_no_record" => %w[700088 Ohne\ Code], "csv_several_records" => ["700077"], "csv_duplicate_code" => ["700043"]
+      )
+      expect(described_class.lock_keys).to eq([Wsjrdp::Sync::MossApi::Suppliers.key, described_class.key])
+      expect(written.reload).to have_attributes(name: "Verein Stuttgart", account_holder_name: "Verein e.V.",
+        supplier_type: "COMPANY", iban: "DE89370400440532013000", vat_id: "DE1", moss_status: "ACTIVE",
+        other_moss_columns: {"Verifier" => "Neu", "From API" => "x"})
+      expect(deleted.reload).to have_attributes(name: "Verein alt", account_holder_name: nil)
+      expect(account.reload).to have_attributes(name: "Verein Stuttgart", moss_uuid: nil)
+      expect(Wsjrdp2027::MossWriteRecord).to have_received(:open).with(Wsjrdp2027::MossSupplierCreation::ACTION)
+    end
   end
 end

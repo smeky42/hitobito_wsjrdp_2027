@@ -146,11 +146,11 @@ class Fin::UnitBookingReconciliation
     proposal_cost_centers[PROPOSED_SECONDARY_COST_CENTERS[account_number.to_s]]
   end
 
-  # What a secondary cost center may be set to: every cost center that is not a
+  # What a secondary cost center may be set to: every active cost center that is not a
   # unit's own, the placeholder number the Kostenstellen list pins out
   # excluded.
   def assignable_cost_centers
-    @assignable_cost_centers ||= WsjrdpCostCenter.where(is_unit_cost_center: [false, nil])
+    @assignable_cost_centers ||= WsjrdpCostCenter.active.where(is_unit_cost_center: [false, nil])
       .where.not(number: Fin::CostCentersController::HIDDEN_COST_CENTER_NUMBER).order(:number).to_a
   end
 

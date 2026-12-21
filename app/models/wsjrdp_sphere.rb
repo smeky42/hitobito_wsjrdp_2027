@@ -11,26 +11,16 @@
 # cost carrier.
 class WsjrdpSphere < ActiveRecord::Base
   include WsjrdpBudgetable
+  include WsjrdpMasterNumber
+  include WsjrdpNumberStatus
 
-  STATUS_ACTIVE = "active"
-  STATUS_DEACTIVATED = "deactivated"
-  STATUS_DELETED = "deleted"
-
-  # The foreign key is spelled out: the column is `manager_person_id`, not the
-  # `manager_id` a belongs_to would derive from the association name.
-  belongs_to :manager, class_name: "Person", optional: true,
-    foreign_key: :manager_person_id, inverse_of: :managed_spheres
+  # The Moss item that owns the number.
+  belongs_to :owner, class_name: "MossDimensionItem", optional: true,
+    primary_key: :moss_dimension_item_uuid, foreign_key: :moss_uuid, inverse_of: :sphere
 
   validates :number, presence: true, uniqueness: true
 
-  # moss_status is NULL for spheres unknown to Moss
-  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
-  scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
-  scope :deleted, -> { where(moss_status: STATUS_DELETED) }
-
-  def active?
-    moss_status == STATUS_ACTIVE
-  end
+  def self.booked_numbers = DatevBooking.distinct.pluck(:sphere_number).to_set
 
   def to_s
     "#{number} #{display_short_name}"

@@ -17,6 +17,8 @@ class MossTeam < ActiveRecord::Base
 
   validates :moss_team_uuid, presence: true, uniqueness: true
 
+  alias_attribute :status, :moss_status
+
   belongs_to :department, class_name: "MossDepartment", optional: true,
     primary_key: :moss_department_uuid, foreign_key: :moss_department_uuid, inverse_of: :teams
   belongs_to :team_lead, class_name: "MossUser", optional: true,
@@ -25,14 +27,14 @@ class MossTeam < ActiveRecord::Base
   # rubocop:disable Rails/HasManyOrHasOneDependent -- references may dangle
   has_many :users, class_name: "MossUser",
     primary_key: :moss_team_uuid, foreign_key: :moss_team_uuid, inverse_of: :team
-  # Suppliers (creditors) whose new expenses go to this team.
-  has_many :default_suppliers, class_name: "WsjrdpPersonalAccount",
-    primary_key: :moss_team_uuid, foreign_key: :default_moss_team_uuid, inverse_of: :default_moss_team
+  # Suppliers whose new expenses go to this team.
+  has_many :default_suppliers, class_name: "MossSupplier",
+    primary_key: :moss_team_uuid, foreign_key: :default_team_uuid, inverse_of: :default_team
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
-  scope :active, -> { where(status: STATUS_ACTIVE) }
+  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
   # In Moss and not archived: what the counts count.
-  scope :current, -> { in_moss.where("moss_teams.status IS DISTINCT FROM ?", STATUS_ARCHIVED) }
+  scope :current, -> { in_moss.where("moss_teams.moss_status IS DISTINCT FROM ?", STATUS_ARCHIVED) }
 
   def to_s = name.presence || moss_team_uuid
 end

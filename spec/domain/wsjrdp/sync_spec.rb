@@ -45,7 +45,8 @@ describe Wsjrdp::Sync do
       api, csv = described_class.tree.children
       organisation, master_data = api.children
 
-      expect([csv.label, csv.children.map(&:label)]).to eq(["Moss CSV", ["Benutzer", "Lieferanten (Kreditoren)"]])
+      expect([csv.label, csv.children.map(&:label)]).to eq(["Moss CSV",
+        ["Benutzer", "Kostenstellen", "Sphären (Kostenträger)", "Sachkonten", "Lieferanten (Kreditoren)"]])
       expect([api.label, organisation.label, master_data.label]).to eq(["Moss API", "Organisationsstruktur", "Stammdaten"])
       expect((organisation.children + master_data.children).map(&:part)).to eq(described_class.parts_of(:moss_api))
     end
@@ -95,8 +96,9 @@ describe Wsjrdp::Sync do
       expect(codes(run, users_key)).to contain_exactly("unknown_manager", "without_person", "without_person_deactivated")
       expect(run.warnings?).to be(false)
       manager = part(run, users_key).plan_object.warnings.find { |notice| notice.code == "unknown_manager" }
-      expect(manager.items.values)
-        .to eq(["Cem Ohneteam · Status: DEACTIVATED · E-Mail: ohne.team@example.org → b0000000-0000-4000-8000-000000000099"])
+      expect(manager.items.values).to eq([{"moss_first_name" => "Cem", "moss_last_name" => "Ohneteam",
+                                           "moss_email" => "ohne.team@example.org", "moss_status" => "DEACTIVATED",
+                                           "moss_manager_uuid" => "b0000000-0000-4000-8000-000000000099"}])
       names = part(run, users_key).files.pluck("name")
 
       expect(names).to eq(%w[data-users data-paging meta].map { |file| "20261123T142501Z_run-#{run.id}_#{users_key}.#{file}.json" })
@@ -120,7 +122,7 @@ describe Wsjrdp::Sync do
 
       notice = part(start, Wsjrdp::Sync::MossApi::Departments.key).plan_object.warnings.sole
 
-      expect(notice.items).to eq(department["id"] => "#{department["id"]} → b0000000-0000-4000-8000-0000000000ff")
+      expect(notice.items).to eq(department["id"] => {"moss_owner_uuid" => "b0000000-0000-4000-8000-0000000000ff"})
     end
 
     it "reads the teams and users of every status, also those the whole list leaves out but counts" do
@@ -191,8 +193,8 @@ describe Wsjrdp::Sync do
 
       expect(found).to have_attributes(level: "important")
       expect(found.items.keys).to eq(["person:#{person.id}"])
-      expect(found.items.values.first).to include("Vertrag: confirmed", "Moss-E-Mail: nicht.in.moss@example.org")
-      expect(found.items.values.first).to end_with("kein Moss-Benutzer namens #{person.first_name} #{person.last_name}")
+      expect(found.items.values.first).to include("person_id" => person.id, "person_name" => person.full_name,
+        "contract_status" => "confirmed", "person_moss_email" => "nicht.in.moss@example.org", "same_name_moss_users" => [])
     end
 
     it "names the Moss users of the same name, in case the e-mail is wrong" do
@@ -201,11 +203,11 @@ describe Wsjrdp::Sync do
         moss_email: "falsch@example.org")
       person.update_columns(status: "confirmed", contract_status: "confirmed")
 
-      text = notice(start, "person_without_moss_user").items["person:#{person.id}"]
+      item = notice(start, "person_without_moss_user").items["person:#{person.id}"]
 
-      role = person.reload.wsjrdp_role
-      expect(text.include?("Rolle: #{role}")).to eq(role.present?)
-      expect(text).to end_with("Moss-Benutzer gleichen Namens: #{user["email"]} (#{user["status"]})")
+      expect(item["wsjrdp_role"]).to eq(person.reload.wsjrdp_role.presence)
+      expect(item["same_name_moss_users"])
+        .to contain_exactly(include("moss_user_uuid" => user["id"], "moss_email" => user["email"], "moss_status" => user["status"]))
     end
 
     it "only hints at one without a contract or who left" do

@@ -32,14 +32,7 @@ module Fin::MossUsersHelper
     Fin::MossUsersColumns::COLUMNS.map { |col| col.to_table_column(cell: cells.fetch(col.key)) }
   end
 
-  # Without a Moss name (invited users) the linked person's name stands in.
-  def moss_users_name_cell(user)
-    return moss_org_name_cell(user) if user.full_name.present?
-
-    stand_in = user.person&.full_name.presence || user.email.presence || user.moss_user_uuid
-    moss_org_name_cell(user, content_tag(:span, stand_in, class: "fst-italic text-muted",
-      title: "Noch kein Name in Moss"))
-  end
+  def moss_users_name_cell(user) = moss_org_name_cell(user, moss_user_label(user.full_name, user.moss_user_uuid))
 
   def fin_format_moss_user_status(user) = moss_org_status_with_raw(user)
 

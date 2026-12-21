@@ -543,7 +543,7 @@ module Fin::BookingsHelper
     safe_join([number, content_tag(:span, "(unbekannt)", class: "text-danger")], " ")
   end
 
-  # The sub cost centers assignable to this booking: those of its OWN cost
+  # The sub cost centers assignable to this booking: the active ones of its OWN cost
   # center, since a sub cost center number is unique within its cost center
   # only. Like fin_cost_center_select_options appends the booked-but-unknown
   # numbers, the booking's current value is appended when it does not resolve,
@@ -551,7 +551,7 @@ module Fin::BookingsHelper
   def fin_sub_cost_center_select_options(booking)
     opts = [["nicht gesetzt", ""]]
     if booking.cost_center_number.present?
-      WsjrdpSubCostCenter.where(cost_center_number: booking.cost_center_number)
+      WsjrdpSubCostCenter.active.where(cost_center_number: booking.cost_center_number)
         .order(:number).each { |sub| opts << [sub.to_s, sub.number] }
     end
     current = booking.sub_cost_center_number
@@ -570,8 +570,9 @@ module Fin::BookingsHelper
       style: "max-width: 12ch")
   end
 
+  # The active cost centers, then every other booked number.
   def fin_cost_center_select_options
-    names = WsjrdpCostCenter.order(:number).pluck(:number, :name).to_h
+    names = WsjrdpCostCenter.active.order(:number).pluck(:number, :name).to_h
     booked = DatevBooking.where.not(cost_center_number: nil).distinct.pluck(:cost_center_number) +
       DatevBooking.where.not(secondary_cost_center_number: nil).distinct.pluck(:secondary_cost_center_number)
     opts = [["nicht gesetzt", ""]]

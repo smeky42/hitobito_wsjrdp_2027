@@ -158,12 +158,12 @@ module Wsjrdp::Sync::MossApi
       gone = changes.select { |change| change.action == "remove" }
       notices = []
       if gone.any? && gone.size == WsjrdpFinAccount.in_moss.count
-        notices << warning("many_removed", gone.to_h { |change| [change.key, change.label] }, table: self.class.label)
+        notices << warning("many_removed", gone.to_h { |change| [change.key, {"name" => change.label}] }, table: self.class.label)
       end
       differing = accounts.select { |_uuid, (account, attributes)| status_differs?(account, attributes) }
       if differing.any?
         notices << important("status_differs", differing.to_h { |uuid, (account, attributes)|
-          [uuid, "#{account} · Hitobito #{account.status_display} · Moss #{attributes["moss_account_status"]}"]
+          [uuid, {"name" => account.to_s, "status" => account.status, "moss_status" => attributes["moss_account_status"]}]
         })
       end
       notices

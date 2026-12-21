@@ -48,7 +48,14 @@ More than one match is an error.
 | Kind | Required fields | Optional fields |
 | --- | --- | --- |
 | `moss_users` | `name`, `status`, `email`, `phone`, `team`, `role` | `bank_account` (`Bankverbindung`, German export only) |
-| `moss_suppliers` | `number`, `name`, `account_holder_name`, `type` (English titles only) | `verifier` |
+| `moss_suppliers` | `number`, `name`, `account_holder_name`, `type` (English titles only) | `status`, `vat_id`, `iban`, `bic`, `currency`, `payment_method`, `expense_account_code`, `cost_center_number`, `cost_carrier_number`, `team_name`, the address; other columns |
+| `moss_cost_centers` | `number`, `name`, `status`, `manager` (English titles only) | |
+| `moss_cost_carriers` | `number`, `name`, `status`, `manager` (English titles only) | |
+| `moss_expense_accounts` | `number`, `name`, `category`, `status` (English titles only) | other columns |
+
+A kind with "other columns" keeps every column without a field in each
+row under `other_columns` (`{title => value}`), and does not list them in
+`ignored_columns`.
 
 Values stay text as Moss wrote them (`ACTIVE`, `TEAMLEAD USER`, `Ja`).
 What they mean is decided by the sync part that uses the file.

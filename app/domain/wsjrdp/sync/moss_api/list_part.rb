@@ -9,15 +9,18 @@
 module Wsjrdp::Sync::MossApi
   # A part that copies one Moss list into one table keyed by Moss UUID
   # (Wsjrdp::Sync::MossTable). A subclass names the list, the table and how
-  # a record maps onto its columns, and may add notices.
+  # a record maps onto its columns, and may add notices and changes to other
+  # tables (side changes, keyed "<prefix>:<id>").
   class ListPart < Wsjrdp::Sync::Part
     self.source = KIND
     # Removing every row, or more than this share and MANY_REMOVED_MIN, is a
     # warning: Moss may have answered too little.
     MANY_REMOVED_SHARE = 0.1
     MANY_REMOVED_MIN = 5
-    # The key prefix of a change to a person (#person_changes).
+    # The key prefix of a change to a person.
     PERSON_KEY = Wsjrdp::Sync::PersonInfoChanges::PERSON_KEY
+    # The key of a side change; a Moss UUID has no colon.
+    SIDE_KEY = /\A[a-z_]+:/
 
     class_attribute :path, :model, :uuid_column, instance_writer: false
     # The column a notice is about, by its code: its chip stands at that
@@ -56,7 +59,7 @@ module Wsjrdp::Sync::MossApi
     def plan(data)
       records = records(data)
       table = table(records)
-      changes = table.changes { |record| label(record) } + person_changes(records)
+      changes = table.changes { |record| label(record) }
       notices = []
       unless complete?(data)
         placeholders = placeholders(records)
@@ -64,13 +67,14 @@ module Wsjrdp::Sync::MossApi
         notices << warning("incomplete", {}, table: self.class.label, received: records.size,
           total: data.dig("paging", "total_items"))
       end
+      changes += side_changes(records, table, changes)
       Wsjrdp::Sync::Plan.new(changes: changes, warnings: notices + notices(records, changes, table))
     end
 
     # The rows written (Wsjrdp::Sync::Stats).
     def apply(data, plan)
-      people, own = plan.changes.partition { |change| change.key.to_s.start_with?(PERSON_KEY) }
-      table(records(data)).apply(own, context.now).add("updated", apply_person_changes(people))
+      side, own = plan.changes.partition { |change| SIDE_KEY.match?(change.key.to_s) }
+      table(records(data)).apply(own, context.now).merge!(apply_side_changes(side))
     end
 
     private
@@ -106,8 +110,11 @@ module Wsjrdp::Sync::MossApi
 
     def table(records)
       rows = records.to_h { |record| [record["id"], attributes(record)] }
-      Wsjrdp::Sync::MossTable.new(model, uuid_column, rows, placeholders: placeholders(records), removed: removed_attributes)
+      Wsjrdp::Sync::MossTable.new(relation, uuid_column, rows, placeholders: placeholders(records), removed: removed_attributes)
     end
+
+    # The rows of the table this part compares, removes and counts.
+    def relation = model.all
 
     # {UUID => attributes} of rows wanted although Moss does not list them.
     def placeholders(_records) = {}
@@ -115,11 +122,12 @@ module Wsjrdp::Sync::MossApi
     # {column => value} every row gets when Moss stops listing it.
     def removed_attributes = {}
 
-    # Changes to people besides the table, keyed "person:<id>".
-    def person_changes(_records) = []
+    # Changes besides the table, keyed "<prefix>:<id>"; moss_changes: the
+    # changes the table gets.
+    def side_changes(_records, _table, _moss_changes) = []
 
-    # How many people were written.
-    def apply_person_changes(_changes) = 0
+    # The rows the side changes wrote (Wsjrdp::Sync::Stats).
+    def apply_side_changes(_changes) = Wsjrdp::Sync::Stats.new
 
     # {column => value} of one Moss record.
     def attributes(_record) = raise(NotImplementedError)
@@ -133,7 +141,7 @@ module Wsjrdp::Sync::MossApi
       many = removed.size > MANY_REMOVED_MIN && removed.size > current * MANY_REMOVED_SHARE
       return [] if removed.empty? || (removed.size != current && !many)
 
-      [warning(many_removed_code, removed.to_h { |change| [change.key, change.label] }, table: self.class.label)]
+      [warning(many_removed_code, removed.to_h { |change| [change.key, {"name" => change.label}] }, table: self.class.label)]
     end
 
     # The UUIDs of another part: what this run fetched, else its rows in
@@ -148,7 +156,7 @@ module Wsjrdp::Sync::MossApi
     # {key => "label → reference"} of the records whose field names nothing known.
     def dangling(records, field, known)
       records.select { |record| record[field] && !known.include?(record[field]) }
-        .to_h { |record| [record["id"], "#{item_label(record)} → #{record[field]}"] }
+        .to_h { |record| [record["id"], notice_item(record).merge("moss_#{field.delete_suffix("Id").underscore}_uuid" => record[field])] }
     end
 
     # {team UUID => name}: what this run fetched, else the table.
@@ -157,11 +165,9 @@ module Wsjrdp::Sync::MossApi
         MossTeam.in_moss.pluck(:moss_team_uuid, :name).to_h
     end
 
-    def items(records) = records.to_h { |record| [record["id"], item_label(record)] }
+    def items(records) = records.to_h { |record| [record["id"], notice_item(record)] }
 
-    # How a record is named in a notice: its name (else its UUID), and its status.
-    def item_label(record)
-      [label(record).presence || record["id"], ("Status: #{record["status"]}" if record["status"].present?)].compact.join(" · ")
-    end
+    # What a notice keeps of a Moss record, without the blank facts.
+    def notice_item(record) = {"moss_name" => text(record["name"]), "moss_status" => record["status"]}.compact_blank
   end
 end

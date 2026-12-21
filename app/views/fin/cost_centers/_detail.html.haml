@@ -15,9 +15,9 @@
 -#  where it differs from the Bezeichnung, a yearly budget only where it is set,
 -#  the Gesamtbudget, no explicit total. The edit page (editing: true) carries
 -#  every budget field, the explicit total included, the Unit-Kostenstelle
--#  flag, visibility, description and comment; effective_total_budget is a
--#  generated column and stays read-only. Comment and visibility are shown to
--#  the write tier only.
+-#  flag, the status, description, comment and the manager of the Moss item
+-#  that owns the number; effective_total_budget is a generated column and
+-#  stays read-only. The comment is shown to the write tier only.
 -#
 -#  The bookings follow the view of the list the detail was opened from
 -#  (`?v=`, WsjrdpCostCenter::VIEWS; the Budget page asks for "budget", its
@@ -39,21 +39,23 @@
 - editing = local_assigns.fetch(:editing, false)
 - editable = {editable: true}
 - unit = cost_center.is_unit_cost_center
-= render "shared/wsjrdp/moss_status_styles"
+= render "shared/wsjrdp/number_status_styles"
 = fin_detail(cost_center, ctx, form_url: local_assigns[:form_url], editing: editing,
     edit_url: local_assigns[:edit_url], cancel_url: local_assigns[:cancel_url]) do |d|
   - group_link = (render("shared/wsjrdp/detail_links", row: cost_center, detail_page: nil, detail_links: [fin_unit_group_bookkeeping_link]) if !editing && fin_unit_group_bookkeeping_path(cost_center))
   - d.header back: cost_centers_path, back_label: "Zurück zu Kostenstellen",
       label: "Kostenstelle #{cost_center.number}", title: cost_center.name, toolbar: group_link
   - may_edit = can?(:update, cost_center)
-  - d.attrs :name, :short_name, :moss_status,
-      short_name: {hide: cost_center.short_name == cost_center.name}
+  - d.attrs :name, :short_name, :status,
+      short_name: {hide: cost_center.short_name == cost_center.name},
+      status: {input: :select, options: fin_number_status_options(cost_center), editable: fin_number_status_editable?(cost_center), hide: cost_center.new_record?,
+               help: (fin_number_status_help if editing)}
   - d.attrs :description, :comment,
       description: {input: :textarea, editable: may_edit, help: (fin_account_description_help if editing)},
       comment: {input: :textarea, editable: may_edit, hide: !may_edit, help: fin_account_comment_help}
-  - d.attrs :manager, :manager_name,
-      manager: {label: "Verantwortlich", hide: cost_center.manager_person_id.blank?},
-      manager_name: {label: "Verantwortlich", hide: cost_center.manager_person_id.present?}
+  - d.attrs :manager,
+      manager: {editable: may_edit && cost_center.owner.present?, input: :helper, options: :fin_cost_center_manager_input,
+                help: ("Gehört zum Moss-Eintrag der Kostenstelle; ohne ihn nicht änderbar." if editing)}
   - d.attrs :budget_2025, :budget_2026, :budget_2027, :budget_2028,
       :explicit_total_budget, :effective_total_budget, blank: (editing ? :unset : :hide),
       budget_2025: editable, budget_2026: editable, budget_2027: editable,
@@ -61,12 +63,9 @@
   -# Beside the budgets, because it says WHOSE budget they are: a unit cost
   -# center's Gesamtbudget is what a group's Buchhaltung measures its
   -# Unit-Budget bookings against (doc/fin/unit_budget.md).
-  - d.attrs :is_unit_cost_center, :visibility,
-      is_unit_cost_center: {input: :select, options: fin_unit_cost_center_options, editable: may_edit},
-      visibility: {input: :select, options: fin_account_visibility_options, editable: may_edit, hide: !may_edit,
-                   help: fin_account_visibility_help(cost_center, "steht in der Kostenstellen-Liste wie jede Kostenstelle; die Liste blendet derzeit keine aus.", editing)}
-  - d.raw_data do
-    - d.raw_entries nil, title: "Moss Rohdaten", also: fin_source_columns(cost_center, "moss")
+  - d.attrs :is_unit_cost_center,
+      is_unit_cost_center: {input: :select, options: fin_unit_cost_center_options, editable: may_edit}
+  - d.attrs :moss_owner, :moss_owner_status, :moss_uuid, title: "Moss"
   - d.bookings cost_center_bookings(cost_center, detail_view),
       show_all_path: fin_cost_center_bookings_path(cost_center.number, detail_view),
       all_label: "In Buchungen-Ansicht öffnen", filter: (unit ? {panel: false} : nil),

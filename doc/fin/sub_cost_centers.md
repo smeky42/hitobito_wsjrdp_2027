@@ -29,7 +29,7 @@ free text, the reserved JSONB:
 | `aliases` | `text[]`, default `[]`, `NOT NULL` | Hitobito-specific alternative names. |
 | `display_short_name` | `string`, generated, stored | `short_name`, falling back to `name`, then `''`. The one place defining how a short display name is derived. |
 | `delete_without_finance_permission` | `boolean`, default `true`, `NOT NULL` | Whether the row may be deleted without a finance permission. |
-| `visibility` | `string`, default `auto`, `NOT NULL` | Hitobito-specific: `auto`, `visible` (always visible) or `hidden` (never visible). |
+| `status` | `string`, default `active`, `NOT NULL` | `active`, `deactivated` or `deleted` (doc/fin/master_numbers.md). |
 | `budget_2025` … `budget_2028` | `decimal(20,3)` | One budget per year — an expense budget, stored positive; `NULL` = not set. |
 | `explicit_total_budget` | `decimal(20,3)` | An explicitly set total budget for the whole period; `NULL` = not set. |
 | `effective_total_budget` | `decimal(20,3)`, generated, stored | The displayed total: the yearly sum or `explicit_total_budget`, whichever is larger in absolute value. Not writable. |

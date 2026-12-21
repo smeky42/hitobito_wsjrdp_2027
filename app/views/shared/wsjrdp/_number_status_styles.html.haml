@@ -1,0 +1,21 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The tints of a number's status (Fin::NumberStatuses): in the status cell
+-#  and on the quick-filter buttons. Light and close to grey, as the status
+-#  stands in every row. Every view that shows either renders this; the guard
+-#  emits it once per request.
+- return if @wsjrdp_number_status_styles_emitted
+- @wsjrdp_number_status_styles_emitted = true
+:css
+  .number-status-active { --number-status-fg: #5f8f72; }
+  .number-status-deactivated { --number-status-fg: #8a9096; }
+  .number-status-deleted { --number-status-fg: #b07070; }
+  .number-status { white-space: nowrap; color: var(--number-status-fg); }
+  .flt-preset.number-status-active i, .flt-preset.number-status-deactivated i,
+  .flt-preset.number-status-deleted i { color: var(--number-status-fg); }
+  .flt-preset.number-status-deleted i { font-weight: 400; }

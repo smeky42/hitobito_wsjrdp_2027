@@ -10,29 +10,41 @@
 # A ledger account (Sachkonto): a unique account number and its
 # (optional) name.  Note: `name` may be nil for accounts that have no
 # name in the DATEV chart export.
-#
-# 6-digit personal accounts (Debitoren 1xxxxx-6xxxxx, Kreditoren
-# 7xxxxx-9xxxxx) are NOT stored here -- they live in
-# wsjrdp_personal_accounts (enforced by the
-# chk_ledger_account_number_not_personal_account CHECK constraint,
-# `number !~ '^[1-9]\d{5}$'`).
 class WsjrdpLedgerAccount < ActiveRecord::Base
-  STATUS_ACTIVE = "active"
-  STATUS_DEACTIVATED = "deactivated"
-  STATUS_DELETED = "deleted"
-  # DATEV's Sachkontenlänge (SKR 42); personal accounts have one digit more.
-  NUMBER_LENGTH = 5
+  include WsjrdpMasterNumber
+  include WsjrdpNumberStatus
 
-  include WsjrdpListVisibility
+  # The Moss expense account that owns the number.
+  belongs_to :owner, class_name: "MossExpenseAccount", optional: true,
+    primary_key: :moss_expense_account_uuid, foreign_key: :moss_uuid, inverse_of: :ledger_account
 
   validates :number, presence: true, uniqueness: true
+  validate :regular_number_is_no_personal_account_number
   normalizes :aliases, with: ->(aliases) { aliases.map(&:squish).compact_blank.uniq }
 
-  # Digits padded with leading zeros to NUMBER_LENGTH (Moss and Excel drop
-  # them); nil for anything else.
+  # Length of a ledger account number ("Sachkontenlänge").
+  def self.number_length
+    length = Integer(Settings.fin.ledger_account_number_length.to_s, 10, exception: false)
+    raise ArgumentError, "Settings.fin.ledger_account_number_length must be an integer from 1 to 30" unless length&.between?(1, 30)
+
+    length
+  end
+
+  # Whether a regular number has the form of a personal account number.
+  def self.personal_account_number?(number) = number.to_s.match?(/\A[1-9]\d{#{number_length}}\z/)
+
+  # A Moss code padded with leading zeros to number_length (Moss and Excel
+  # drop them); nil when it is no regular number or a personal account number.
   def self.number_from(code)
-    code = code.to_s.strip
-    code.rjust(NUMBER_LENGTH, "0") if code.match?(/\A\d{1,#{NUMBER_LENGTH}}\z/o)
+    super&.rjust(number_length, "0")&.then { |number| number unless personal_account_number?(number) }
+  end
+
+  def self.number_problem(code) = super || ("personal_account_form" unless number_from(code))
+
+  def self.number_rule_values = {length: number_length, personal_length: WsjrdpPersonalAccount.number_length}
+
+  def self.booked_numbers
+    (DatevBooking.distinct.pluck(:account_number) + DatevBooking.distinct.pluck(:offsetting_account_number)).to_set
   end
 
   # Bookings whose Konto (account) is this account
@@ -52,16 +64,12 @@ class WsjrdpLedgerAccount < ActiveRecord::Base
     foreign_key: :bookkeeping_account_number,
     inverse_of: :bookkeeping_account, dependent: :nullify
 
-  # moss_status is NULL for accounts without a Moss connection
-  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
-  scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
-  scope :deleted, -> { where(moss_status: STATUS_DELETED) }
-
   # Every ledger account with its two-sided booking totals as REAL columns:
   #
   #   booking_sum    SUM of DatevBooking.legs' signed_leg_amount for this
   #                  account number, 0 when it has no booking
   #   booking_count  how many bookings touch the account, 0 when none
+  #   owner_moss_status  the owner's Moss status (DELETED once removed)
   #
   # Both are computed in ONE derived table aliased back to
   # `wsjrdp_ledger_accounts`, so they are ordinary columns of the relation: the
@@ -83,18 +91,21 @@ class WsjrdpLedgerAccount < ActiveRecord::Base
     from(Arel.sql(<<~SQL.squish))
       (SELECT la.*,
               COALESCE(l.booking_sum, 0) AS booking_sum,
-              COALESCE(l.booking_count, 0) AS booking_count
+              COALESCE(l.booking_count, 0) AS booking_count,
+              #{Fin::NumberStatuses.owner_moss_status_sql("moss_expense_accounts", "moss_expense_account_uuid", "la")} AS owner_moss_status
          FROM wsjrdp_ledger_accounts la
          LEFT JOIN (#{totals.to_sql}) l ON l.leg_account_number = la.number)
       AS wsjrdp_ledger_accounts
     SQL
   }
 
-  def active?
-    moss_status == STATUS_ACTIVE
-  end
-
   def to_s
     "#{number} #{display_short_name}"
+  end
+
+  private
+
+  def regular_number_is_no_personal_account_number
+    errors.add(:number, :invalid) if self.class.personal_account_number?(number)
   end
 end

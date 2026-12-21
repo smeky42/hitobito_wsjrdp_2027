@@ -7,7 +7,7 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# A row copied from the Moss API (MossDepartment, MossTeam, MossUser). A row
+# A row copied from Moss, keyed by its Moss UUID. A row
 # Moss no longer returns stays, marked by `moss_removed_at`; `.in_moss` hides
 # it.
 module MossSyncedRecord

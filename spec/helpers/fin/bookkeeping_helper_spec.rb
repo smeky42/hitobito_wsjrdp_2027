@@ -60,16 +60,4 @@ describe Fin::BookkeepingHelper do
         .to eq("/fin/bookkeeping/bookings")
     end
   end
-
-  it "explains the automatic visibility under an automatic value and always under the select" do
-    help = ->(visibility, editing) do
-      helper.fin_account_visibility_help(WsjrdpCostCenter.new(visibility:), "Regel", editing)
-    end
-
-    aggregate_failures do
-      expect(help.call("auto", false)).to include("Regel")
-      expect(help.call("hidden", false)).to be_nil
-      expect(help.call("hidden", true)).to include("Regel")
-    end
-  end
 end

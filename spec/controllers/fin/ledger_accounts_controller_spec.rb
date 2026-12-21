@@ -12,20 +12,17 @@ require "spec_helper"
 # The Sachkonten summary, as the representative of the three Buchhaltung summary
 # pages (they share Fin::BookkeepingSummaries): the relation-backed list
 # (WsjrdpLedgerAccount.with_booking_summary) with its footer totals over the
-# filtered set, its visibility rule and the bookings table embedded in an
-# account's detail.
+# filtered set, the accounts it leaves out and the bookings table embedded in
+# an account's detail.
 describe Fin::LedgerAccountsController do
   before_all(setup_fixtures: true) {}
 
   let_it_be(:person, refind: true) { Fabricate(Group::Root::Finance.name.to_sym, group: groups(:root)).person }
   let_it_be(:reader, refind: true) { Fabricate(Group::Root::FinanceReader.name.to_sym, group: groups(:root)).person }
 
-  # Invented numbers and names. `visibility: "visible"` keeps the fabricated
-  # accounts out of the page's own visibility rule -- that rule has its own
-  # describe block below.
-  def self.create_account(number, name, kind, short_name: nil, moss_status: nil, visibility: "visible")
-    WsjrdpLedgerAccount.create!(number: number, name: name, short_name: short_name,
-      account_kind: kind, moss_status: moss_status, visibility: visibility)
+  # Invented numbers and names.
+  def self.create_account(number, name, kind, short_name: nil, status: "active")
+    WsjrdpLedgerAccount.create!(number: number, name: name, short_name: short_name, account_kind: kind, status: status)
   end
 
   def self.create_booking(account, kind, offsetting, offsetting_kind, amount, debit_credit)
@@ -42,8 +39,8 @@ describe Fin::LedgerAccountsController do
   # a sort assertion cannot pass by accident. Two bookings, each counting on BOTH
   # its sides: 1200 sees two of them, 4000 and 66500 one each.
   before_all do
-    create_account("1200", "Testbank", "BANK", short_name: "Bankkonto", moss_status: "active")
-    create_account("4000", "Testerloese", "INCOME", moss_status: "deactivated")
+    create_account("1200", "Testbank", "BANK", short_name: "Bankkonto")
+    create_account("4000", "Testerloese", "INCOME")
     create_account("66500", "Testaufwand", "EXPENSE", short_name: "Kostenkurz")
     create_booking("1200", "BANK", "66500", "EXPENSE", 100, "D")
     create_booking("1200", "BANK", "4000", "INCOME", 300, "C")
@@ -78,9 +75,10 @@ describe Fin::LedgerAccountsController do
       expect(rendered_numbers).to eq(%w[1200 66500 4000])
     end
 
-    it "sorts on the Moss status, aktiv before inaktiv and NULL as inaktiv" do
-      get :index, params: {s: "ms,nr"}
-      expect(rendered_numbers).to eq(%w[1200 4000 66500])
+    it "sorts on the status, active before deactivated" do
+      WsjrdpLedgerAccount.find_by(number: "1200").update!(status: "deactivated")
+      get :index, params: {u: "status.active+deactivated", s: "st,nr"}
+      expect(rendered_numbers).to eq(%w[4000 66500 1200])
     end
 
     it "selects and orders the columns from ?c=" do
@@ -118,40 +116,19 @@ describe Fin::LedgerAccountsController do
     end
   end
 
-  # Which accounts the list shows at all (Fin::LedgerAccountsController's own
-  # visibility rule, not a filter): `visible` always, `hidden` never, `auto` only
-  # when Moss knows the account as active or it carries a booking. Personal
-  # accounts are no Sachkonten and have their own page.
-  describe "GET index, the visibility rule" do
-    it "hides an unbooked auto account Moss does not know as active" do
-      create_account("2000", "Testauto", "EXPENSE", visibility: "auto", moss_status: "deactivated")
-      get :index
-      expect(rendered_numbers).not_to include("2000")
-    end
-
-    it "shows an auto account Moss knows as active" do
-      create_account("2000", "Testauto", "EXPENSE", visibility: "auto", moss_status: "active")
-      get :index
-      expect(rendered_numbers).to include("2000")
-    end
-
-    it "shows a booked auto account" do
-      create_account("2000", "Testauto", "EXPENSE", visibility: "auto", moss_status: "deactivated")
+  # Personal accounts are no Sachkonten and have their own page; an account
+  # the status quick select leaves out still has its detail page.
+  describe "GET index, the accounts it leaves out" do
+    it "never shows a Personenkonto, and by default only active accounts, booked or not" do
+      create_account("2000", "Testdeaktiviert", "EXPENSE", status: "deactivated")
       create_booking("1200", "BANK", "2000", "EXPENSE", 10, "D")
-      get :index
-      expect(rendered_numbers).to include("2000")
-    end
-
-    it "never shows a hidden account and never a Personenkonto" do
-      create_account("2100", "Testverborgen", "EXPENSE", visibility: "hidden", moss_status: "active")
       create_account("3100", "Testkreditor", "CREDITOR")
       get :index
       expect(rendered_numbers).to eq(%w[1200 4000 66500])
     end
 
-    # An account the LIST leaves out still has its detail page.
     it "still shows the detail page of an account it leaves out" do
-      create_account("2100", "Testverborgen", "EXPENSE", visibility: "hidden")
+      create_account("2100", "Testgeloescht", "EXPENSE", status: "deleted")
       get :show, params: {number: "2100"}
 
       expect(response).to be_successful
@@ -251,12 +228,12 @@ describe Fin::LedgerAccountsController do
     it "saves them, not the short name from DATEV, and goes on to the reading page" do
       patch :update, params: {number: "1200", wsjrdp_ledger_account: {
         is_unit_budget: "false", description: "Zweck", comment: "Notiz", aliases: ["Alt"],
-        visibility: "hidden", short_name: "X"
+        status: "deactivated", short_name: "X"
       }}
 
       expect(response).to redirect_to(ledger_account_path("1200"))
       expect(WsjrdpLedgerAccount.find_by(number: "1200")).to have_attributes(is_unit_budget: false,
-        description: "Zweck", comment: "Notiz", aliases: ["Alt"], visibility: "hidden", short_name: "Bankkonto")
+        description: "Zweck", comment: "Notiz", aliases: ["Alt"], status: "deactivated", short_name: "Bankkonto")
     end
 
     it "refuses the read tier the edit page and the update" do
