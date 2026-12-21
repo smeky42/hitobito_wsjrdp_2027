@@ -133,7 +133,7 @@ Applied today:
 
 | Table | Columns |
 |---|---|
-| `wsjrdp_personal_accounts` | `name`, `street`, `address_second_line`, `city`, `datev_short_name`, plus every string in `other_datev_columns` |
+| `wsjrdp_personal_accounts` | `name` (the DATEV address and bank details are stored only, as DATEV sends them) |
 | `wsjrdp_ledger_accounts` | `name`, `datev_purpose`, plus every string in `other_datev_columns` |
 
 The same treatment is due wherever a further DATEV import lands — the
@@ -146,11 +146,10 @@ It does **not** apply to:
   `datev_nummer_fremdsystem` (a UUID prefix), the numeric
   `datev_function_*` fields: no character outside ASCII can occur, so a
   plain comparison is already correct;
-* **`moss_*` columns** — written only from Moss data, which is Unicode,
-  and with no DATEV field to compare against there is nothing to
-  protect;
-* **values coming *from* Moss** in general — Moss stores Unicode and may
-  overwrite freely.
+* **Moss tables** (`moss_*`) — written only from Moss data, which is
+  Unicode, and with no DATEV field to compare against there is nothing
+  to protect. The Synchronisation writes a Moss name onto a number row
+  only when the row's name is blank or equal to it in CP1252.
 
 
 ## DATEV Fields with Length Limits

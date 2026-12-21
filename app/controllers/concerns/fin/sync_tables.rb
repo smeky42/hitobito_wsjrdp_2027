@@ -9,8 +9,7 @@
 # The tables of a sync run's detail (fin/sync_runs/_detail): its parts, each
 # part's changes, its phases. Shared by the run's page and the runs table,
 # whose rows show the same detail. A host calls sync_tables with its own
-# defaults: the run's page opens every part and pages changes by 50, a row
-# opens none and pages by 25.
+# page size of the changes.
 #
 # Each part has its own changes table (prefix "sc" plus a letter per part of
 # the registry), so paging one part leaves the others where they are.
@@ -24,22 +23,22 @@ module Fin::SyncTables
   end
 
   class_methods do
-    # open_parts: ->{ keys } of the parts shown open, evaluated per request.
     # changes_per_page: the default page size of a part's changes.
-    def sync_tables(open_parts: nil, changes_per_page: 25)
+    def sync_tables(changes_per_page: 25)
       every_row = {default: :all}
       const_set(:PARTS_POLICY, wsjrdp_expandable_table_policy(prefix: "sp",
         columns: Fin::SyncPartsColumns::COLUMNS.codec,
         cols: {default: Fin::SyncPartsColumns::COLUMNS.default_keys},
-        per_page: every_row, **(open_parts ? {open: {default: open_parts}} : {})))
-      changes = ->(prefix) {
+        per_page: every_row))
+      changes = ->(prefix, master = false) {
         wsjrdp_expandable_table_policy(prefix: prefix,
           columns: Fin::SyncChangesColumns::COLUMNS.codec,
           cols: {default: Fin::SyncChangesColumns::COLUMNS.default_keys},
-          per_page: {default: changes_per_page})
+          per_page: {default: changes_per_page},
+          **(master ? {filter: Fin::SyncChangesFilterSchema::MASTER_FILTER} : {}))
       }
       const_set(:CHANGES_POLICIES, Wsjrdp::Sync.parts.each_with_index.to_h { |part, index|
-        [part.key, changes.call("sc#{("a".."z").to_a.fetch(index)}")]
+        [part.key, changes.call("sc#{("a".."z").to_a.fetch(index)}", Fin::SyncChangesFilterSchema.master_part?(part))]
       }.freeze)
       # A part no longer in the registry.
       const_set(:CHANGES_POLICY, changes.call("sc"))
@@ -59,9 +58,19 @@ module Fin::SyncTables
 
   def change_rows(part)
     policy = self.class::CHANGES_POLICIES.fetch(part.part_key, self.class::CHANGES_POLICY)
-    Wsjrdp::ExpandableTableRows.new(wsjrdp_expandable_table_state(policy),
-      Fin::SyncChangesColumns.rows(part.plan_object), sort: Fin::SyncChangesColumns::COLUMNS.sort_expressions,
+    state = wsjrdp_expandable_table_state(policy)
+    Wsjrdp::ExpandableTableRows.new(state, state.filter.scope(changes_with_status(part)), sort: Fin::SyncChangesColumns::COLUMNS.sort_expressions,
       tiebreaker: ->(row) { row.position })
+  end
+
+  def changes_with_status(part)
+    plan = part.plan_object
+    rows = Fin::SyncChangesColumns.rows(plan)
+    part_class = helpers.fin_sync_part_class(part)
+    return rows unless Fin::SyncChangesFilterSchema.master_part?(part_class)
+
+    statuses = Fin::SyncChangeStatuses.new(part_class, plan.changes).call
+    rows.map { |row| row.with(moss_status: statuses[Wsjrdp::Sync::Plan.key_id(row.change.key)]) }
   end
 
   def timing_rows(run)

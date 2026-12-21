@@ -153,7 +153,7 @@ sync_upload_moss_users:
   role_rules: []
   position: 200
 
-# Created by hand, not by a migration.
+# As migration 20261221000100 inserts it, unless created by hand before.
 sync_upload_moss_suppliers:
   subject_type: WsjrdpSyncRun
   key: sync_upload
@@ -165,3 +165,42 @@ sync_upload_moss_suppliers:
   deletable_by: []
   role_rules: []
   position: 210
+
+# As migration 20261221000100 inserts it.
+sync_upload_moss_cost_centers:
+  subject_type: WsjrdpSyncRun
+  key: sync_upload
+  secondary_key: moss_cost_centers
+  label: "Moss-Export: Kostenstellen"
+  description: "Hochgeladen in einen Lauf der Synchronisation (Moss CSV)."
+  readable_by: ["finance"]
+  writable_by: []
+  deletable_by: []
+  role_rules: []
+  position: 220
+
+# As migration 20261221000100 inserts it.
+sync_upload_moss_cost_carriers:
+  subject_type: WsjrdpSyncRun
+  key: sync_upload
+  secondary_key: moss_cost_carriers
+  label: "Moss-Export: Kostenträger"
+  description: "Hochgeladen in einen Lauf der Synchronisation (Moss CSV)."
+  readable_by: ["finance"]
+  writable_by: []
+  deletable_by: []
+  role_rules: []
+  position: 230
+
+# As migration 20261221000100 inserts it.
+sync_upload_moss_expense_accounts:
+  subject_type: WsjrdpSyncRun
+  key: sync_upload
+  secondary_key: moss_expense_accounts
+  label: "Moss-Export: Sachkonten"
+  description: "Hochgeladen in einen Lauf der Synchronisation (Moss CSV)."
+  readable_by: ["finance"]
+  writable_by: []
+  deletable_by: []
+  role_rules: []
+  position: 240

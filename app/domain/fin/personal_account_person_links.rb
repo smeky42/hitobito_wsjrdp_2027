@@ -66,7 +66,7 @@ class Fin::PersonalAccountPersonLinks
     return nil if person.nil?
 
     Row.new(account: account, person: person, moss_count: moss_counts.fetch(account.number, 0),
-      iban_source: self.class.iban_source(account.iban, sepa_iban: person.sepa_iban,
+      iban_source: self.class.iban_source(account.bank_details&.iban, sepa_iban: person.sepa_iban,
         refund_iban: person.deregistration_refund_iban),
       bank_deviations: Wsjrdp2027::PersonalAccountBankDeviations.for_refund(account, person))
   end
@@ -75,7 +75,7 @@ class Fin::PersonalAccountPersonLinks
   def accounts
     @accounts ||= WsjrdpPersonalAccount.with_booking_summary
       .where("name ~ ? OR represented_person_id IS NOT NULL", NAME_SQL_PATTERN)
-      .order(:number).to_a
+      .includes(:owner).order(:number).to_a
   end
 
   def people

@@ -13,9 +13,11 @@ class MossTaxRate < ActiveRecord::Base
 
   validates :moss_tax_rate_uuid, presence: true, uniqueness: true
 
+  alias_attribute :status, :moss_status
+
   # rubocop:disable Rails/HasManyOrHasOneDependent -- references may dangle
-  has_many :suppliers, class_name: "WsjrdpPersonalAccount",
-    primary_key: :moss_tax_rate_uuid, foreign_key: :default_moss_vat_rate_uuid, inverse_of: :default_moss_vat_rate
+  has_many :suppliers, class_name: "MossSupplier",
+    primary_key: :moss_tax_rate_uuid, foreign_key: :default_vat_rate_uuid, inverse_of: :default_vat_rate
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
   def to_s = name.presence || code.presence || moss_tax_rate_uuid

@@ -63,11 +63,11 @@ describe Fin::PersonalAccountPeopleController do
 
     it "preselects only the personal accounts whose bank details all match" do
       person.update_columns(sepa_iban: "DE02120300000000202051", sepa_name: "Kim Muster", sepa_bic: nil, sepa_address: nil)
-      account.update_columns(iban: "DE02120300000000202051", moss_account_holder_name: "Kim Muster")
+      bank = {iban: "DE02120300000000202051", account_holder_name: "Kim Muster"}
+      account.update!(owner: MossSupplier.create!(moss_supplier_uuid: SecureRandom.uuid, moss_status: "ACTIVE", **bank))
       other.update_columns(sepa_iban: "DE89370400440532013000", sepa_name: "Alex Muster")
-      WsjrdpPersonalAccount.create!(number: "700002", name: "TN #{other.id}", iban: "DE89370400440532013000")
-      WsjrdpPersonalAccount.create!(number: "700003", name: "TN #{person.id}", iban: "DE02120300000000202051",
-        moss_account_holder_name: "Kim Muster", moss_status: "deleted")
+      owned_personal_account("700002", name: "TN #{other.id}", supplier: {iban: "DE89370400440532013000"})
+      owned_personal_account("700003", name: "TN #{person.id}", supplier: bank.merge(moss_status: "DELETED"))
 
       get :index
 

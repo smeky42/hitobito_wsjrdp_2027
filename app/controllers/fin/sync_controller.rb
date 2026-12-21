@@ -10,10 +10,7 @@
 # "Synchronisation": the overview and the two sources, Moss API and Moss CSV.
 # The write tier and up may use it (:import_finance).
 class Fin::SyncController < Fin::FinController
-  include Fin::SyncTables
-
-  # A run's detail in a row of the runs table shows its parts closed.
-  sync_tables
+  include Wsjrdp::TableStateful
 
   # How many of the newest runs the tables show.
   RUNS_SHOWN = 200

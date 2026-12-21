@@ -9,11 +9,16 @@
 
 # How the header's columns map to the fields of a kind. The first column of
 # a field wins; a later column with the same field or title is a duplicate.
+# A kind with other_columns keeps the columns without a field under
+# OTHER_COLUMNS instead of ignoring them.
 class Wsjrdp::MossCsv::Columns
+  OTHER_COLUMNS = "other_columns"
+
   attr_reader :ignored, :duplicates
 
   def initialize(titles, kind)
     @indexes = {}
+    @others = {}
     @ignored = []
     @duplicates = []
     seen = {}
@@ -25,6 +30,8 @@ class Wsjrdp::MossCsv::Columns
         @duplicates |= [title]
       elsif field
         @indexes[field] = index
+      elsif kind&.other_columns
+        @others[title] = index
       else
         @ignored << title
       end
@@ -34,5 +41,9 @@ class Wsjrdp::MossCsv::Columns
 
   def fields = @indexes.keys
 
-  def row(values) = @indexes.transform_values { |index| values[index].to_s.strip }
+  def row(values)
+    row = @indexes.transform_values { |index| values[index].to_s.strip }
+    row[OTHER_COLUMNS] = @others.transform_values { |index| values[index].to_s.strip } if @others.any?
+    row
+  end
 end

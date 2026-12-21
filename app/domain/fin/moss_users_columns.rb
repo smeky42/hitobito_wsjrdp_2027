@@ -34,7 +34,7 @@ module Fin::MossUsersColumns
     c.column key: "department", abbr: "dp", label: "Abteilung", width: "7rem", target_width: "11rem", grow: 1,
       truncate: true, sort: "LOWER(#{DEPARTMENT_NAME_SQL})", default: true
     c.column key: "status", abbr: "st", label: "Status", width: "6.5rem", truncate: true,
-      sort: "moss_users.status", default: true
+      sort: "moss_users.moss_status", default: true
     c.column key: "roles", abbr: "rl", label: "Rollen", width: "7rem", target_width: "11rem",
       truncate: true, sort: "array_to_string(moss_users.roles, ',')", default: true
     c.column key: "person", abbr: "ps", label: "Person", width: "8rem", target_width: "13rem", grow: 1,

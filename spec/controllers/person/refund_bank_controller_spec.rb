@@ -14,7 +14,7 @@ describe Person::RefundBankController, type: :controller do
 
   let_it_be(:finance) { Fabricate(Group::Root::Finance.name.to_sym, group: groups(:root)).person }
   let(:person) { people(:yp_a_1) }
-  let(:personal_account) { WsjrdpPersonalAccount.create!(number: "700901", name: "TN #{person.id}", iban: "DE89370400440532013000") }
+  let(:personal_account) { owned_personal_account("700901", name: "TN #{person.id}", supplier: {iban: "DE89370400440532013000"}) }
 
   before do
     person.update_columns(sepa_name: "Kim Muster", sepa_iban: "DE02120300000000202051")
@@ -61,7 +61,7 @@ describe Person::RefundBankController, type: :controller do
   end
 
   it "refuses an invalid IBAN from the chosen source" do
-    personal_account.update!(iban: "DE00123456780000000000")
+    personal_account.owner.update!(iban: "DE00123456780000000000")
     WsjrdpDeregistration.create!(person_id: person.id, number: 1)
     update
 

@@ -13,7 +13,9 @@ describe Fin::PersonalAccountPersonLinks do
   let(:iban) { "DE02 1203 0000 0000 2020 51" }
   let(:other_iban) { "DE89 3704 0044 0532 0130 00" }
 
-  def personal_account(number, person, **attrs) = WsjrdpPersonalAccount.create!(number: number, name: "TN #{person.id}", **attrs)
+  def personal_account(number, person, iban:, **attrs)
+    owned_personal_account(number, name: "TN #{person.id}", supplier: {iban: iban}, **attrs)
+  end
 
   it "finds the iban in the person's mandate or in the deregistration's form" do
     aggregate_failures do

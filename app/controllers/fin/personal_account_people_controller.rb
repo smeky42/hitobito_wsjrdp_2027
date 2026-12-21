@@ -105,7 +105,7 @@ class Fin::PersonalAccountPeopleController < Fin::FinController
   # Suggestions whose IBAN matches and whose bank details equal the refund
   # account's start selected, unless the account is deleted in Moss.
   def preselected_ids
-    person_links.matching.select { |row| row.bank_deviations.empty? && !row.account.deleted? }.map { |row| row.account.id }
+    person_links.matching.select { |row| row.bank_deviations.empty? && row.account.usable_supplier? }.map { |row| row.account.id }
   end
 
   def open_rows

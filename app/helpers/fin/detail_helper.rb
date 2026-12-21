@@ -174,10 +174,11 @@ module Fin::DetailHelper
     toolbar.present? ? safe_join([button, toolbar], " ") : button
   end
 
-  # The record's own columns from one source system, e.g. "moss": moss_uuid,
-  # default_moss_team_uuid -- in table order, without the jsonb catch-all.
+  # The record's own columns from one source system, e.g. "datev":
+  # datev_short_name -- in table order, without the jsonb catch-all and the
+  # stored-only datev_seen_at.
   def fin_source_columns(record, source)
-    record.class.column_names.grep(/(\A|_)#{source}_/).reject { |col| col.start_with?("other_") }
+    record.class.column_names.grep(/(\A|_)#{source}_/).reject { |col| col.start_with?("other_") || col == "datev_seen_at" }
   end
 
   # The [key, content] lines of one entries block: the entries of the jsonb

@@ -19,6 +19,12 @@ module Wsjrdp::Sync
     HINT = "hint"
     LEVELS = [WARNING, IMPORTANT, HINT].freeze
 
+    UUID_PATTERN = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
+
+    # The id of a change or notice key: a UUID without case, any other key
+    # (a number) as it is.
+    def self.key_id(key) = UUID_PATTERN.match?(key.to_s) ? key.to_s.downcase : key.to_s
+
     # values: create -> {column => new}; update, restore and remove ->
     # {column => [old, new]}, empty for a plain remove. All plain JSON.
     # target: the model written ("MossUser", "Person"); target_column: the
@@ -31,9 +37,17 @@ module Wsjrdp::Sync
       # Without the members that are not set, so older plans keep their digest.
       def to_h = super.compact
     end
-    # items: {record key => text}, the records the notice is about.
-    Warning = Data.define(:level, :code, :message, :items) do
+    # items: {record key => facts}, the records the notice is about, each with
+    # what a page shows of it even when its rows are gone. values: what the
+    # text needs besides the count. message: the stored text of older plans.
+    Warning = Data.define(:level, :code, :items, :values, :message) do
+      def initialize(level:, code:, items: {}, values: {}, message: nil) = super
+
       def keys = items.keys
+
+      def text = message || I18n.t("fin.sync.notices.#{code}", count: items.size, **values.symbolize_keys)
+
+      def to_h = super.compact.reject { |member, value| member == :values && value.empty? }
     end
 
     attr_reader :changes, :warnings
@@ -51,7 +65,7 @@ module Wsjrdp::Sync
 
     # A notice stored without items has its keys only; each key is its own text.
     def self.warning_of(hash)
-      Warning.new(level: hash["level"], code: hash["code"], message: hash["message"],
+      Warning.new(level: hash["level"], code: hash["code"], message: hash["message"], values: hash["values"] || {},
         items: hash["items"] || Array(hash["keys"]).to_h { |key| [key, key] })
     end
 
@@ -61,10 +75,10 @@ module Wsjrdp::Sync
 
     def to_h = {"changes" => changes.map(&:to_h), "warnings" => warnings.map(&:to_h)}.as_json
 
-    # {change key => [notices about it]}, keys compared without case.
+    # {key_id => [notices about it]}
     def notices_by_key
       @notices_by_key ||= warnings.each_with_object(Hash.new { |hash, key| hash[key] = [] }) do |notice, by_key|
-        notice.keys.each { |key| by_key[key.to_s.downcase] << notice }
+        notice.keys.each { |key| by_key[self.class.key_id(key)] << notice }
       end
     end
 

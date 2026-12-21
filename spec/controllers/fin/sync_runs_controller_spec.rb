@@ -86,6 +86,36 @@ describe Fin::SyncRunsController do
     expect(flash[:notice]).to be_present
   end
 
+  it "stops a write that waits too long for a lock, leaves the part to write, and says why" do
+    run = run_with
+    allow_any_instance_of(Wsjrdp::Sync::MossApi::ListPart).to receive(:apply).and_raise(ActiveRecord::LockWaitTimeout)
+
+    post :apply, params: {id: run.id, confirmed: "1"}
+
+    aggregate_failures do
+      expect(run.reload).to have_attributes(status: "stopped", error_message: I18n.t("fin.sync.run.lock_timeout"))
+      expect(run.parts.map(&:status).uniq).to eq(["planned"])
+      expect(flash[:alert]).to eq(I18n.t("fin.sync.run.lock_timeout"))
+      expect(flash[:notice]).to be_nil
+    end
+  end
+
+  it "shows one part of a run on its own page" do
+    run = run_with
+
+    get :show_part, params: {id: run.id, part_id: run.parts.last.id}
+
+    expect(response).to be_successful
+    expect(assigns(:part)).to eq(run.parts.last)
+  end
+
+  it "shows no part of another run" do
+    run = run_with
+
+    expect { get :show_part, params: {id: run_with.id, part_id: run.parts.last.id} }
+      .to raise_error(ActiveRecord::RecordNotFound)
+  end
+
   it "does not write without the second confirmation when there are warnings" do
     apply_first = run_with
     Wsjrdp::Sync::Apply.new(apply_first, actor: admin, confirmed: true, warnings_confirmed: false).call
@@ -169,7 +199,8 @@ describe Fin::SyncRunsController do
       page = Nokogiri::HTML(response.body)
       parts = page.css("#main tr.exp-row[aria-controls^='sp#{run.id}-']")
       expect(parts.size).to eq(3)
-      expect(parts.pluck("aria-expanded").uniq).to eq(["true"]) # every part open on the page
+      expect(parts.pluck("aria-expanded").uniq).to eq(["false"])
+      expect(page.css("a[href='#{fin_sync_run_part_path(run, part_id: run.parts.first.id)}']")).to be_present
       expect(page.at_css("#sync-apply")).to be_present
       users = run.parts.find_by!(part_key: users_key)
       expect(page.css("tr.exp-row[aria-controls^='sc#{users.id}-']").size).to eq(4)
@@ -191,14 +222,23 @@ describe Fin::SyncRunsController do
       expect(page.css("a[href='#{wsjrdp_document_path(document)}']").size).to eq(2)
     end
 
-    it "shows the master data, a supplier linked to its account" do
-      WsjrdpPersonalAccount.create!(number: "700043", name: "Verein Stuttgart", moss_status: "active")
+    it "shows a master-data part on its page: a supplier linked to its account, a notice's records as a table, " \
+       "the changes without DELETED" do
+      WsjrdpPersonalAccount.create!(number: "700043", name: "Verein Stuttgart")
+      lists["suppliers"] << lists["suppliers"].third.merge("id" => "5a000000-0000-4000-8000-0000000000ee", "status" => "DELETED")
       run = run_with([Wsjrdp::Sync::MossApi::Suppliers.key])
+      part = run.parts.sole
 
-      get :show, params: {id: run.id}
+      get :show_part, params: {id: run.id, part_id: part.id}
 
-      expect(response).to be_successful
-      expect(Nokogiri::HTML(response.body).css("a[href='#{personal_account_path("700043")}']")).to be_present
+      page = Nokogiri::HTML(response.body)
+      changes = page.css("tr.exp-row[aria-controls^='sc#{part.id}-']")
+      aggregate_failures do
+        expect(page.css("a[href='#{personal_account_path("700043")}']")).to be_present
+        expect(page.css("details table td").map(&:text)).to include(I18n.t("fin.sync.number_problems.letters"))
+        expect(changes.map(&:text).join).to include("ACTIVE")
+        expect(changes.map(&:text).join).not_to include("DELETED")
+      end
     end
 
     it "still shows a part no longer in the registry" do
@@ -219,7 +259,7 @@ describe Fin::SyncRunsController do
       get :show, params: {id: run.id}
 
       path = moss_team_path(MossTeam.find_by!(name: "Team Eins"))
-      item = Nokogiri::HTML(response.body).css("#main details li").find { |li| li.at_css("a[href='#{path}']") }
+      item = Nokogiri::HTML(response.body).css("#main details tr").find { |tr| tr.at_css("a[href='#{path}']") }
       expect(item.css("a").pluck("href").uniq).to eq([path])
     end
 
@@ -234,6 +274,17 @@ describe Fin::SyncRunsController do
       person_values = page.css("dt").select { |dt| dt["title"] == "person_id" }.map(&:next_element)
       expect(person_values.map { |dd| dd.css(".badge").text }).to include(I18n.t("fin.sync.notice_labels.without_person"))
       expect(person_values.flat_map { |dd| dd.css("a").pluck("href") }).to include(person_path(person))
+    end
+
+    it "answers a row of the runs table with the run's detail in its frame, without buttons" do
+      run = run_with
+      request.headers["Turbo-Frame"] = "bkframe-sr-#{run.id}"
+
+      get :show, params: {id: run.id}
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("turbo-frame#bkframe-sr-#{run.id} tr.exp-row[aria-controls^='sp#{run.id}-']")).to be_present
+      expect(page.at_css("#sync-apply")).to be_nil
     end
 
     it "shows no buttons once a run has ended, also when it ended at once with nothing to do" do

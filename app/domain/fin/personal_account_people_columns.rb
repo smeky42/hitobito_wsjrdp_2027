@@ -25,7 +25,7 @@ module Fin::PersonalAccountPeopleColumns
       default: true
     c.merge_header ACCOUNT, [{cells: %w[account name], flow: true, justify: "start"}]
     c.column key: "iban", abbr: "ib", label: "IBAN", width: "15rem", tabular_nums: true,
-      sort: ->(row) { row.account.iban.to_s }, default: true
+      sort: ->(row) { row.account.bank_details&.iban.to_s }, default: true
     c.column key: "bank", abbr: "bk", label: "Abweichung", width: "14rem", target_width: "24rem", grow: 3,
       sort: ->(row) { row.bank_deviations.keys.join(" ") }
     c.column key: "person", abbr: "ps", label: "Person", width: "11rem", target_width: "18rem", grow: 3,

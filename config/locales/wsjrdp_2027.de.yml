@@ -105,6 +105,30 @@ de:
       wsjrdp_direct_debit_pre_notification:
         one: Vorabankündigung
         other: Vorabankündigungen
+      wsjrdp_sphere:
+        one: Sphäre
+        other: Sphären
+      wsjrdp_fin_account:
+        one: Bankkonto
+        other: Bankkonten
+      moss_dimension:
+        one: Moss-Dimension
+        other: Moss-Dimensionen
+      moss_dimension_item:
+        one: Moss-Dimensionseintrag
+        other: Moss-Dimensionseinträge
+      moss_expense_account:
+        one: Moss-Aufwandskonto
+        other: Moss-Aufwandskonten
+      moss_supplier:
+        one: Moss-Lieferant
+        other: Moss-Lieferanten
+      moss_payment_term:
+        one: Moss-Zahlungsbedingung
+        other: Moss-Zahlungsbedingungen
+      moss_tax_rate:
+        one: Moss-Steuersatz
+        other: Moss-Steuersätze
 
     alert:
       only_pdf_allowed: Du kannst nur PDF Dateien hochladen.
@@ -115,6 +139,10 @@ de:
           buddy_self: "darf nicht deine eigene Buddy ID sein."
           buddy_no_ul: "muss zu einer Person gehören, die Unit Leader ist."
           buddy_no_yp: "muss zu einer Person gehören, die Youth Participant ist."
+        wsjrdp_cost_center:
+          attributes:
+            base:
+              manager_unknown: Die gewählte verantwortliche Person gibt es nicht mehr.
         wsjrdp_deregistration:
           attributes:
             base:
@@ -1005,35 +1033,40 @@ de:
         name: Name
         short_name: Kurzname
         aliases: Aliasse
-        visibility: Sichtbarkeit
         description: Beschreibung
         comment: Kommentar
         represented_person: Vertretene Person
-        moss_status: Moss Status
-        moss_account_holder_name: Kontoinhaber
-        moss_type: Moss-Typ
-        other_moss_columns: Weitere Moss-Spalten
+        # DATEV values, stored only
         iban: IBAN
         bic: BIC
+        status: Status
+        moss_owner: Moss-Eintrag
+        moss_owner_status: Moss-Status
+        moss_uuid: Moss-ID
+        # the owner supplier's values, read by Fin::PersonalAccountsHelper
+        moss_account_holder_name: Kontoinhaber
+        moss_iban: IBAN
+        moss_bic: BIC
         moss_vat_id: USt-IdNr.
-        moss_default_payment_method: Zahlungsart
-        moss_default_ledger_account_number: Standard-Konto
-        moss_default_cost_center_number: Standard-Kostenstelle
-        moss_default_sphere_number: Standard-Sphäre
-        moss_default_team_name: Team
+        moss_payment_method: Zahlungsart
+        moss_address: Adresse
+        moss_default_ledger_account: Standard-Konto
+        moss_default_cost_center: Standard-Kostenstelle
+        moss_default_sphere: Standard-Sphäre
+        moss_default_team: Team
         is_unit_budget: Unit-Budget?
-        # the Rechnungsadresse on one line, composed by Fin::PersonalAccountsHelper
-        address: Adresse
 
       # de.activerecord.attributes.wsjrdp_cost_center (Kostenstelle)
       wsjrdp_cost_center:
         number: Nummer
         name: Bezeichnung
         short_name: Kurzname
-        moss_status: Moss Status
-        manager_name: Verantwortlich (Name)
-        # the belongs_to :manager, linked by Fin::CostCentersHelper
-        manager: Verantwortliche Person
+        status: Status
+        moss_owner: Moss-Eintrag
+        moss_owner_status: Moss-Status
+        moss_uuid: Moss-ID
+        # the manager of the owner item, linked by Fin::CostCentersHelper
+        manager: Verantwortlich
         budget_2025: Budget 2025
         budget_2026: Budget 2026
         budget_2027: Budget 2027
@@ -1041,7 +1074,6 @@ de:
         explicit_total_budget: Gesamtbudget (explizit)
         effective_total_budget: Gesamtbudget
         is_unit_cost_center: Unit-Kostenstelle
-        visibility: Sichtbarkeit
         description: Beschreibung
         comment: Kommentar
 
@@ -1054,7 +1086,7 @@ de:
         # the belongs_to :cost_center, linked by its number
         cost_center: Kostenstelle
         cost_center_number: Kostenstelle (Nummer)
-        visibility: Sichtbarkeit
+        status: Status
         delete_without_finance_permission: Löschen ohne Finanzberechtigung
         budget_2025: Budget 2025
         budget_2026: Budget 2026
@@ -1073,10 +1105,154 @@ de:
         short_name: Kurzname
         aliases: Aliasse
         account_kind: Kontoart
-        moss_status: Moss Status
+        status: Status
+        moss_owner: Moss-Eintrag
+        moss_owner_status: Moss-Status
+        moss_uuid: Moss-ID
+        moss_category: Moss-Kategorie
         is_unit_budget: Unit-Budget?
-        visibility: Sichtbarkeit
         description: Beschreibung
+        comment: Kommentar
+
+      # de.activerecord.attributes.wsjrdp_sphere (Sphäre)
+      wsjrdp_sphere:
+        number: Nummer
+        name: Bezeichnung
+        short_name: Kurzname
+        display_short_name: Kurzname (Anzeige)
+        status: Status
+        moss_uuid: Moss-ID
+        budget_2025: Budget 2025
+        budget_2026: Budget 2026
+        budget_2027: Budget 2027
+        budget_2028: Budget 2028
+        explicit_total_budget: Gesamtbudget (explizit)
+        effective_total_budget: Gesamtbudget
+        description: Beschreibung
+        comment: Kommentar
+        datev_seen_at: Zuletzt in DATEV gesehen
+
+      # de.activerecord.attributes.moss_dimension_item (API /v1/dimensions/{id}/items)
+      moss_dimension_item:
+        moss_dimension_item_uuid: Moss-ID
+        moss_dimension_uuid: Dimension (Moss-ID)
+        code: Moss-Code
+        name: Name
+        moss_status: Moss-Status
+        manager_name: Verantwortlich (Name)
+        manager_person_id: Verantwortliche Person
+        manager_moss_user_uuid: Verantwortlich (Moss-Benutzer-ID)
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        moss_created_at: In Moss angelegt
+        moss_updated_at: In Moss geändert
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
+        comment: Kommentar
+        created_at: Erstellt
+        updated_at: Geändert
+
+      # de.activerecord.attributes.moss_expense_account (API /v1/expense-accounts)
+      moss_expense_account:
+        moss_expense_account_uuid: Moss-ID
+        code: Moss-Code
+        name: Name
+        moss_status: Moss-Status
+        category: Kategorie
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        moss_created_at: In Moss angelegt
+        moss_updated_at: In Moss geändert
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
+        comment: Kommentar
+        created_at: Erstellt
+        updated_at: Geändert
+
+      # de.activerecord.attributes.moss_supplier (API /v1/suppliers)
+      moss_supplier:
+        moss_supplier_uuid: Moss-ID
+        code: Moss-Code
+        name: Name
+        moss_status: Moss-Status
+        supplier_type: Typ
+        account_holder_name: Kontoinhaber
+        currency: Währung
+        vat_id: USt-IdNr.
+        default_payment_method: Zahlungsart
+        iban: IBAN
+        bic: BIC
+        account_number: Kontonummer
+        sort_code: Bankleitzahl (Sort Code)
+        street: Straße
+        address_second_line: Adresszusatz
+        post_code: PLZ
+        city: Ort
+        country: Land
+        default_team_uuid: Standard-Team (Moss-ID)
+        default_expense_account_uuid: Standard-Aufwandskonto (Moss-ID)
+        default_cost_center_uuid: Standard-Kostenstelle (Moss-ID)
+        default_cost_carrier_uuid: Standard-Kostenträger (Moss-ID)
+        default_payment_term_uuid: Standard-Zahlungsbedingung (Moss-ID)
+        default_vat_rate_uuid: Standard-Steuersatz (Moss-ID)
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        moss_created_at: In Moss angelegt
+        moss_updated_at: In Moss geändert
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
+        comment: Kommentar
+        created_at: Erstellt
+        updated_at: Geändert
+
+      # de.activerecord.attributes.moss_dimension (API /v1/dimensions)
+      moss_dimension:
+        moss_dimension_uuid: Moss-ID
+        name: Name
+        erp_name: ERP-Name
+        erp_id: ERP-ID
+        moss_status: Moss-Status
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        moss_created_at: In Moss angelegt
+        moss_updated_at: In Moss geändert
+        moss_deleted_at: In Moss gelöscht
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
+        comment: Kommentar
+
+      # de.activerecord.attributes.moss_payment_term (API /v1/payment-terms)
+      moss_payment_term:
+        moss_payment_term_uuid: Moss-ID
+        description: Beschreibung
+        code: Moss-Code
+        moss_status: Moss-Status
+        net_due_days: Zahlungsziel (Tage)
+        month_end_advances: Monatsende-Verschiebung
+        due_date_calculation_type: Fälligkeitsberechnung
+        lines: Skonto-Stufen
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
+        comment: Kommentar
+
+      # de.activerecord.attributes.moss_tax_rate (API /v1/tax-rates)
+      moss_tax_rate:
+        moss_tax_rate_uuid: Moss-ID
+        name: Name
+        tax_type: Steuerart
+        country: Land
+        rate: Satz (%)
+        code: Moss-Code
+        reverse_charge: Reverse Charge
+        moss_status: Moss-Status
+        other_moss_columns: Weitere Moss-Spalten
+        moss_organisation_uuid: Moss-Organisation
+        moss_created_at: In Moss angelegt
+        moss_updated_at: In Moss geändert
+        last_seen_at: Zuletzt von Moss geladen
+        moss_removed_at: Nicht mehr in Moss seit
         comment: Kommentar
 
       # de.activerecord.attributes.datev_booking (Buchung)
@@ -2739,13 +2915,6 @@ de:
       deactivated: "Deaktiviert"
       deleted: "Gelöscht"
       soft_deleted: "Gelöscht"
-    # The Kreditoren list collapses the Moss status to these values: an
-    # account Moss does not know (moss_status NULL) counts as inaktiv. Lower
-    # case, because they appear as a table cell value and as filter options.
-    moss_status:
-      active: "aktiv"
-      deactivated: "inaktiv"
-      deleted: "gelöscht"
     # The detail-partial kit (doc/fin/detail_partials.md): the value side of a
     # field the blank mode :unset keeps visible (Fin::DetailValue::BLANK_MODES),
     # and the summary of the one collapsible raw area of a detail.
@@ -2873,6 +3042,12 @@ de:
           _label: "Moss CSV"
           users:
             _label: "Benutzer"
+          cost_centers:
+            _label: "Kostenstellen"
+          cost_carriers:
+            _label: "Sphären (Kostenträger)"
+          expense_accounts:
+            _label: "Sachkonten"
           suppliers:
             _label: "Lieferanten (Kreditoren)"
       # What a run synchronises (WsjrdpSyncRun#source).
@@ -2915,7 +3090,7 @@ de:
         update: "geändert"
         restore: "zurück in Moss"
         remove: "entfernt"
-      no_changes: "keine Änderungen"
+      no_changes: "keine"
       # What a change writes, per model (column Ziele and the detail).
       targets:
         created: "%{model} neu"
@@ -2936,7 +3111,6 @@ de:
       # A notice as a short badge in a change's row.
       notice_labels:
         many_removed: "viele entfernt"
-        many_cleared: "viele nicht mehr in Moss"
         incomplete: "Liste unvollständig"
         ambiguous_person: "mehrere Personen"
         unknown_owner: "unbekannter Besitzer"
@@ -2945,35 +3119,27 @@ de:
         unknown_manager: "unbekannte Führungskraft"
         without_person: "ohne Person"
         without_person_deactivated: "ohne Person"
-        person_without_moss_user: "ohne Moss-Benutzer"
-        person_without_moss_user_expected: "ohne Moss-Benutzer"
+        person_without_moss_user: "ohne Moss Benutzer"
+        person_without_moss_user_expected: "ohne Moss Benutzer"
         moss_user_without_contract: "Person ohne Vertrag"
         moss_user_contract_ended: "Person mit beendetem Vertrag"
-        invalid_number: "Nummer passt nicht"
-        number_conflict: "Nummer/UUID-Konflikt"
+        several_candidates: "mehrere Kandidaten"
+        code_is_no_number: "Code ist keine Nummer"
         name_changed: "Name geändert"
+        booked_kept_active: "gebucht, bleibt aktiv"
         status_differs: "Status weicht ab"
-        unknown_reference: "unbekannter Verweis"
         csv_duplicate_email: "E-Mail doppelt"
         csv_without_email: "ohne E-Mail"
-        ambiguous_moss_user: "mehrere Moss-Benutzer"
+        ambiguous_moss_user: "mehrere Moss Benutzer"
         deactivated_not_in_table: "deaktiviert, nicht in Hitobito"
         not_looked_up: "nicht nachgeschlagen"
-        no_moss_user: "kein Moss-Benutzer"
-        several_moss_users: "mehrere Moss-Benutzer"
+        no_moss_user: "kein Moss Benutzer"
+        several_moss_users: "mehrere Moss Benutzer"
         invalid_bank_account: "Bankverbindung unklar"
-        moss_user_with_other_email: "Moss-Benutzer mit anderer E-Mail"
-        csv_invalid_number: "Nummer passt nicht"
-        csv_duplicate_number: "Nummer doppelt"
-        supplier_not_looked_up: "nicht nachgeschlagen"
-        no_moss_supplier: "kein Moss-Lieferant"
-        several_moss_suppliers: "mehrere Moss-Lieferanten"
-        moss_supplier_with_other_number: "Moss-Lieferant mit anderer Nummer"
-      # Why a Moss record does not fit its row (number_conflict).
-      conflicts:
-        duplicate_number: "Nummer zweimal in Moss"
-        uuid_other_number: "UUID gehört in Hitobito zu einer anderen Nummer"
-        number_other_uuid: "Nummer hat in Hitobito eine andere UUID"
+        moss_user_with_other_email: "Moss Benutzer mit anderer E-Mail"
+        csv_duplicate_code: "Code doppelt"
+        csv_no_record: "kein Moss Datensatz"
+        csv_several_records: "mehrere Moss Datensätze"
       timings:
         title: "Ablauf"
         run: "Lauf"
@@ -3010,6 +3176,9 @@ de:
         kinds:
           moss_users: "Benutzerliste (users.csv), deutsche oder englische Kopfzeile"
           moss_suppliers: "Lieferantenliste (suppliers.csv), nur englische Kopfzeile"
+          moss_cost_centers: "Kostenstellen, nur englische Kopfzeile"
+          moss_cost_carriers: "Kostenträger, nur englische Kopfzeile"
+          moss_expense_accounts: "Sachkonten, nur englische Kopfzeile"
         files: "Dateien"
         files_hint: "Eine oder mehrere CSV-Dateien, höchstens eine je Art. Andere Dateien werden genannt und verworfen."
         drop: "Dateien hierher ziehen oder auswählen. Jede Auswahl kommt zu den gewählten Dateien dazu; im Dialog lassen sich mit Strg- oder ⌘-Klick mehrere auf einmal wählen."
@@ -3056,12 +3225,16 @@ de:
         deleted: "Der Lauf ist gelöscht."
         dry_run_notice: "Probelauf: Dieser Lauf kann nicht angewandt werden. Wenn er nicht mehr gebraucht wird, kann er gelöscht werden."
         back: "Zurück zu %{source}"
+        back_to_run: "Zurück zu Lauf %{id}"
+        part_label: "Lauf %{id} · Teil"
         uploaded_file: "Hochgeladene Datei:"
+        part_duration: "Dauer:"
         uploads:
           title: "Hochgeladene Dateien"
           discarded: "%{size}, verworfen: %{reason}"
         version: "Version %{id}"
         newer_written: "Ein neuerer Lauf hat diesen Teil schon geschrieben; ältere Daten werden nicht mehr geschrieben."
+        lock_timeout: "Der Lauf hielt an, weil gleichzeitig ein anderer Vorgang dieselben Daten schrieb. „Weiter schreiben“ versucht es erneut."
         after_apply:
           applied: "Alles geschrieben."
           partly_applied: "Fertig, aber nicht alle Teile wurden geschrieben."
@@ -3081,90 +3254,181 @@ de:
         purge: "Aufräumen"
         purge_confirm: "%{runs} Läufe und %{files} Dateien endgültig löschen?"
         purged: "Gelöscht: %{runs} Läufe, %{files} Dateien."
+      now: "jetzt"
+      now_title: "Wie es jetzt ist, nicht wie der Lauf es sah."
+      now_email: "Moss E-Mail jetzt: %{email}"
+      now_columns:
+        contract_mark: "Moss-Zugang ohne Vertrag"
+        user_not_needed: "Kein Moss Benutzer nötig"
+        person_now: "Person (Hitobito)"
+        moss_user_now: "Moss Status · Vertrag"
+        number_status: "Status der Nummer"
+        account_status: "Status in Hitobito"
+        number_name: "Name der Nummer"
+        number_owner: "Besitzer der Nummer"
+      switches:
+        moss_access_without_contract:
+          set: "erlaubt"
+          unset: "nicht erlaubt"
+          turn_on: "Moss-Zugang ohne Vertrag erlauben"
+          turn_off: "Erlaubnis zurücknehmen"
+        moss_user_not_needed:
+          set: "ja"
+          unset: "nein"
+          turn_on: "Für diese Person keinen Moss Benutzer erwarten"
+          turn_off: "Für diese Person wieder einen Moss Benutzer erwarten"
+        person_not_needed:
+          set: "keine Person nötig"
+          unset: "Person nötig"
+          turn_on: "Für diesen Moss Benutzer keine Person erwarten"
+          turn_off: "Für diesen Moss Benutzer wieder eine Person erwarten"
+        fin_account_active:
+          turn_on: "Konto wieder aktiv setzen"
+          turn_off: "Konto schließen"
+        cost_center_active:
+          turn_on: "Nummer wieder aktivieren"
+          turn_off: "Nummer deaktivieren"
+        sphere_active:
+          turn_on: "Nummer wieder aktivieren"
+          turn_off: "Nummer deaktivieren"
+        ledger_account_active:
+          turn_on: "Nummer wieder aktivieren"
+          turn_off: "Nummer deaktivieren"
+        personal_account_active:
+          turn_on: "Nummer wieder aktivieren"
+          turn_off: "Nummer deaktivieren"
+      # The columns of the table of the records a notice names.
+      record_columns:
+        record: "Name"
+        user: "Moss Benutzer"
+        moss_code: "Moss Code"
+        moss_email: "Moss E-Mail"
+        moss_status: "Moss Status"
+        status: "Status in Hitobito"
+        uuid: "Moss UUID"
+        number: "Nummer"
+        moss_name_before: "Name vorher"
+        problem: "Grund"
+        moss_bank_account: "Bankverbindung"
+        moss_team_uuid: "Unbekanntes Team"
+        moss_manager_uuid: "Unbekannte Führungskraft"
+        moss_team_lead_uuid: "Unbekannte Teamleitung"
+        moss_owner_uuid: "Unbekannter Besitzer"
+        person: "Person (Hitobito)"
+        people: "Personen (Hitobito)"
+        person_status: "Status der Person"
+        contract_status: "Vertrag"
+        person_moss_email: "Moss E-Mail der Person"
+        same_name_moss_users: "Moss Benutzer gleichen Namens"
+      notice_facts:
+        number: "Nr. %{number}"
+        before: "vorher: %{name}"
+        person: "Person: %{name}"
+        none: "keine"
+      # Why a Moss code gives no number (code_is_no_number).
+      number_problems:
+        blank: "leer"
+        characters: "Sonderzeichen oder Leerzeichen"
+        personal_account_form: "Form einer Kreditornummer"
+        letters: "Buchstaben"
+        length: "falsche Länge"
+        first_digit: "falsche erste Ziffer"
+      # What a Moss code needs to be a number of a table (code_is_no_number).
+      number_rules:
+        wsjrdp_personal_account: "Eine Kreditornummer hat %{length} Ziffern und beginnt mit %{first_digits}."
+        wsjrdp_ledger_account: "Eine Sachkontonummer hat nur Buchstaben und Ziffern; eine kürzere Zahl wird mit Nullen auf %{length} Stellen aufgefüllt. %{personal_length} Ziffern ohne führende Null sind eine Kreditornummer."
+        wsjrdp_cost_center: "Eine Kostenstellennummer hat nur Buchstaben und Ziffern."
+        wsjrdp_sphere: "Eine Sphärennummer hat nur Buchstaben und Ziffern."
       # Warnings and hints of a plan (Wsjrdp::Sync::Part#warning, #hint).
       notices:
         many_removed:
-          one: "%{table}: 1 Datensatz fehlt in Moss und würde als entfernt markiert. Hat Moss vollständig geantwortet?"
-          other: "%{table}: %{count} Datensätze fehlen in Moss und würden als entfernt markiert. Hat Moss vollständig geantwortet?"
-        many_cleared:
-          one: "%{table}: 1 Datensatz fehlt in Moss; sein Moss-Status würde geleert. Hat Moss vollständig geantwortet?"
-          other: "%{table}: %{count} Datensätze fehlen in Moss; ihr Moss-Status würde geleert. Hat Moss vollständig geantwortet?"
-        incomplete: "%{table}: Moss hat %{received} von %{total} Datensätzen geliefert. Es wird nichts als entfernt markiert, die übrigen Änderungen werden geschrieben."
-        ambiguous_person: "%{count} Benutzer: Die E-Mail passt zu mehreren Personen, die Person bleibt leer."
-        unknown_owner: "%{count} Abteilungen verweisen auf einen unbekannten Besitzer."
-        unknown_team_lead: "%{count} Teams verweisen auf eine unbekannte Teamleitung."
-        unknown_team: "%{count} Benutzer verweisen auf ein unbekanntes Team."
-        unknown_manager: "%{count} Benutzer verweisen auf eine unbekannte Führungskraft."
-        without_person: "%{count} Benutzer ohne Person in Hitobito."
-        without_person_deactivated: "%{count} deaktivierte Benutzer ohne Person in Hitobito."
+          one: "%{table}: 1 Datensatz fehlt in der Antwort von Moss und würde als entfernt markiert. Hat Moss vollständig geantwortet?"
+          other: "%{table}: %{count} Datensätze fehlen in der Antwort von Moss und würden als entfernt markiert. Hat Moss vollständig geantwortet?"
+        incomplete: "%{table}: Moss hat nur %{received} von %{total} Datensätzen geliefert. Nichts wird als entfernt markiert, die übrigen Änderungen werden geschrieben."
+        ambiguous_person:
+          one: "1 Moss Benutzer: Seine Moss E-Mail passt zu mehreren Personen in Hitobito. Er bleibt ohne Person."
+          other: "%{count} Moss Benutzer: Ihre Moss E-Mail passt jeweils zu mehreren Personen in Hitobito. Sie bleiben ohne Person."
+        unknown_owner:
+          one: "1 Moss Abteilung nennt als Besitzer einen unbekannten Moss Benutzer."
+          other: "%{count} Moss Abteilungen nennen als Besitzer einen unbekannten Moss Benutzer."
+        unknown_team_lead:
+          one: "1 Moss Team nennt als Teamleitung einen unbekannten Moss Benutzer."
+          other: "%{count} Moss Teams nennen als Teamleitung einen unbekannten Moss Benutzer."
+        unknown_team:
+          one: "1 Moss Benutzer gehört zu einem unbekannten Moss Team."
+          other: "%{count} Moss Benutzer gehören zu einem unbekannten Moss Team."
+        unknown_manager:
+          one: "1 Moss Benutzer nennt als Führungskraft einen unbekannten Moss Benutzer."
+          other: "%{count} Moss Benutzer nennen als Führungskraft einen unbekannten Moss Benutzer."
+        without_person:
+          one: "1 Moss Benutzer hat keine Person in Hitobito."
+          other: "%{count} Moss Benutzer haben keine Person in Hitobito."
+        without_person_deactivated:
+          one: "1 deaktivierter Moss Benutzer hat keine Person in Hitobito."
+          other: "%{count} deaktivierte Moss Benutzer haben keine Person in Hitobito."
         person_without_moss_user:
-          one: "1 Person mit hinterlegter moss_email, zu der es keinen Moss-Benutzer gibt."
-          other: "%{count} Personen mit hinterlegter moss_email, zu denen es keinen Moss-Benutzer gibt."
+          one: "1 Person hat eine Moss E-Mail, aber es gibt keinen Moss Benutzer mit dieser E-Mail."
+          other: "%{count} Personen haben eine Moss E-Mail, aber es gibt keinen Moss Benutzer mit dieser E-Mail."
         person_without_moss_user_expected:
-          one: "1 Person mit hinterlegter moss_email ohne Moss-Benutzer, ohne Vertrag oder abgemeldet."
-          other: "%{count} Personen mit hinterlegter moss_email ohne Moss-Benutzer, ohne Vertrag oder abgemeldet."
-        moss_user_without_contract: "%{count} Benutzer gehören zu einer Person ohne Vertrag."
-        moss_user_contract_ended: "%{count} Benutzer gehören zu einer Person mit beendetem Vertrag. Der Moss-Zugang muss deaktiviert werden."
-        invalid_number:
-          one: "%{table}: 1 Datensatz hat eine Nummer, die nicht zu dieser Tabelle passt. Er wird nicht übernommen."
-          other: "%{table}: %{count} Datensätze haben eine Nummer, die nicht zu dieser Tabelle passt. Sie werden nicht übernommen."
-        number_conflict:
-          one: "%{table}: 1 Datensatz passt über UUID und Nummer nicht eindeutig zu Hitobito. Er wird NICHT übernommen; bitte in Moss oder Hitobito klären."
-          other: "%{table}: %{count} Datensätze passen über UUID und Nummer nicht eindeutig zu Hitobito. Sie werden NICHT übernommen; bitte in Moss oder Hitobito klären."
+          one: "1 Person ohne Vertrag oder abgemeldet hat eine Moss E-Mail, aber keinen Moss Benutzer. Das ist zu erwarten."
+          other: "%{count} Personen ohne Vertrag oder abgemeldet haben eine Moss E-Mail, aber keinen Moss Benutzer. Das ist zu erwarten."
+        moss_user_without_contract:
+          one: "1 Moss Benutzer gehört zu einer Person ohne Vertrag. Ist der Zugang gewollt, in der Spalte „Moss-Zugang ohne Vertrag“ einschalten."
+          other: "%{count} Moss Benutzer gehören zu einer Person ohne Vertrag. Ist der Zugang gewollt, in der Spalte „Moss-Zugang ohne Vertrag“ einschalten."
+        moss_user_contract_ended:
+          one: "1 Moss Benutzer gehört zu einer Person mit beendetem Vertrag. Der Moss Benutzer muss in Moss deaktiviert werden."
+          other: "%{count} Moss Benutzer gehören zu einer Person mit beendetem Vertrag. Diese Moss Benutzer müssen in Moss deaktiviert werden."
+        several_candidates:
+          one: "%{table}: 1 Moss Datensatz ist einer von mehreren gleichrangigen Kandidaten für dieselbe Nummer. Die Nummer behält ihren bisherigen Besitzer. Bitte in Moss klären."
+          other: "%{table}: %{count} Moss Datensätze sind gleichrangige Kandidaten für dieselbe Nummer. Die Nummer behält ihren bisherigen Besitzer. Bitte in Moss klären."
+        code_is_no_number:
+          one: "%{table}: 1 Moss Datensatz hat einen Moss Code, der keine Nummer dieser Tabelle ist. Er bekommt keine Nummer. %{rule}"
+          other: "%{table}: %{count} Moss Datensätze haben einen Moss Code, der keine Nummer dieser Tabelle ist. Sie bekommen keine Nummer. %{rule}"
         name_changed:
-          one: "%{table}: 1 Datensatz bekommt aus Moss einen anderen Namen."
-          other: "%{table}: %{count} Datensätze bekommen aus Moss einen anderen Namen."
-        unknown_reference:
-          one: "1 Lieferant verweist auf etwas, das in keiner Moss-Liste steht."
-          other: "%{count} Lieferanten verweisen auf etwas, das in keiner Moss-Liste steht."
+          one: "%{table}: 1 Moss Datensatz, dem eine Nummer gehört, hat in Moss einen neuen Namen."
+          other: "%{table}: %{count} Moss Datensätze, denen eine Nummer gehört, haben in Moss einen neuen Namen."
+        booked_kept_active:
+          one: "%{table}: 1 Nummer hat Buchungen und bleibt aktiv, obwohl ihr Moss Datensatz nicht mehr aktiv ist. Wer Moss folgen will, deaktiviert sie in der Spalte „Status der Nummer“."
+          other: "%{table}: %{count} Nummern haben Buchungen und bleiben aktiv, obwohl ihr Moss Datensatz nicht mehr aktiv ist. Wer Moss folgen will, deaktiviert sie in der Spalte „Status der Nummer“."
         csv_duplicate_email:
-          one: "1 E-Mail steht mehrmals in der Datei; nur die erste Zeile zählt."
-          other: "%{count} E-Mails stehen mehrmals in der Datei; nur die jeweils erste Zeile zählt."
+          one: "1 Moss E-Mail steht mehrmals in der Datei. Nur die erste Zeile zählt."
+          other: "%{count} Moss E-Mails stehen mehrmals in der Datei. Nur die jeweils erste Zeile zählt."
         csv_without_email:
-          one: "1 Zeile ohne E-Mail wird übergangen."
-          other: "%{count} Zeilen ohne E-Mail werden übergangen."
+          one: "1 Zeile der Datei hat keine Moss E-Mail und wird übergangen."
+          other: "%{count} Zeilen der Datei haben keine Moss E-Mail und werden übergangen."
         ambiguous_moss_user:
-          one: "1 E-Mail gehört in Hitobito zu mehreren Moss-Benutzern; die Zeile wird übergangen."
-          other: "%{count} E-Mails gehören in Hitobito zu mehreren Moss-Benutzern; die Zeilen werden übergangen."
+          one: "1 Moss E-Mail gehört in Hitobito zu mehreren Moss Benutzern. Die Zeile wird übergangen."
+          other: "%{count} Moss E-Mails gehören in Hitobito zu mehreren Moss Benutzern. Die Zeilen werden übergangen."
         deactivated_not_in_table:
-          one: "1 deaktivierter Benutzer ist nicht in Hitobito; er wird nicht angelegt."
-          other: "%{count} deaktivierte Benutzer sind nicht in Hitobito; sie werden nicht angelegt."
+          one: "1 deaktivierter Moss Benutzer der Datei ist nicht in Hitobito. Er wird nicht angelegt."
+          other: "%{count} deaktivierte Moss Benutzer der Datei sind nicht in Hitobito. Sie werden nicht angelegt."
         not_looked_up:
-          one: "1 aktiver oder eingeladener Benutzer ist nicht in Hitobito. Ohne gewählten Moss-Zugang wurde er nicht in Moss nachgeschlagen und wird nicht angelegt."
-          other: "%{count} aktive oder eingeladene Benutzer sind nicht in Hitobito. Ohne gewählten Moss-Zugang wurden sie nicht in Moss nachgeschlagen und werden nicht angelegt."
+          one: "1 aktiver oder eingeladener Moss Benutzer der Datei ist nicht in Hitobito. Ohne gewählten Zugang zur Moss API wurde er nicht nachgeschlagen und wird nicht angelegt."
+          other: "%{count} aktive oder eingeladene Moss Benutzer der Datei sind nicht in Hitobito. Ohne gewählten Zugang zur Moss API wurden sie nicht nachgeschlagen und werden nicht angelegt."
         no_moss_user:
-          one: "1 Benutzer ist nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Benutzer mit dieser E-Mail. Er wird nicht angelegt."
-          other: "%{count} Benutzer sind nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
+          one: "1 Moss Benutzer der Datei ist nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Moss Benutzer mit seiner E-Mail. Er wird nicht angelegt."
+          other: "%{count} Moss Benutzer der Datei sind nicht in Hitobito, und Moss kennt keinen aktiven oder eingeladenen Moss Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
         several_moss_users:
-          one: "1 Benutzer ist nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Benutzer mit dieser E-Mail. Er wird nicht angelegt."
-          other: "%{count} Benutzer sind nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
+          one: "1 Moss Benutzer der Datei ist nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Moss Benutzer mit seiner E-Mail. Er wird nicht angelegt."
+          other: "%{count} Moss Benutzer der Datei sind nicht in Hitobito, und Moss kennt mehrere aktive oder eingeladene Moss Benutzer mit ihrer E-Mail. Sie werden nicht angelegt."
         moss_user_with_other_email:
-          one: "1 Benutzer steht in Hitobito schon mit einer anderen E-Mail. Er wird nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
-          other: "%{count} Benutzer stehen in Hitobito schon mit einer anderen E-Mail. Sie werden nicht angelegt; die Moss-API-Synchronisation gleicht die E-Mail ab."
-        csv_invalid_number:
-          one: "1 Zeile hat keine gültige Kreditorennummer; sie wird übergangen."
-          other: "%{count} Zeilen haben keine gültige Kreditorennummer; sie werden übergangen."
-        csv_duplicate_number:
-          one: "1 Nummer steht mehrmals in der Datei; nur die erste Zeile zählt."
-          other: "%{count} Nummern stehen mehrmals in der Datei; nur die jeweils erste Zeile zählt."
-        supplier_not_looked_up:
-          one: "1 Lieferant ist nicht in Hitobito. Ohne gewählten Moss-Zugang wurde er nicht in Moss nachgeschlagen und wird nicht angelegt."
-          other: "%{count} Lieferanten sind nicht in Hitobito. Ohne gewählten Moss-Zugang wurden sie nicht in Moss nachgeschlagen und werden nicht angelegt."
-        no_moss_supplier:
-          one: "1 Lieferant ist nicht in Hitobito, und Moss kennt keinen Lieferanten mit dieser Nummer. Er wird nicht angelegt."
-          other: "%{count} Lieferanten sind nicht in Hitobito, und Moss kennt keinen Lieferanten mit ihrer Nummer. Sie werden nicht angelegt."
-        several_moss_suppliers:
-          one: "1 Lieferant ist nicht in Hitobito, und Moss kennt mehrere Lieferanten mit dieser Nummer. Er wird nicht angelegt."
-          other: "%{count} Lieferanten sind nicht in Hitobito, und Moss kennt mehrere Lieferanten mit ihrer Nummer. Sie werden nicht angelegt."
-        moss_supplier_with_other_number:
-          one: "1 Lieferant steht in Hitobito schon unter einer anderen Nummer. Er wird nicht angelegt; bitte in Moss oder Hitobito klären."
-          other: "%{count} Lieferanten stehen in Hitobito schon unter einer anderen Nummer. Sie werden nicht angelegt; bitte in Moss oder Hitobito klären."
+          one: "1 Moss Benutzer der Datei steht in Hitobito schon mit einer anderen E-Mail. Er wird nicht angelegt. Die Synchronisation über die Moss API gleicht die E-Mail ab."
+          other: "%{count} Moss Benutzer der Datei stehen in Hitobito schon mit einer anderen E-Mail. Sie werden nicht angelegt. Die Synchronisation über die Moss API gleicht die E-Mail ab."
+        csv_duplicate_code:
+          one: "%{table}: 1 Moss Code steht mehrmals in der Datei. Nur die erste Zeile zählt."
+          other: "%{table}: %{count} Moss Codes stehen mehrmals in der Datei. Nur die jeweils erste Zeile zählt."
+        csv_no_record:
+          one: "%{table}: 1 Zeile passt zu keinem Moss Datensatz in Hitobito, der weder entfernt noch gelöscht ist. Sie wird übergangen. Zuerst über die Moss API synchronisieren?"
+          other: "%{table}: %{count} Zeilen passen zu keinem Moss Datensatz in Hitobito, der weder entfernt noch gelöscht ist. Sie werden übergangen. Zuerst über die Moss API synchronisieren?"
+        csv_several_records:
+          one: "%{table}: 1 Moss Code gehört zu mehreren Moss Datensätzen in Hitobito, die weder entfernt noch gelöscht sind. Die Zeile wird übergangen. Bitte in Moss klären."
+          other: "%{table}: %{count} Moss Codes gehören zu mehreren Moss Datensätzen in Hitobito, die weder entfernt noch gelöscht sind. Die Zeilen werden übergangen. Bitte in Moss klären."
         invalid_bank_account:
-          one: "1 Zeile hat bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."
-          other: "%{count} Zeilen haben bei Bankverbindung weder „Ja“ noch „Nein“; der Wert bleibt, wie er ist."
+          one: "1 Zeile der Datei hat bei „Bankverbindung“ weder „Ja“ noch „Nein“. Der Wert in Hitobito bleibt."
+          other: "%{count} Zeilen der Datei haben bei „Bankverbindung“ weder „Ja“ noch „Nein“. Der Wert in Hitobito bleibt."
         status_differs:
-          one: "1 Konto ist in Hitobito und Moss unterschiedlich aktiv. Hitobito behält seinen Status."
-          other: "%{count} Konten sind in Hitobito und Moss unterschiedlich aktiv. Hitobito behält seinen Status."
+          one: "1 Konto ist in Hitobito anders aktiv als seine Moss Wallet. Hitobito behält seinen Status."
+          other: "%{count} Konten sind in Hitobito anders aktiv als ihre Moss Wallet. Hitobito behält ihren Status."
       bank_accounts:
         unmatched: "Moss-Wallet ohne eindeutiges Konto in Hitobito. Dieser Teil schreibt nichts, die übrigen Teile laufen weiter. Moss: %{moss}. Hitobito-Wallets ohne Moss-UUID: %{hitobito}. Eine Moss-Wallet wird nur einem einzigen Wallet-Konto ohne Moss-UUID und mit gleicher Währung zugeordnet."
         none: "keine"

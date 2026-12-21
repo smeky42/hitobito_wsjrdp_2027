@@ -5,7 +5,7 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
--#  One run's page: its detail (fin/sync_runs/_detail) with the header, the
--#  phases and every part open, and the buttons.
-#main
-  = render("fin/sync_runs/detail", run: @run, ctx: Fin::AttrFormatContext.regular)
+-#  One run's page: its detail (fin/sync_runs/_detail) with the header and
+-#  the buttons; in a row of the runs table the detail without them.
+= wsjrdp_detail_frame("sr", @run.id) do
+  = render("fin/sync_runs/detail", run: @run, ctx: run_format_context)

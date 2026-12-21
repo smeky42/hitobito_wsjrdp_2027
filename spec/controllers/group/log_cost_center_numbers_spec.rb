@@ -20,7 +20,7 @@ describe Group::LogController do
   let(:unit_a) { groups(:unit_a) }
 
   let!(:cc_a1) { WsjrdpCostCenter.create!(number: "A1", name: "Kostenstelle A1") }
-  let!(:cc_a1_r) { WsjrdpCostCenter.create!(number: "A1-R", name: "Kostenstelle A1-R") }
+  let!(:cc_a1_r) { WsjrdpCostCenter.create!(number: "A1R", name: "Kostenstelle A1R") }
 
   before { sign_in(people(:cmt_leader)) }
 
@@ -30,7 +30,7 @@ describe Group::LogController do
   def changes_html = Nokogiri::HTML(response.body).css(".log-infos").to_html
 
   it "renders one line per number added" do
-    with_versioning { unit_a.update!(cost_center_numbers: ["A1", "A1-R"]) }
+    with_versioning { unit_a.update!(cost_center_numbers: ["A1", "A1R"]) }
 
     log
 
@@ -42,9 +42,9 @@ describe Group::LogController do
   end
 
   it "renders a line for a number that is gone" do
-    unit_a.update!(cost_center_numbers: ["A1", "A1-R"])
+    unit_a.update!(cost_center_numbers: ["A1", "A1R"])
 
-    with_versioning { unit_a.update!(cost_center_numbers: ["A1-R"]) }
+    with_versioning { unit_a.update!(cost_center_numbers: ["A1R"]) }
 
     log
 

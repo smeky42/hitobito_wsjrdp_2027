@@ -366,10 +366,48 @@ Newly added: **`moss_card_transactions`** + **`moss_card_transaction_bookings`**
 reference in **5.2**. There is deliberately **no** backlink from
 `accounting_entries`; the link to DATEV lives on the Moss side (5.2.6). Further
 `moss_*` tables (invoices/reimbursements) will follow as needed.
-(Related master-data tables such as creditors/cost centers/ledger accounts are
-the subject of [`doc/fin/bookkeeping_schema_review.md`](bookkeeping_schema_review.md);
-their relationship to the Moss entities **Supplier / Dimension / Expense Account**
-is still to be clarified.)
+
+### 4.3 Master records and the organisation
+
+The Synchronisation ([`sync.md`](sync.md)) copies these Moss lists into
+tables of their own, one row per Moss record, keyed by its UUID:
+
+| Moss entity | Table |
+| --- | --- |
+| Department, Team, User | `moss_departments`, `moss_teams`, `moss_users` |
+| Dimension | `moss_dimensions` |
+| Dimension Item | `moss_dimension_items` (all dimensions; `moss_dimension_uuid` says which) |
+| Expense Account | `moss_expense_accounts` |
+| Supplier | `moss_suppliers` |
+| Payment Term, Tax Rate | `moss_payment_terms`, `moss_tax_rates` |
+
+- These tables are a cache of Moss, as complete as the sources allow. A
+  column comment names the sources that can fill the column: **API** (the
+  sync's API parts), **CSV** (the sync's CSV parts, doc/fin/moss_csv.md),
+  **MCP** (the Moss MCP server; no loader uses it yet) or **Hitobito**.
+- The Moss status is `moss_status`, as Moss sends it (`ACTIVE`,
+  `DEACTIVATED`, `DELETED`, …). A record Moss no longer returns keeps its
+  row with `moss_removed_at`.
+- `other_moss_columns` keeps the fields of a CSV export that have no column.
+- A supplier keeps its defaults as UUIDs (`default_team_uuid`,
+  `default_expense_account_uuid`, `default_cost_center_uuid`,
+  `default_cost_carrier_uuid`, `default_payment_term_uuid`,
+  `default_vat_rate_uuid`); a join gives the number or name.
+- A dimension item has a manager: `manager_name` from the CSV,
+  `manager_person_id` matched by name, `manager_moss_user_uuid` not yet
+  filled.
+- `moss_users` and `moss_teams` have `default_cost_center_uuid` (a
+  `moss_dimension_item_uuid`; source MCP, not yet filled).
+- A dimension names in `number_model` the model of the Hitobito numbers its
+  items own (`WsjrdpCostCenter`, `WsjrdpSphere`), at most one dimension per
+  model. An admin sets it; the sync never writes it. A dimension Moss creates
+  later gets its UUID only then, so code finds it by the model, not by a
+  constant.
+
+The numbers of the bookkeeping (cost centers, cost carriers, ledger
+accounts, personal accounts) are separate rows in the `wsjrdp_*` tables. A
+number row links only the Moss record that owns its number (`moss_uuid`);
+see [`master_numbers.md`](master_numbers.md).
 
 ---
 

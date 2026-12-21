@@ -21,13 +21,15 @@
 #     one value;
 #   - the names are lower-cased, so the alphabetical order does not depend on
 #     capitalisation;
-#   - the Moss status goes through the same COALESCE that makes NULL count as
-#     deactivated.
+#   - the status sorts active, deactivated, deleted.
 module Fin::BookkeepingSummaryColumns
-  # NULL counts as deactivated -- the one expression the pages showing a Moss
-  # status sort by, filter on and render their "Moss Status" cell from. All
-  # models spell the two states identically.
-  MOSS_STATUS_SQL = "COALESCE(moss_status, '#{WsjrdpCostCenter::STATUS_DEACTIVATED}')"
+  STATUS_SORT_SQL = "array_position(ARRAY['#{WsjrdpNumberStatus::STATUSES.join("','")}']::varchar[], status)"
+
+  # The status of the number and, hidden by default, the Moss status of its owner.
+  def self.status_columns(c)
+    c.column key: "status", abbr: "st", label: "Status", width: "5rem", sort: STATUS_SORT_SQL, default: true
+    c.column key: "owner_moss_status", abbr: "oms", label: "Moss-Status", width: "8rem", sort: "owner_moss_status"
+  end
 
   # Sachkonten: relation-backed. Its keys are the attribute keys of
   # Fin::LedgerAccountsFilterSchema wherever that schema has one, so a filter
@@ -42,8 +44,7 @@ module Fin::BookkeepingSummaryColumns
       sort: "LOWER(short_name)", default: true
     c.column key: "account_kind", abbr: "art", label: "Kontoart", width: "9rem",
       sort: "account_kind", default: true
-    c.column key: "moss_status", abbr: "ms", label: "Moss Status", width: "8rem",
-      sort: MOSS_STATUS_SQL, default: true
+    status_columns(c)
     # Whether a booking on this account belongs to a unit's budget -- the one
     # field of an account Hitobito owns. Offered in the column menu, not shown by
     # default: it answers a question about the BOOKINGS, and the chart of
@@ -59,7 +60,7 @@ module Fin::BookkeepingSummaryColumns
   # Kostenstellen: relation-backed. Its keys are the attribute keys of
   # Fin::CostCentersFilterSchema wherever that schema has one, so a filter
   # condition and a sorted header name the same thing, and every column sorts
-  # (the Moss status included).
+  # (the status included).
   COST_CENTERS = Wsjrdp::ExpandableTableColumns.define do |c|
     c.column key: "number", abbr: "nr", label: "Kostenstelle", width: "9rem",
       sort: "number", default: true
@@ -67,8 +68,7 @@ module Fin::BookkeepingSummaryColumns
       sort: "LOWER(name)", default: true
     c.column key: "short_name", abbr: "kbz", label: "Kurzbezeichnung", width: "9rem",
       sort: "LOWER(short_name)", default: true
-    c.column key: "moss_status", abbr: "ms", label: "Moss Status", width: "8rem",
-      sort: MOSS_STATUS_SQL, default: true
+    status_columns(c)
     # Whether this cost center is a unit's OWN: its budget is then the unit's
     # budget, and a group's Buchhaltung measures its Unit-Budget bookings
     # against the sum of these cost centers' Gesamtbudget
@@ -89,8 +89,7 @@ module Fin::BookkeepingSummaryColumns
       sort: "number", default: true
     c.column key: "name", abbr: "bez", label: "Name", width: "18rem",
       sort: "LOWER(name)", default: true
-    c.column key: "moss_status", abbr: "ms", label: "Moss Status", width: "8rem",
-      sort: MOSS_STATUS_SQL, default: true
+    status_columns(c)
     # Same field, same rule as on the Sachkonten above.
     c.column key: "is_unit_budget", abbr: "ub", label: "Unit-Budget?", width: "8rem",
       sort: "is_unit_budget"

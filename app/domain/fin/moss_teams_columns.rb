@@ -13,9 +13,9 @@
 # Moss that are not deactivated, linked to a person or not.
 module Fin::MossTeamsColumns
   USER_COUNT_SQL = "(SELECT COUNT(*) FROM moss_users u WHERE u.moss_team_uuid = moss_teams.moss_team_uuid " \
-    "AND u.moss_removed_at IS NULL AND u.status IS DISTINCT FROM '#{MossUser::STATUS_DEACTIVATED}')"
-  SUPPLIER_COUNT_SQL = "(SELECT COUNT(*) FROM wsjrdp_personal_accounts a " \
-    "WHERE a.default_moss_team_uuid = moss_teams.moss_team_uuid)"
+    "AND u.moss_removed_at IS NULL AND u.moss_status IS DISTINCT FROM '#{MossUser::STATUS_DEACTIVATED}')"
+  SUPPLIER_COUNT_SQL = "(SELECT COUNT(*) FROM moss_suppliers s " \
+    "WHERE s.default_team_uuid = moss_teams.moss_team_uuid AND s.moss_removed_at IS NULL)"
   DEPARTMENT_NAME_SQL = "(SELECT d.name FROM moss_departments d " \
     "WHERE d.moss_department_uuid = moss_teams.moss_department_uuid)"
   TEAM_LEAD_NAME_SQL = "(SELECT CONCAT_WS(' ', u.first_name, u.last_name) FROM moss_users u " \
@@ -34,7 +34,7 @@ module Fin::MossTeamsColumns
     c.column key: "team_lead", abbr: "tl", label: "Team-Lead", width: "8rem", target_width: "13rem", grow: 1,
       truncate: true, sort: "LOWER(#{TEAM_LEAD_NAME_SQL})", default: true
     c.column key: "status", abbr: "st", label: "Status", width: "6.5rem", truncate: true,
-      sort: "moss_teams.status", default: true
+      sort: "moss_teams.moss_status", default: true
     c.column key: "user_count", abbr: "uc", label: "Benutzer",
       header_tooltip: "Benutzer im Team, die in Moss und nicht deaktiviert sind",
       numeric: true, width: "6rem", sort: USER_COUNT_SQL, sort_first: "desc", default: true

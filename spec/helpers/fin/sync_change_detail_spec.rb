@@ -69,12 +69,12 @@ describe "the change detail of a sync run", type: :helper do
         change("update", "person:7", {"moss_status" => [nil, "ACTIVE"], "moss_team" => [nil, "T"],
                                       "moss_roles" => [["USER"], ["ADMIN"]]}, ref: "u-1")
       ])
-      expect(chips(plan)).to eq([["MossUser neu", "Person: 2 Felder neu", "Person: 1 Feld geändert"]])
+      expect(chips(plan)).to eq([["Moss-Benutzer neu", "Person: 2 Felder neu", "Person: 1 Feld geändert"]])
     end
 
     it "says the Moss user is unchanged when only its person changes" do
       plan = Wsjrdp::Sync::Plan.new(changes: [change("update", "person:7", {"moss_status" => %w[INVITED ACTIVE]}, ref: "u-1")])
-      expect(chips(plan)).to eq([["MossUser unverändert", "Person: 1 Feld geändert"]])
+      expect(chips(plan)).to eq([["Moss-Benutzer unverändert", "Person: 1 Feld geändert"]])
     end
 
     it "stores the target, and leaves out what is not set" do
@@ -125,5 +125,14 @@ describe "the change detail of a sync run", type: :helper do
     fragment = Nokogiri::HTML.fragment(html)
     expect(fragment.css("a").first["href"]).to eq(helper.person_path(person))
     expect(fragment.css(".text-muted").text).to eq("Moss-E-Mail: weg@example.org")
+  end
+
+  it "links a Moss record to the page of the number it owns, one without a number to nothing" do
+    owner = MossExpenseAccount.new(code: "4000", ledger_account: WsjrdpLedgerAccount.new(number: "4000"))
+
+    aggregate_failures do
+      expect(helper.fin_sync_record_path(owner)).to eq(helper.ledger_account_path("4000"))
+      expect(helper.fin_sync_record_path(MossDimensionItem.new(code: "X1"))).to be_nil
+    end
   end
 end

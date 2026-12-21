@@ -32,6 +32,10 @@ module Wsjrdp::Sync::MossApi
 
     private
 
+    def side_changes(records, _table, _moss_changes) = person_changes(records)
+
+    def apply_side_changes(changes) = Wsjrdp::Sync::Stats.new.add("updated", apply_person_changes(changes))
+
     def mark_deleted_users_person_not_needed(records)
       deleted = records.select { |record| MossUser.deleted_placeholder?(record["firstName"], record["email"]) }
       return 0 if deleted.empty?
@@ -43,7 +47,7 @@ module Wsjrdp::Sync::MossApi
     def attributes(record)
       {moss_user_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
        moss_team_uuid: record["teamId"], manager_uuid: record["managerId"], email: record["email"],
-       first_name: record["firstName"], last_name: record["lastName"], status: record["status"],
+       first_name: record["firstName"], last_name: record["lastName"], moss_status: record["status"],
        roles: roles(record), moss_created_at: instant(record["createTime"]),
        moss_updated_at: instant(record["updateTime"]), person_id: person_id(record)}
     end
@@ -53,11 +57,14 @@ module Wsjrdp::Sync::MossApi
         record["moss_user_uuid"]
     end
 
-    # The name, the status and the Moss e-mail.
-    def item_label(record)
-      name = [record["firstName"], record["lastName"]].compact_blank.join(" ").presence || record["email"].presence
-      [name || record["id"], ("Status: #{record["status"]}" if record["status"].present?),
-        ("E-Mail: #{record["email"]}" if record["email"].present? && record["email"] != name)].compact.join(" · ")
+    def notice_item(record)
+      {"moss_first_name" => text(record["firstName"]), "moss_last_name" => text(record["lastName"]),
+       "moss_email" => record["email"], "moss_status" => record["status"]}.compact_blank
+    end
+
+    # What a notice keeps of a person, enough to name it when it is gone.
+    def person_facts(person)
+      {"person_id" => person.id, "person_name" => person.full_name, "wsjrdp_role" => person.wsjrdp_role}.compact_blank
     end
 
     # Sorted: Moss's order carries no meaning and may change.
@@ -108,7 +115,7 @@ module Wsjrdp::Sync::MossApi
       needing_person = without_person.reject { |record| person_not_needed?(record) }
       ambiguous = needing_person.select { |record| matches(record).size > 1 }
       deactivated, active = needing_person.partition { |record| record["status"] == MossUser::STATUS_DEACTIVATED }
-      (super + [warning("ambiguous_person", items(ambiguous)),
+      (super + [warning("ambiguous_person", ambiguous_items(ambiguous)),
         important("unknown_team", dangling(records, "teamId", teams)),
         important("unknown_manager", dangling(records, "managerId", managers)),
         important("without_person", items(active)),
@@ -116,6 +123,13 @@ module Wsjrdp::Sync::MossApi
         important("moss_user_without_contract", users_without_contract(records)),
         warning("moss_user_contract_ended", users_contract_ended(records))] +
         people_without_user_notices(records)).reject { |notice| notice.keys.empty? }
+    end
+
+    def ambiguous_items(records)
+      people = Person.where(id: records.flat_map { |record| matches(record) }).index_by(&:id)
+      records.to_h do |record|
+        [record["id"], notice_item(record).merge("people" => matches(record).filter_map { |id| people[id] && person_facts(people[id]) })]
+      end
     end
 
     def person_not_needed?(record)
@@ -143,12 +157,11 @@ module Wsjrdp::Sync::MossApi
       users_of_people(with_access, Person.where(contract_status: "ended"))
     end
 
-    # The records linked to a person in scope: {uuid => "… → Person: Name"}.
+    # The records linked to a person in scope, each with its person.
     def users_of_people(records, scope)
       linked = records.filter_map { |record| (id = person_id(record)) && [record, id] }
       people = scope.where(id: linked.map(&:last)).index_by(&:id)
-      linked.select { |_, id| people.key?(id) }
-        .to_h { |record, id| [record["id"], "#{item_label(record)} → Person: #{people[id].full_name}"] }
+      linked.select { |_, id| people.key?(id) }.to_h { |record, id| [record["id"], notice_item(record).merge(person_facts(people[id]))] }
     end
 
     # People whose Moss e-mail is no user's: important, unless no user is
@@ -164,23 +177,16 @@ module Wsjrdp::Sync::MossApi
         hint("person_without_moss_user_expected", person_items(expected, by_name))]
     end
 
-    # {"person:<id>" => "Name · Status: … · Vertrag: … · Rolle: … · Moss-E-Mail: … · <name search>"}
+    # {"person:<id>" => the person, its status and contract, its Moss e-mail and
+    # the Moss users of the same name, in case the e-mail is wrong}
     def person_items(people, by_name)
       people.to_h do |person|
-        name = [person.first_name, person.last_name].compact_blank.join(" ")
-        role = person.wsjrdp_role
-        facts = [name.presence || "##{person.id}", "Status: #{person.status}", "Vertrag: #{person.contract_status}",
-          ("Rolle: #{role}" if role.present?), "Moss-E-Mail: #{person.moss_email}",
-          same_name(name, by_name[name_key(person.first_name, person.last_name)])]
-        ["#{PERSON_KEY}#{person.id}", facts.compact.join(" · ")]
+        same_name = Array(by_name[name_key(person.first_name, person.last_name)])
+          .map { |user| {"moss_user_uuid" => user["id"]}.merge(notice_item(user)) }
+        ["#{PERSON_KEY}#{person.id}", person_facts(person).merge("person_status" => person.status,
+          "contract_status" => person.contract_status, "person_moss_email" => person.moss_email,
+          "same_name_moss_users" => same_name).compact]
       end
-    end
-
-    # What the search by first and last name found.
-    def same_name(name, users)
-      return "kein Moss-Benutzer namens #{name}" if users.blank?
-
-      "Moss-Benutzer gleichen Namens: " + users.map { |user| "#{user["email"]} (#{user["status"]})" }.join(", ")
     end
 
     def name_key(first_name, last_name) = [first_name, last_name].map { |part| part.to_s.squish.downcase }

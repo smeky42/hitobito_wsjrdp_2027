@@ -1369,12 +1369,10 @@ generic/specific boundary of §2.12(4):
   `WsjrdpLedgerAccount.with_booking_summary`, the same derived-table shape over
   `DatevBooking.legs`, and declares Name (TEXT over `name` **and** `short_name`,
   with the glob pair), Kontoart (ENUM over the DATEV short code, labelled from
-  `fin.account_kind.*`) and Moss Status (the same
-  `COALESCE(moss_status, 'deactivated')` ENUM as the two other summaries). The
-  page declares **no presets**: which accounts of the chart are listed at all is
-  already decided by its visibility rule
-  (`Fin::LedgerAccountsController#visible_ledger_accounts`), so everything above
-  the list is the user's own filter.
+  `fin.account_kind.*`), Status and the Moss status of the owner record (the
+  same two attributes as the two other summaries, from `Fin::NumberStatuses`).
+  Its one fixed group is the status quick select, active only by default;
+  personal accounts are left out by the page itself.
 
 - **Specs**: `spec/domain/wsjrdp/filtering_engine_spec.rb` (standalone, no Rails:
   vocabulary, value objects, schema define/derive/bind, URL codec, catalog),

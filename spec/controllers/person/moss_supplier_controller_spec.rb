@@ -26,8 +26,11 @@ describe Person::MossSupplierController do
 
   # Master data and a bank account the form needs nothing more for.
   def complete_form_data
-    WsjrdpLedgerAccount.find_or_initialize_by(number: "41030").update!(moss_uuid: SecureRandom.uuid, moss_status: "active")
-    WsjrdpCostCenter.find_or_initialize_by(number: "8000").update!(moss_uuid: SecureRandom.uuid, moss_status: "active")
+    expense_account = MossExpenseAccount.create!(moss_expense_account_uuid: SecureRandom.uuid, moss_status: "ACTIVE")
+    item = MossDimensionItem.create!(moss_dimension_item_uuid: SecureRandom.uuid,
+      moss_dimension_uuid: MossDimension::COST_CENTER_UUID, moss_status: "ACTIVE")
+    WsjrdpLedgerAccount.find_or_initialize_by(number: "41030").update!(moss_uuid: expense_account.moss_expense_account_uuid)
+    WsjrdpCostCenter.find_or_initialize_by(number: "8000").update!(moss_uuid: item.moss_dimension_item_uuid)
     WsjrdpSphere.find_or_initialize_by(number: "3").update!(moss_uuid: SecureRandom.uuid)
     MossTeam.find_or_initialize_by(name: "Finance").update!(moss_team_uuid: SecureRandom.uuid, status: "ACTIVE")
     person.update_columns(sepa_iban: "DE52120300001036892725", country: "DE")

@@ -25,7 +25,7 @@ describe Fin::SyncController do
     def tab_links = page.css("a").pluck("href").grep(%r{\A/fin/sync})
 
     it "lists the runs, with what they synchronised and how long they took, under the area's tabs" do
-      WsjrdpSyncRun.create!(source: "moss_api", status: "unchanged", started_at: Time.current, selected_parts: [],
+      run = WsjrdpSyncRun.create!(source: "moss_api", status: "unchanged", started_at: Time.current, selected_parts: [],
         timings: [{"phase" => "start", "duration_ms" => 1500}])
 
       get :index
@@ -34,7 +34,7 @@ describe Fin::SyncController do
       expect(rows.size).to eq(1)
       expect(rows.first.text).to include("Moss API", "1,5 s")
       expect(page.at_css("#main details[open]")).to be_nil # the phases are closed in a row
-      expect(page.css("#main .bk-item-detail").text).to include("Status", "Quelle")
+      expect(page.css("#main turbo-frame[src]").pluck("src")).to eq(["#{fin_sync_run_path(run)}?expandable_table_level=1"])
       expect(tab_links).to include(fin_sync_moss_api_path, fin_sync_moss_csv_path)
     end
 

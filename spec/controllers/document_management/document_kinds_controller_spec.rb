@@ -52,9 +52,9 @@ describe DocumentManagement::DocumentKindsController, type: :controller do
   it "sorts the kinds by their keys" do
     get :index, params: {s: "k"}
 
-    labels = controller.send(:kinds).page.map(&:label)
-    expect(labels.first).to eq("Vertrag (Anmeldung)")
-    expect(labels.last(2)).to eq(["Moss-Export: Benutzerliste", "Moss-Export: Lieferantenliste"])
+    keys = controller.send(:kinds).page.map(&:key)
+    expect(keys.uniq.size).to be > 1
+    expect(keys).to eq(keys.sort)
   end
 
   it "answers a row's frame with the form alone, saving back to the list it was opened in" do

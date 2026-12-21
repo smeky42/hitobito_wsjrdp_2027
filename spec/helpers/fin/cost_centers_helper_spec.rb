@@ -24,37 +24,23 @@ describe Fin::CostCentersHelper do
   # non-breaking space.
   def money(text) = "#{text}#{Fin::MoneyHelper::NBSP}€"
 
-  # The tinted status word of the summary lists (Fin::BookkeepingHelper
-  # #moss_status_cell): the word says it, the class tints it.
-  describe "the Moss status" do
-    def status_span(**attrs)
-      html = helper.fin_format_wsjrdp_cost_center_moss_status(cost_center(**attrs))
-      Nokogiri::HTML.fragment(html).at_css("span.moss-status")
+  describe "the manager of the owner item" do
+    def owned(**attrs)
+      cost_center(owner: MossDimensionItem.new(moss_dimension_item_uuid: SecureRandom.uuid,
+        moss_dimension_uuid: MossDimension::COST_CENTER_UUID, **attrs))
     end
 
-    it "renders the tinted status word" do
-      span = status_span(moss_status: "active")
-      expect(span.text).to eq("aktiv")
-      expect(span["class"].split).to contain_exactly("moss-status", "moss-status-active")
-    end
-
-    it "counts a cost center Moss does not know as inaktiv" do
-      span = status_span
-      expect(span.text).to eq("inaktiv")
-      expect(span["class"].split).to contain_exactly("moss-status", "moss-status-inactive")
-    end
-  end
-
-  describe "the responsible person" do
-    it "hands the person to the finance association link" do
+    it "links the person, else names the manager Moss gives" do
       person = Person.new(first_name: "Test", last_name: "Person")
-      record = cost_center(manager: person)
       expect(helper).to receive(:assoc_link_with_newtab).with(person).and_return("LINK")
 
-      expect(helper.fin_format_wsjrdp_cost_center_manager(record)).to eq("LINK")
+      aggregate_failures do
+        expect(helper.fin_format_wsjrdp_cost_center_manager(owned(manager: person, manager_name: "Test"))).to eq("LINK")
+        expect(helper.fin_format_wsjrdp_cost_center_manager(owned(manager_name: "Test Name"))).to eq("Test Name")
+      end
     end
 
-    it "is blank for a cost center without a manager" do
+    it "is blank for a cost center without an owner" do
       expect(helper.fin_format_wsjrdp_cost_center_manager(cost_center)).to be_nil
     end
   end
@@ -122,10 +108,6 @@ describe Fin::CostCentersHelper do
   # is asserted through the lookup, not through a method of this module.
   describe "the fields the type rules answer for" do
     def value_of(attr, **attrs) = helper.fin_format_attr(cost_center(**attrs), attr, ctx)
-
-    it "shows the manager's name as stored" do
-      expect(value_of(:manager_name, manager_name: "Test Person").value).to eq("Test Person")
-    end
 
     it "leaves the empty description of a fresh cost center blank" do
       expect(value_of(:description)).to be_blank_value

@@ -22,7 +22,7 @@ module Wsjrdp::Sync::MossApi
     def attributes(record)
       {moss_team_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
        moss_department_uuid: record["departmentId"], team_lead_uuid: record["teamLeadId"],
-       name: record["name"], status: record["status"]}
+       name: record["name"], moss_status: record["status"]}
     end
 
     def label(record) = record["name"].presence || record["moss_team_uuid"]

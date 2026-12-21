@@ -35,6 +35,8 @@ module Fin::PersonalAccountsHelper
     "9" => "keine Überweisungen, Schecks"
   }.freeze
 
+  DATEV_BANK_KEY = /\A(IBAN|SWIFT|Bank|Länderkennzeichen|Kennz\. Hauptbankverb|Abw\. Kontoinhaber)/
+
   # A Kreditor's page: by number when the number fits a path segment as it is,
   # else by id; nil for an unsaved account whose number does not.
   def personal_account_page_path(account, **query)
@@ -49,11 +51,6 @@ module Fin::PersonalAccountsHelper
     end
   end
 
-  # The Moss status in words, as every other finance view spells it.
-  def fin_format_wsjrdp_personal_account_moss_status(account)
-    moss_status_cell(account.moss_status)
-  end
-
   # Whether a booking on this account belongs to a unit's budget. The column is
   # NOT NULL, so the field always says ja or nein -- what the two accounts of a
   # BOOKING then make of it is DatevBooking's three-step rule.
@@ -63,16 +60,13 @@ module Fin::PersonalAccountsHelper
 
   def fin_format_wsjrdp_personal_account_aliases(account) = fin_account_aliases_value(account)
 
-  def fin_format_wsjrdp_personal_account_visibility(account)
-    fin_account_visibility_label(account.visibility)
-  end
-
-  # The Rechnungsadresse on one line -- street, Adresszusatz, post code and city,
-  # country. A part the record does not carry leaves no separator behind.
-  def fin_format_wsjrdp_personal_account_address(account)
-    [account.street, account.address_second_line,
-      [account.post_code, account.city].compact_blank.join(" "),
-      account.country].compact_blank.join(", ").presence
+  # The address of the owner supplier on one line -- street, Adresszusatz,
+  # post code and city, country. A missing part leaves no separator behind.
+  def fin_format_wsjrdp_personal_account_moss_address(account)
+    supplier = account.owner or return
+    [supplier.street, supplier.address_second_line,
+      [supplier.post_code, supplier.city].compact_blank.join(" "),
+      supplier.country].compact_blank.join(", ").presence
   end
 
   def fin_format_wsjrdp_personal_account_name(account)
@@ -81,17 +75,25 @@ module Fin::PersonalAccountsHelper
 
   # Grouped in blocks of four, the way an IBAN is read and dictated; copied
   # without the spaces.
-  def fin_format_wsjrdp_personal_account_iban(account)
-    iban = account.iban.to_s.delete(" ")
-    fin_account_copyable(iban.scan(/.{1,4}/).join(" "), iban)
+  def fin_format_wsjrdp_personal_account_moss_iban(account)
+    iban = account.owner&.iban.to_s.delete(" ")
+    fin_account_copyable(iban.scan(/.{1,4}/).join(" "), iban) if iban.present?
   end
 
-  def fin_format_wsjrdp_personal_account_bic(account)
-    fin_account_copyable(account.bic, account.bic)
+  def fin_format_wsjrdp_personal_account_moss_bic(account)
+    bic = account.owner&.bic
+    fin_account_copyable(bic, bic) if bic.present?
   end
 
-  def fin_format_wsjrdp_personal_account_moss_default_team_name(account)
-    fin_account_copyable(account.moss_default_team_name, account.moss_default_team_name)
+  def fin_format_wsjrdp_personal_account_moss_account_holder_name(account) = account.owner&.account_holder_name
+
+  def fin_format_wsjrdp_personal_account_moss_vat_id(account) = account.owner&.vat_id
+
+  def fin_format_wsjrdp_personal_account_moss_payment_method(account) = account.owner&.default_payment_method
+
+  def fin_format_wsjrdp_personal_account_moss_default_team(account)
+    name = account.owner&.default_team_name
+    fin_account_copyable(name, name) if name.present?
   end
 
   # The person search hitobito's forms offer: the name typed and found, the
@@ -115,20 +117,27 @@ module Fin::PersonalAccountsHelper
     person && assoc_link_with_newtab(person)
   end
 
-  # The DATEV defaults Moss carries, as code plus name, linked to their page.
-  def fin_format_wsjrdp_personal_account_moss_default_ledger_account_number(account)
-    number = account.moss_default_ledger_account_number
+  # The defaults of the owner supplier as the numbers their Moss records own,
+  # with the name, linked to their page.
+  def fin_format_wsjrdp_personal_account_moss_default_ledger_account(account)
+    number = account.owner&.default_ledger_account_number
     number.presence && fin_dimension_link(number, datev_code_cell(number, datev_account_names),
       ledger_account_path(number))
   end
 
-  def fin_format_wsjrdp_personal_account_moss_default_cost_center_number(account)
-    number = account.moss_default_cost_center_number
+  def fin_format_wsjrdp_personal_account_moss_default_cost_center(account)
+    number = account.owner&.default_cost_center_number
     number.presence && fin_dimension_link(number, datev_cost_center_cell(number), cost_center_path(number))
   end
 
-  def fin_format_wsjrdp_personal_account_moss_default_sphere_number(account)
-    fin_account_copyable(account.moss_default_sphere_number, account.moss_default_sphere_number)
+  def fin_format_wsjrdp_personal_account_moss_default_sphere(account)
+    number = account.owner&.default_sphere_number
+    number.presence && fin_account_copyable(number, number)
+  end
+
+  # The keys of the DATEV bank slots, stored only and not shown.
+  def fin_personal_account_datev_bank_keys(account)
+    account.other_datev_columns.to_h.keys.grep(DATEV_BANK_KEY)
   end
 
   # The DATEV code fields of a Kreditor whose meaning is documented

@@ -335,6 +335,8 @@ Rails.application.routes.draw do
       get "sync/moss_api", to: "sync#moss_api", as: "fin_sync_moss_api"
       get "sync/moss_csv", to: "sync#moss_csv", as: "fin_sync_moss_csv"
       post "sync/purge", to: "sync#purge", as: "fin_sync_purge"
+      patch "sync/switches/:switch/:id", to: "sync_switches#update", as: "fin_sync_switch",
+        constraints: {switch: /[a-z_]+/, id: /\d+/}
       post "sync/moss_api/runs", to: "sync_runs#create", as: "fin_sync_moss_api_runs"
       post "sync/moss_csv/runs", to: "sync_runs#upload", as: "fin_sync_moss_csv_runs"
       get "sync/moss_api/runs/:id", to: redirect("/fin/sync/runs/%{id}"), constraints: {id: /\d+/}
@@ -352,6 +354,7 @@ Rails.application.routes.draw do
         delete "", to: "sync_runs#destroy"
         post "apply", to: "sync_runs#apply", as: "fin_sync_run_apply"
         post "cancel", to: "sync_runs#cancel", as: "fin_sync_run_cancel"
+        get "parts/:part_id", to: "sync_runs#show_part", as: "fin_sync_run_part", constraints: {part_id: /\d+/}
         get "files/:name", to: "sync_runs#file", as: "fin_sync_run_file", constraints: {name: %r{[^/]+}}
       end
       get :admin, path: "admin", to: "payment_references#index", as: "fin_admin"

@@ -27,15 +27,19 @@ describe Fin::CostCentersController do
       booking_date: Date.new(2026, 2, 1), **attrs)
   end
 
-  # K100 aktiv, sum 30 over 2 bookings; K200 inaktiv, no Kurzbezeichnung, sum
-  # 50 over 1; K300 Moss-unknown, no booking. Plus the pinned-out cost center,
-  # with a booking the footer would show.
+  # K100 owned by an active Moss item, sum 30 over 2 bookings; K200 without
+  # Kurzbezeichnung, sum 50 over 1; K300 without booking; K400 deactivated.
+  # Plus the pinned-out cost center, with a booking the footer would show.
   before_all do
-    [["K100", "Alpha", "active"], ["K200", nil, "deactivated"], ["K300", "Gamma kurz", nil],
-      [described_class::HIDDEN_COST_CENTER_NUMBER, "PH", "active"]].each do |number, short_name, status|
+    [["K100", "Alpha"], ["K200", nil], ["K300", "Gamma kurz"], ["K400", "Delta", "deactivated"],
+      [described_class::HIDDEN_COST_CENTER_NUMBER, "PH"]].each do |number, short_name, status|
       WsjrdpCostCenter.create!(number: number, name: "Kostenstelle #{number}", short_name: short_name,
-        moss_status: status)
+        status: status || "active")
     end
+    item = MossDimensionItem.create!(moss_dimension_item_uuid: SecureRandom.uuid,
+      moss_dimension_uuid: MossDimension::COST_CENTER_UUID, code: "K100", moss_status: "ACTIVE",
+      manager_name: "Moss Manager")
+    WsjrdpCostCenter.find_by(number: "K100").update!(moss_uuid: item.moss_dimension_item_uuid)
     create_booking("K100", 100)
     create_booking("K100", 70, "C")
     create_booking("K200", 50)
@@ -51,15 +55,21 @@ describe Fin::CostCentersController do
   def cost_center(number) = WsjrdpCostCenter.find_by(number: number)
 
   describe "GET index" do
-    it "lists every Kostenstelle by number, the pinned one left out of the rows and the footer" do
+    it "lists the active Kostenstellen by number, the pinned one left out of the rows and the footer" do
       get :index
 
       expect(listed).to eq(%w[K100 K200 K300])
       expect(footer).to eq([3, 80])
     end
 
+    it "lists the statuses chosen in the quick select" do
+      get :index, params: {u: "status.active+deactivated"}
+
+      expect(listed).to eq(%w[K100 K200 K300 K400])
+    end
+
     it "narrows by the filter, never to the pinned one, and counts what is left" do
-      get :index, params: {f: "!(!(!(ms,in,active)))"}
+      get :index, params: {f: "!(!(!(oms,in,ACTIVE)))"}
 
       expect(listed).to eq(%w[K100])
       expect(footer).to eq([2, 30])
@@ -164,12 +174,38 @@ describe Fin::CostCentersController do
       patch :update, params: {number: "K100",
                               wsjrdp_cost_center: {budget_2025: "1.234,56", budget_2026: "2.000", budget_2027: "",
                                                    explicit_total_budget: "99,5", is_unit_cost_center: "true",
-                                                   visibility: "hidden", description: "Zweck", comment: "Notiz"}}
+                                                   status: "deactivated", description: "Zweck", comment: "Notiz",
+                                                   manager_person_id: person.id},
+                              manager_name: person.full_name}
 
       expect(response).to redirect_to(cost_center_path("K100"))
       expect(cost_center("K100")).to have_attributes(budget_2025: BigDecimal("1234.56"),
         budget_2026: BigDecimal(2000), budget_2027: nil, explicit_total_budget: BigDecimal("99.5"),
-        is_unit_cost_center: true, visibility: "hidden", description: "Zweck", comment: "Notiz")
+        is_unit_cost_center: true, status: "deactivated", description: "Zweck", comment: "Notiz")
+      expect(cost_center("K100").owner.manager_person_id).to eq(person.id)
+    end
+
+    it "keeps everything and shows the form again when the chosen manager is gone" do
+      patch :update, params: {number: "K100", wsjrdp_cost_center: {comment: "Notiz", manager_person_id: -1},
+                              manager_name: "Weg"}
+
+      expect(response).to have_http_status(422)
+      expect(cost_center("K100").comment).not_to eq("Notiz")
+    end
+
+    it "refuses deleting to the write tier" do
+      expect { patch :update, params: {number: "K200", wsjrdp_cost_center: {status: "deleted"}} }
+        .to raise_error(CanCan::AccessDenied)
+      expect(cost_center("K200").status).to eq("active")
+    end
+
+    it "lets the manage tier undelete" do
+      cost_center("K200").update!(status: "deleted")
+      sign_in(Fabricate(Group::Root::FinanceManager.name.to_sym, group: groups(:root)).person)
+      session[:max_finance_permission] = "finance_manage"
+      patch :update, params: {number: "K200", wsjrdp_cost_center: {status: "active"}}
+
+      expect(cost_center("K200").status).to eq("active")
     end
 
     # "1,234.56" is not German; read with String#to_d it would become 1.

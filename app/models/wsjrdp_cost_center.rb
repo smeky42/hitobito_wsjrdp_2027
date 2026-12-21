@@ -9,17 +9,12 @@
 
 class WsjrdpCostCenter < ActiveRecord::Base
   include WsjrdpBudgetable
+  include WsjrdpMasterNumber
+  include WsjrdpNumberStatus
 
-  STATUS_ACTIVE = "active"
-  STATUS_DEACTIVATED = "deactivated"
-  STATUS_DELETED = "deleted"
-
-  # The foreign key is spelled out: the column is `manager_person_id`, not the
-  # `manager_id` a belongs_to would derive from the association name.
-  belongs_to :manager, class_name: "Person", optional: true,
-    foreign_key: :manager_person_id, inverse_of: :managed_cost_centers
-
-  include WsjrdpListVisibility
+  # The Moss item that owns the number.
+  belongs_to :owner, class_name: "MossDimensionItem", optional: true,
+    primary_key: :moss_dimension_item_uuid, foreign_key: :moss_uuid, inverse_of: :cost_center
 
   validates :number, presence: true, uniqueness: true
 
@@ -35,16 +30,12 @@ class WsjrdpCostCenter < ActiveRecord::Base
     foreign_key: :cost_center_number, inverse_of: :cost_center
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
-  # moss_status is NULL for cost centers unknown to Moss
-  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
-  scope :deactivated, -> { where(moss_status: [STATUS_DEACTIVATED, STATUS_DELETED, nil]) }
-  scope :deleted, -> { where(moss_status: STATUS_DELETED) }
-
   # Every cost center with its booking totals as REAL columns:
   #
   #   booking_sum    SUM of signed_base_amount over the bookings tagged with
   #                  this cost center, 0 when it has none
   #   booking_count  how many bookings carry the cost center, 0 when none
+  #   owner_moss_status  the owner's Moss status (DELETED once removed)
   #
   # Both are computed in ONE derived table aliased back to
   # `wsjrdp_cost_centers`, so they are ordinary columns of the relation: the
@@ -70,12 +61,17 @@ class WsjrdpCostCenter < ActiveRecord::Base
     from(Arel.sql(<<~SQL.squish))
       (SELECT cc.*,
               COALESCE(t.booking_sum, 0) AS booking_sum,
-              COALESCE(t.booking_count, 0) AS booking_count
+              COALESCE(t.booking_count, 0) AS booking_count,
+              #{Fin::NumberStatuses.owner_moss_status_sql("moss_dimension_items", "moss_dimension_item_uuid", "cc")} AS owner_moss_status
          FROM wsjrdp_cost_centers cc
          LEFT JOIN (#{booking_totals_sql(view)}) t ON t.cost_center_number = cc.number)
       AS wsjrdp_cost_centers
     SQL
   }
+
+  def self.booked_numbers
+    (DatevBooking.distinct.pluck(:cost_center_number) + DatevBooking.distinct.pluck(:secondary_cost_center_number)).to_set
+  end
 
   # The bookings of one cost center under `view` (VIEWS), as a DatevBooking
   # relation that carries the Unit-Budget joins.
@@ -115,10 +111,6 @@ class WsjrdpCostCenter < ActiveRecord::Base
       DatevBooking.where.not(cost_center_number: nil)
         .select("cost_center_number, #{columns}").group(:cost_center_number).to_sql
     end
-  end
-
-  def active?
-    moss_status == STATUS_ACTIVE
   end
 
   def to_s

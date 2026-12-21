@@ -42,7 +42,7 @@ class Wsjrdp::Sync::RunSummary
       "counts" => part.counts,
       "error" => part.error_message,
       "notices" => part.plan_object.warnings.map do |notice|
-        {"level" => notice.level, "code" => notice.code, "message" => notice.message, "count" => notice.items.size}
+        {"level" => notice.level, "code" => notice.code, "message" => notice.text, "count" => notice.items.size}
       end
     }
   end

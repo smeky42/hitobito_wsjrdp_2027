@@ -21,7 +21,7 @@ module Wsjrdp::Sync::MossApi
       {moss_payment_term_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
        description: text(record["description"]), code: text(record["code"]),
        net_due_days: record["netDueDays"], month_end_advances: record["monthEndAdvances"],
-       due_date_calculation_type: record["dueDateCalculationType"], status: record["status"],
+       due_date_calculation_type: record["dueDateCalculationType"], moss_status: record["status"],
        lines: Array(record["lines"])}
     end
 

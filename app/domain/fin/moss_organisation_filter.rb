@@ -43,7 +43,7 @@ module Fin::MossOrganisationFilter
   # German label (fin.moss_organisation.statuses).
   def self.status_options(model, known)
     Wsjrdp::Filtering::Options.values(-> {
-      (known + model.distinct.where.not(status: nil).pluck(:status).sort).uniq
+      (known + model.distinct.where.not(moss_status: nil).pluck(:moss_status).sort).uniq
         .map { |status| [status, status_label(status)] }
     })
   end

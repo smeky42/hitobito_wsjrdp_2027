@@ -17,16 +17,14 @@ describe Fin::PersonalAccountsController do
   let_it_be(:person) { Fabricate(Group::Root::Finance.name.to_sym, group: groups(:root)).person }
   let_it_be(:reader) { Fabricate(Group::Root::FinanceReader.name.to_sym, group: groups(:root)).person }
 
-  # 700101 aktiv, balance 30 over 2 bookings; 700102 inaktiv, balance -50 over
-  # 1; 700103 Moss-unknown (NULL -> inaktiv), no booking; 700104 aktiv, no
-  # booking. Order by number, by sum and by count all differ. The two inaktiv
-  # ones are set visible; 700105 is inaktiv on auto and stays out of the list.
+  # 700101 balance 30 over 2 bookings; 700102 balance -50 over 1; 700103 and
+  # 700104 without booking. Order by number, by sum and by count all differ.
+  # 700105 is deactivated and stays out of the default list.
   # The creditor is the Konto, so the leg is +amount for "D", -amount for "C".
   before_all do
-    {"700101" => "active", "700102" => "deactivated", "700103" => nil, "700104" => "active",
-     "700105" => "deactivated"}.each do |number, status|
+    %w[700101 700102 700103 700104 700105].each do |number|
       WsjrdpPersonalAccount.create!(number: number, name: "Kreditor #{number}", account_kind: "CREDITOR",
-        moss_status: status, visibility: %w[700102 700103].include?(number) ? "visible" : "auto")
+        status: (number == "700105") ? "deactivated" : "active")
     end
     [["700101", 100, "D"], ["700101", 70, "C"], ["700102", 50, "C"]].each do |number, amount, debit_credit|
       DatevBooking.create!(buchungs_guid: SecureRandom.uuid, account_number: number, account_kind: "CREDITOR",
@@ -43,7 +41,7 @@ describe Fin::PersonalAccountsController do
   def unit_budget(number) = WsjrdpPersonalAccount.find_by(number: number).is_unit_budget
 
   describe "GET index" do
-    it "lists the Kreditoren by number, not the inaktiv one on auto, and counts their bookings" do
+    it "lists the active Kreditoren by number and counts their bookings" do
       get :index
 
       expect(listed).to eq(%w[700101 700102 700103 700104])
@@ -63,10 +61,10 @@ describe Fin::PersonalAccountsController do
       expect(listed).to eq(%w[700102 700103 700104 700101])
     end
 
-    it "sorts by the Moss status, a NULL status as inaktiv" do
-      get :index, params: {s: "ms,nr"}
+    it "sorts by the status the quick select lets in" do
+      get :index, params: {u: "status.active+deactivated", s: "st~,nr"}
 
-      expect(listed).to eq(%w[700101 700104 700102 700103])
+      expect(listed).to eq(%w[700105 700101 700102 700103 700104])
     end
 
     it "remembers the filter on a bare revisit and clears it on a blank ?f=" do
@@ -133,12 +131,12 @@ describe Fin::PersonalAccountsController do
     it "saves them, not the imported name, and goes on to the reading page" do
       patch :update, params: {number: "700101", wsjrdp_personal_account: {
         is_unit_budget: "false", description: "Zweck", comment: "Notiz", short_name: "Kurz",
-        aliases: ["Alt"], visibility: "hidden", name: "Neu"
+        aliases: ["Alt"], status: "deactivated", name: "Neu"
       }}
 
       expect(response).to redirect_to(personal_account_path("700101"))
       expect(WsjrdpPersonalAccount.find_by(number: "700101")).to have_attributes(is_unit_budget: false,
-        description: "Zweck", comment: "Notiz", short_name: "Kurz", aliases: ["Alt"], visibility: "hidden",
+        description: "Zweck", comment: "Notiz", short_name: "Kurz", aliases: ["Alt"], status: "deactivated",
         name: "Kreditor 700101")
     end
 

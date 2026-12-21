@@ -16,19 +16,19 @@ describe Group do
   let(:unit_a) { groups(:unit_a) }
 
   let!(:cc_a1) { WsjrdpCostCenter.create!(number: "A1", name: "Kostenstelle A1") }
-  let!(:cc_a1_r) { WsjrdpCostCenter.create!(number: "A1-R", name: "Kostenstelle A1-R") }
+  let!(:cc_a1_r) { WsjrdpCostCenter.create!(number: "A1R", name: "Kostenstelle A1R") }
 
   describe "#cost_center_numbers" do
     it "stores the list under the cost_center_numbers key" do
-      unit_a.cost_center_numbers = ["A1", "A1-R"]
+      unit_a.cost_center_numbers = ["A1", "A1R"]
 
-      expect(unit_a.additional_info["cost_center_numbers"]).to eq(["A1", "A1-R"])
+      expect(unit_a.additional_info["cost_center_numbers"]).to eq(["A1", "A1R"])
     end
 
     it "survives a round trip through the database" do
-      unit_a.update!(cost_center_numbers: ["A1-R", "A1"])
+      unit_a.update!(cost_center_numbers: ["A1R", "A1"])
 
-      expect(Group.find(unit_a.id).cost_center_numbers).to eq(["A1-R", "A1"])
+      expect(Group.find(unit_a.id).cost_center_numbers).to eq(["A1R", "A1"])
     end
 
     it "removes the key again on an empty list (delete_on_blank)" do
@@ -47,7 +47,7 @@ describe Group do
     end
 
     it "reads the records by number, ordered by number" do
-      unit_a.cost_center_numbers = ["A1-R", "A1"]
+      unit_a.cost_center_numbers = ["A1R", "A1"]
 
       expect(unit_a.cost_centers.to_a).to eq([cc_a1, cc_a1_r])
     end

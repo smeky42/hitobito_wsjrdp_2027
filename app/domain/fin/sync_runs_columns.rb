@@ -19,7 +19,7 @@ module Fin::SyncRunsColumns
       sort: ->(run) { run.source }, default: true
     c.column key: "parts", abbr: "pa", label: "Teile", width: "8rem", target_width: "16rem", grow: 3, truncate: true,
       narrow: false, default: true
-    c.column key: "status", abbr: "sa", label: "Status", width: "7.5rem", grow: 1,
+    c.column key: "status", abbr: "sa", label: "Status", width: "4.5rem", grow: 1,
       sort: ->(run) { run.status }, default: true
     c.column key: "duration", abbr: "du", label: "Dauer", numeric: true, width: "4.5rem",
       sort: ->(run) { run.duration_ms }, default: true

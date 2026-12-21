@@ -13,9 +13,11 @@ class MossPaymentTerm < ActiveRecord::Base
 
   validates :moss_payment_term_uuid, presence: true, uniqueness: true
 
+  alias_attribute :status, :moss_status
+
   # rubocop:disable Rails/HasManyOrHasOneDependent -- references may dangle
-  has_many :suppliers, class_name: "WsjrdpPersonalAccount",
-    primary_key: :moss_payment_term_uuid, foreign_key: :default_moss_payment_term_uuid, inverse_of: :default_moss_payment_term
+  has_many :suppliers, class_name: "MossSupplier",
+    primary_key: :moss_payment_term_uuid, foreign_key: :default_payment_term_uuid, inverse_of: :default_payment_term
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
   def to_s = description.presence || code.presence || moss_payment_term_uuid

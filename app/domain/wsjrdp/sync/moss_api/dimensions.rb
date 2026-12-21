@@ -25,7 +25,7 @@ module Wsjrdp::Sync::MossApi
     def attributes(record)
       {moss_dimension_uuid: record["id"], moss_organisation_uuid: record["organisationId"],
        name: text(record["name"]), erp_name: text(record["erpName"]), erp_id: text(record["erpId"]),
-       status: record["status"], items_table: MossDimension::ITEMS_TABLES[record["id"]],
+       moss_status: record["status"],
        moss_created_at: instant(record["createTime"]), moss_updated_at: instant(record["updateTime"]),
        moss_deleted_at: instant(record["deleteTime"])}
     end

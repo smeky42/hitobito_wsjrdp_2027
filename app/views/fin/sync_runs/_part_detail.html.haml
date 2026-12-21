@@ -5,32 +5,35 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
--#  One part in its row's detail: the error, the notices (each unfolds its
--#  records), the changes and the files.
+-#  One part in its row's detail and on its own page: the error, the notices
+-#  (each unfolds its records), the changes, the files and the duration.
 -#
--#  Locals: part (WsjrdpSyncRunPart)
+-#  Locals: part (WsjrdpSyncRunPart), open (whether the changes start unfolded)
 - scope = "fin.sync.run"
 - plan = part.plan_object
 - records = fin_sync_plan_records(part, plan)
+- part_class = fin_sync_part_class(part)
 - if part.error_message.present?
   .alert.alert-danger.py-1.px-2= part.error_message
 - plan.warnings.each_with_index do |notice, index|
   .alert.py-1.px-2{class: fin_sync_notice_class(notice)}
     - if notice.items.any?
       %details{data: {keep_open: "sync-notice-#{part.id}-#{index}"}}
-        %summary= notice.message
-        %ul.mb-0.mt-1
-          - notice.items.each do |key, text|
-            %li= fin_sync_notice_item(records[key.to_s.downcase], text)
+        %summary= notice.text
+        - if fin_sync_notice_table?(notice)
+          = fin_sync_notice_table(notice, records, part_class.try(:number_model))
+        - else
+          %ul.mb-0.mt-1
+            - notice.items.each do |key, text|
+              %li= fin_sync_notice_item(records[fin_sync_key_id(key)], text)
     - else
-      = notice.message
+      = notice.text
 - if plan.changes.any?
-  - part_class = fin_sync_part_class(part)
   - fields = part_class.try(:notice_fields) || {}
   - people = fin_sync_people(plan)
   - model = part_class.try(:model)
   - rows = change_rows(part)
-  %details{data: {keep_open: "sync-changes-#{part.id}"}}
+  %details{open: local_assigns[:open], data: {keep_open: "sync-changes-#{part.id}"}}
     %summary= t("#{scope}.changes", count: rows.total_count)
     = wsjrdp_expandable_table do |t|
       - t.rows rows, id: "sc#{part.id}"
@@ -40,6 +43,7 @@
       - t.detail { |row, ctx| render("fin/sync_runs/change_detail", row: row, fields: fields, people: people,
           records: records, model: model, ctx: Fin::AttrFormatContext.embedded(ctx)) }
       - t.paging if rows.total_count > 25
+      - t.filter(panel: false) if fin_sync_master_model?(model)
 - if (document = fin_sync_part_document(part))
   %p.small.mb-1
     = t("#{scope}.uploaded_file")
@@ -51,3 +55,8 @@
       = link_to(entry["file"], fin_sync_run_file_path(part.run_id, name: entry["name"]), class: "ms-2")
 - elsif part.files_purged_at
   %p.small.text-muted.mb-0= t("#{scope}.files_purged", time: fin_sync_time(part.files_purged_at))
+- if part.duration_ms
+  %p.small.mb-0.mt-1
+    = t("#{scope}.part_duration")
+    %span.ms-2= fin_sync_ms(part.duration_ms)
+    = fin_sync_duration_muted(part.duration_ms)

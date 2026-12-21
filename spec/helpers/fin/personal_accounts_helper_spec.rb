@@ -19,6 +19,9 @@ describe Fin::PersonalAccountsHelper do
 
   def account(**attrs) = WsjrdpPersonalAccount.new(number: "700000", **attrs)
 
+  # An account whose number a Moss supplier with these values owns.
+  def owned(**attrs) = account(owner: MossSupplier.new(moss_supplier_uuid: SecureRandom.uuid, **attrs))
+
   describe "the page path" do
     def stored(number) = WsjrdpPersonalAccount.instantiate("id" => 5, "number" => number)
 
@@ -35,29 +38,15 @@ describe Fin::PersonalAccountsHelper do
     end
   end
 
-  # The tinted status word of the summary lists (Fin::BookkeepingHelper
-  # #moss_status_cell): the word says it, the class tints it.
-  describe "the Moss status" do
-    def status_span(**attrs)
-      html = helper.fin_format_wsjrdp_personal_account_moss_status(account(**attrs))
-      Nokogiri::HTML.fragment(html).at_css("span.moss-status")
-    end
+  it "shows the status as its tinted icon and word" do
+    doc = Nokogiri::HTML.fragment(helper.fin_format_wsjrdp_personal_account_status(account(status: "deleted")))
 
-    it "renders the tinted status word" do
-      span = status_span(moss_status: "active")
-      expect(span.text).to eq("aktiv")
-      expect(span["class"].split).to contain_exactly("moss-status", "moss-status-active")
-    end
-
-    it "counts an account Moss does not know as inaktiv" do
-      span = status_span
-      expect(span.text).to eq("inaktiv")
-      expect(span["class"].split).to contain_exactly("moss-status", "moss-status-inactive")
-    end
+    expect(doc.at_css("span.number-status-deleted i.far.fa-circle")).to be_present
+    expect(doc.text.squish).to include("Gelöscht")
   end
 
-  describe "the address" do
-    def address(**attrs) = helper.fin_format_wsjrdp_personal_account_address(account(**attrs))
+  describe "the address of the Moss supplier" do
+    def address(**attrs) = helper.fin_format_wsjrdp_personal_account_moss_address(owned(**attrs))
 
     it "puts the whole Rechnungsadresse on one line" do
       expect(address(street: "Teststraße 1", address_second_line: "Hinterhaus",
@@ -74,13 +63,14 @@ describe Fin::PersonalAccountsHelper do
       expect(address(post_code: "12345")).to eq("12345")
     end
 
-    it "is blank without a single part" do
+    it "is blank without a single part or without a supplier" do
       expect(address).to be_nil
+      expect(helper.fin_format_wsjrdp_personal_account_moss_address(account(street: "DATEV-Straße 1"))).to be_nil
     end
   end
 
-  describe "the IBAN" do
-    def iban(value) = helper.fin_format_wsjrdp_personal_account_iban(account(iban: value))
+  describe "the IBAN of the Moss supplier" do
+    def iban(value) = helper.fin_format_wsjrdp_personal_account_moss_iban(owned(iban: value))
 
     it "groups it in blocks of four, whatever spaces it carried, and copies it without", :aggregate_failures do
       expect(Nokogiri::HTML.fragment(iban("XX11TEST0000000000")).text).to eq("XX11 TEST 0000 0000 00")
@@ -109,38 +99,34 @@ describe Fin::PersonalAccountsHelper do
     end
   end
 
-  describe "the DATEV defaults" do
-    before do
-      WsjrdpLedgerAccount.create!(number: "66500", name: "Testaufwand")
-      WsjrdpCostCenter.create!(number: "1000", name: "Testkostenstelle")
+  describe "the defaults of the Moss supplier" do
+    let(:expense_account) { MossExpenseAccount.create!(moss_expense_account_uuid: SecureRandom.uuid, code: "66500") }
+    let(:item) do
+      MossDimensionItem.create!(moss_dimension_item_uuid: SecureRandom.uuid,
+        moss_dimension_uuid: MossDimension::COST_CENTER_UUID, code: "1000")
     end
 
-    it "shows the standard ledger account and cost center as linked code and name, and copies the code",
-      :aggregate_failures do
-      ledger = Nokogiri::HTML.fragment(helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account_number(
-        account(moss_default_ledger_account_number: "66500")
-      ))
-      cost_center = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
-        account(moss_default_cost_center_number: "1000")
-      )
+    before do
+      WsjrdpLedgerAccount.create!(number: "66500", name: "Testaufwand", moss_uuid: expense_account.moss_expense_account_uuid)
+      WsjrdpCostCenter.create!(number: "1000", name: "Testkostenstelle", moss_uuid: item.moss_dimension_item_uuid)
+    end
+
+    it "shows the numbers the defaults own as linked code and name, and copies the code", :aggregate_failures do
+      record = owned(default_expense_account_uuid: expense_account.moss_expense_account_uuid,
+        default_cost_center_uuid: item.moss_dimension_item_uuid)
+      ledger = Nokogiri::HTML.fragment(helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account(record))
+      cost_center = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center(record)
+
       expect(ledger.text).to eq("66500 Testaufwand")
       expect(ledger.css("a[href='#{ledger_account_path("66500")}']").size).to eq(2)
       expect(ledger.at_css("a.fin-copy")["data-copy-to-clipboard"]).to eq("66500")
       expect(Nokogiri::HTML.fragment(cost_center).text).to eq("1000 Testkostenstelle")
     end
 
-    it "keeps the bare code when no record carries that number" do
-      value = helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(
-        account(moss_default_cost_center_number: "9999")
-      )
-      expect(Nokogiri::HTML.fragment(value).text).to eq("9999")
-    end
-
-    it "is blank without a default" do
-      expect(helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account_number(account))
-        .to be_nil
-      expect(helper.fin_format_wsjrdp_personal_account_moss_default_cost_center_number(account))
-        .to be_nil
+    it "is blank without a default or without a number the default owns" do
+      record = owned(default_expense_account_uuid: SecureRandom.uuid)
+      expect(helper.fin_format_wsjrdp_personal_account_moss_default_ledger_account(record)).to be_nil
+      expect(helper.fin_format_wsjrdp_personal_account_moss_default_cost_center(record)).to be_nil
     end
   end
 
@@ -166,31 +152,28 @@ describe Fin::PersonalAccountsHelper do
   end
 
   describe "the copyable values" do
-    def copied(attr, value)
-      html = helper.public_send(:"fin_format_wsjrdp_personal_account_#{attr}", account(attr => value))
+    def copied(attr, record)
+      html = helper.public_send(:"fin_format_wsjrdp_personal_account_#{attr}", record)
       Nokogiri::HTML.fragment(html).at_css("a.fin-copy")&.[]("data-copy-to-clipboard")
     end
 
-    it "copies name, BIC, sphere and team as they stand", :aggregate_failures do
-      expect(copied(:name, "Test Kreditor")).to eq("Test Kreditor")
-      expect(copied(:bic, "TESTDEFF")).to eq("TESTDEFF")
-      expect(copied(:moss_default_sphere_number, "3")).to eq("3")
-      expect(copied(:moss_default_team_name, "Test Team")).to eq("Test Team")
+    it "copies name, BIC and team as they stand", :aggregate_failures do
+      expect(copied(:name, account(name: "Test Kreditor"))).to eq("Test Kreditor")
+      expect(copied(:moss_bic, owned(bic: "TESTDEFF"))).to eq("TESTDEFF")
+      expect(copied(:moss_default_team, owned(default_team: MossTeam.new(name: "Test Team")))).to eq("Test Team")
     end
 
     it "is blank without a value" do
-      expect(helper.fin_format_wsjrdp_personal_account_bic(account)).to be_nil
+      expect(helper.fin_format_wsjrdp_personal_account_moss_bic(owned)).to be_nil
     end
   end
 
   describe "the raw DATEV codes" do
     let(:datev_ctx) { ctx.with_raw_source(:other_datev_columns) }
-    let(:moss_ctx) { ctx.with_raw_source(:other_moss_columns) }
 
     let(:record) do
       account(other_datev_columns: {"Adressattyp" => "2", "Zahlungsträger" => "7",
-                                    "Kurzbezeichnung" => "TESTKRED"},
-        other_moss_columns: {"Adressattyp" => "2"})
+                                    "Kurzbezeichnung" => "TESTKRED", "IBAN-Nr. 1" => "XX11", "SWIFT-Code 1" => "TEST"})
     end
 
     def raw(key, context = datev_ctx)
@@ -214,9 +197,12 @@ describe Fin::PersonalAccountsHelper do
       expect(raw("Kurzbezeichnung")).to be_nil
     end
 
-    it "does not answer for the Moss block, nor for an also: column" do
-      expect(raw("Adressattyp", moss_ctx)).to be_nil
+    it "does not answer for an also: column" do
       expect(raw("Adressattyp", ctx)).to be_nil
+    end
+
+    it "names the bank slots, which the detail leaves out" do
+      expect(helper.fin_personal_account_datev_bank_keys(record)).to eq(["IBAN-Nr. 1", "SWIFT-Code 1"])
     end
   end
 end

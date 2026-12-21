@@ -25,7 +25,7 @@ describe Fin::GroupCostCentersController do
   # Cost-center numbers are alphanumeric, never just digits.
   before_all do
     WsjrdpCostCenter.create!(number: "A1", name: "Kostenstelle A1")
-    WsjrdpCostCenter.create!(number: "A1-R", name: "Kostenstelle A1-R")
+    WsjrdpCostCenter.create!(number: "A1R", name: "Kostenstelle A1R")
   end
 
   def group_version_count = PaperTrail::Version.where(main_type: "Group").count
@@ -48,7 +48,7 @@ describe Fin::GroupCostCentersController do
 
       get :index
 
-      expect(controller.send(:cost_center_options).map(&:last)).to include("A1", "A1-R")
+      expect(controller.send(:cost_center_options).map(&:last)).to include("A1", "A1R")
       expect(controller.send(:shared_numbers_of, unit_a)).to eq([["A1", [unit_b]]])
       expect(controller.send(:shared_numbers_of, ist_a)).to eq([])
       expect(controller.send(:unassigned_cost_center_count)).to eq(WsjrdpCostCenter.count - 1)
@@ -78,14 +78,14 @@ describe Fin::GroupCostCentersController do
 
   describe "update" do
     it "saves the groups whose list changed and leaves the others alone" do
-      unit_b.update!(cost_center_numbers: ["A1-R"])
+      unit_b.update!(cost_center_numbers: ["A1R"])
 
       with_versioning do
         expect do
           patch :update, params: {cost_center_numbers: {
             unit_a.id.to_s => ["", "A1"],
-            unit_b.id.to_s => ["", "A1-R"],
-            ist_a.id.to_s => ["", "A1-R"]
+            unit_b.id.to_s => ["", "A1R"],
+            ist_a.id.to_s => ["", "A1R"]
           }}
         end.to change { group_version_count }.by(2)
       end
@@ -93,15 +93,15 @@ describe Fin::GroupCostCentersController do
       expect(response).to redirect_to(fin_admin_group_cost_centers_path)
       expect(flash[:notice]).to eq(I18n.t("fin.group_cost_centers.saved", count: 2))
       expect(unit_a.reload.cost_center_numbers).to eq(["A1"])
-      expect(unit_b.reload.cost_center_numbers).to eq(["A1-R"])
-      expect(ist_a.reload.cost_center_numbers).to eq(["A1-R"])
+      expect(unit_b.reload.cost_center_numbers).to eq(["A1R"])
+      expect(ist_a.reload.cost_center_numbers).to eq(["A1R"])
       expect(unit_a.versions.last.changeset).to have_key("cost_center_numbers")
     end
 
     it "drops blanks and duplicates" do
-      patch :update, params: {cost_center_numbers: {unit_a.id.to_s => ["", "A1", " A1 ", "A1-R"]}}
+      patch :update, params: {cost_center_numbers: {unit_a.id.to_s => ["", "A1", " A1 ", "A1R"]}}
 
-      expect(unit_a.reload.cost_center_numbers).to eq(["A1", "A1-R"])
+      expect(unit_a.reload.cost_center_numbers).to eq(["A1", "A1R"])
     end
 
     it "says so when nothing differs" do

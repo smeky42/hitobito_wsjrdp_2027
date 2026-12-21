@@ -21,6 +21,7 @@
 # its own, is not a row of this list.
 class Fin::CostCentersController < Fin::FinController
   include Fin::BookkeepingSummaries
+  include Fin::NumberStatusChange
 
   before_action :authorize_action
 
@@ -53,6 +54,7 @@ class Fin::CostCentersController < Fin::FinController
     cols: {default: Fin::BookkeepingSummaryColumns::COST_CENTERS.default_keys},
     per_page: {default: Fin::BookkeepingSummaries::SUMMARY_DEFAULT_PER},
     filter: {policy: :remember, schema: Fin::CostCentersFilterSchema, presets: PRESETS,
+             fixed_groups: [Fin::NumberStatuses::STATUS_GROUP],
              fixed: [{slots: [[["number", "not_in", HIDDEN_COST_CENTER_NUMBER]]],
                       show: :hidden}]},
     pane: {default: 1},
@@ -123,7 +125,7 @@ class Fin::CostCentersController < Fin::FinController
   def update
     @cost_center = WsjrdpCostCenter.find_by!(number: params[:number])
     authorize!(:update, @cost_center)
-    if @cost_center.update(cost_center_params)
+    if save_cost_center
       redirect_to cost_center_path(@cost_center.number),
         notice: "Kostenstelle wurde aktualisiert."
     else
@@ -144,10 +146,32 @@ class Fin::CostCentersController < Fin::FinController
     authorize!(:show, WsjrdpCostCenter)
   end
 
+  # The cost center and the manager of the Moss item that owns its number.
+  def save_cost_center
+    WsjrdpCostCenter.transaction do
+      next false unless @cost_center.update(authorize_status_change!(@cost_center, cost_center_params))
+      next true if update_manager
+
+      raise ActiveRecord::Rollback
+    end
+  end
+
+  # The person search sends the id of the person last chosen; an emptied name
+  # means no manager.
+  def update_manager
+    return true unless params.key?(:manager_name) && @cost_center.owner
+
+    person_id = params.dig(:wsjrdp_cost_center, :manager_person_id).presence if params[:manager_name].present?
+    return @cost_center.owner.update!(manager_person_id: person_id) if person_id.nil? || Person.exists?(person_id)
+
+    @cost_center.errors.add(:base, :manager_unknown)
+    false
+  end
+
   def cost_center_params
     params.require(:wsjrdp_cost_center).permit(
       :budget_2025, :budget_2026, :budget_2027, :budget_2028, :explicit_total_budget,
-      :is_unit_cost_center, :visibility, :description, :comment
+      :is_unit_cost_center, :status, :description, :comment
     )
   end
 

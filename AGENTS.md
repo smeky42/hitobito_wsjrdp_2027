@@ -168,9 +168,18 @@ How-to guides — authoritative, follow them:
   and its 10-day window, the marks on a leg, the pages, the rights and the
   import API the scripts call with a service token.
 - [`doc/fin/sync.md`](doc/fin/sync.md) — the Synchronisation from Moss:
-  parts and their keys, the CSV uploads, a run (preview, confirmation,
-  stops, dry run, delete), the JSON API for the scripts, tables and the
-  raw-data files. Read it before adding a part.
+  parts and their keys, the CSV uploads, the owner of a number (the link
+  step of the master-data parts), a run (preview, confirmation, stops, dry
+  run, delete), the JSON API for the scripts, tables and the raw-data
+  files. Read it before adding a part.
+- [`doc/fin/personal_accounts.md`](doc/fin/personal_accounts.md) — the
+  Kreditoren: DATEV and Moss fields side by side, which source writes which
+  table, bank details from the owner supplier, the link to a person, and
+  creating a supplier in Moss from a person's page.
+- [`doc/fin/master_numbers.md`](doc/fin/master_numbers.md) — the four
+  number tables (cost centers, cost carriers, ledger accounts, personal
+  accounts) and the Moss tables that own their numbers, the number format
+  and length, and the number `status` with how pages show it.
 - [`doc/fin/moss_csv.md`](doc/fin/moss_csv.md) — the reader of Moss CSV
   exports, `Wsjrdp::MossCsv`: how encoding, delimiter and kind are decided,
   and how to add a kind of export.
@@ -196,8 +205,9 @@ of truth (parts may be proposal-only or already superseded):
   `Event` do.
 - [`doc/fin/moss_data_model.md`](doc/fin/moss_data_model.md) — how Moss (getmoss.com) data
   is exported and imported into Hitobito: entities (DE/EN), extraction paths
-  (API / CSV-Builder+SFTP / ad-hoc / DATEV), and the per-entity field reference
-  (the unified `moss_transactions` / `moss_expenses` / `moss_bookings` tables), incl. how DATEV bookings link back to Moss.
+  (API / CSV-Builder+SFTP / ad-hoc / DATEV), the per-entity field reference
+  (the unified `moss_transactions` / `moss_expenses` / `moss_bookings` tables), incl. how DATEV bookings link back to Moss,
+  and the tables of the Moss master records with the sources of their columns.
 - [`doc/fin/sub_cost_centers.md`](doc/fin/sub_cost_centers.md) — the
   Hitobito-owned `wsjrdp_sub_cost_centers` table and its `WsjrdpSubCostCenter`
   model, linked to a cost center by number and outliving it.

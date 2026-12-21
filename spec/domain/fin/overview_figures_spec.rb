@@ -21,8 +21,8 @@ describe Fin::OverviewFigures do
   # asserted RELATIVE to this baseline.
   let!(:before_counts) do
     [WsjrdpFinAccount, WsjrdpCamtTransaction, AccountingEntry,
-      MossTransaction, MossBooking, DatevBooking, DatevBookingBatch,
-      WsjrdpCostCenter, WsjrdpPersonalAccount].to_h { |model| [model, model.count] }
+      MossTransaction, MossBooking, DatevBooking, DatevBookingBatch].to_h { |model| [model, model.count] }
+      .merge([WsjrdpCostCenter, WsjrdpPersonalAccount].to_h { |model| [model, model.active.count] })
   end
 
   # What the table holds after this spec added `added` rows to it.
@@ -145,8 +145,8 @@ describe Fin::OverviewFigures do
   end
 
   it "asks the database once per figure, however often the page reads it" do
-    expect(WsjrdpCostCenter).to receive(:count).once.and_call_original
-    2.times { figures.cost_centers_count }
+    expect(DatevBooking).to receive(:count).once.and_call_original
+    2.times { figures.datev_bookings_count }
 
     expect(figures.moss).to be_a(Fin::MossOverview).and equal(figures.moss)
   end

@@ -24,8 +24,40 @@ module Wsjrdp::MossCsv::Kinds
       "name" => {titles: ["Supplier Name"], required: true},
       "account_holder_name" => {titles: ["Account Holder Name"], required: true},
       "type" => {titles: %w[Type], required: true},
-      "verifier" => {titles: %w[Verifier], required: false}
-    })
+      "status" => {titles: %w[Status], required: false},
+      "vat_id" => {titles: ["Vat ID"], required: false},
+      "iban" => {titles: %w[IBAN], required: false},
+      "bic" => {titles: %w[SWIFT-Code], required: false},
+      "currency" => {titles: %w[Currency], required: false},
+      "payment_method" => {titles: ["Payment Method"], required: false},
+      "expense_account_code" => {titles: ["Expense account code"], required: false},
+      "cost_center_number" => {titles: ["Cost Center Number"], required: false},
+      "cost_carrier_number" => {titles: ["Cost Carrier Number"], required: false},
+      "team_name" => {titles: ["Team Name"], required: false},
+      "country" => {titles: %w[Country], required: false},
+      "street" => {titles: %w[Street], required: false},
+      "address_second_line" => {titles: ["Second line"], required: false},
+      "post_code" => {titles: ["Post code"], required: false},
+      "city" => {titles: %w[City], required: false}
+    }, other_columns: true),
+    Wsjrdp::MossCsv::Kind.build(:moss_cost_centers, {
+      "number" => {titles: ["Cost Center Number"], required: true},
+      "name" => {titles: ["Cost Center Name"], required: true},
+      "status" => {titles: %w[Status], required: true},
+      "manager" => {titles: %w[Manager], required: true}
+    }),
+    Wsjrdp::MossCsv::Kind.build(:moss_cost_carriers, {
+      "number" => {titles: ["Cost Carrier Number"], required: true},
+      "name" => {titles: ["Cost Carrier Name"], required: true},
+      "status" => {titles: %w[Status], required: true},
+      "manager" => {titles: %w[Manager], required: true}
+    }),
+    Wsjrdp::MossCsv::Kind.build(:moss_expense_accounts, {
+      "number" => {titles: ["Expense Account - Number"], required: true},
+      "name" => {titles: %w[Name], required: true},
+      "category" => {titles: %w[Category], required: true},
+      "status" => {titles: %w[Status], required: true}
+    }, other_columns: true)
   ].freeze
 
   # The one kind whose required fields are all in the header, or nil.

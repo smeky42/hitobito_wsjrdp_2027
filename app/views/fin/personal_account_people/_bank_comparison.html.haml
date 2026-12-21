@@ -25,8 +25,8 @@
         %th
         %th
           = bank_detail_source_label("personal_account", account, person)
-          - if account.deleted?
-            %span.fw-normal.text-muted{title: "Ein in Moss gelöschter Kreditor wird nicht verglichen und nicht übernommen."} (in Moss gelöscht)
+          - unless account.usable_supplier?
+            %span.fw-normal.text-muted{title: "Ein Kreditor ohne Lieferanten in Moss oder mit einem gelöschten wird nicht verglichen und nicht übernommen."} (ohne Moss-Lieferanten)
         %th= bank_detail_source_label("person", account, person)
         - if deregistration
           %th

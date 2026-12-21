@@ -13,14 +13,15 @@ describe Wsjrdp2027::BankDetailSources do
   let(:person) do
     Person.new(sepa_name: "Kim Muster", sepa_iban: "DE02 1203 0000 0000 2020 51", sepa_address: "Weg 1, 12345 Ort")
   end
-  let(:account) do
-    WsjrdpPersonalAccount.new(number: "700901", iban: "de89 3704 0044 0532 0130 00", street: "Gasse 2", city: "Stadt",
+  let(:supplier) do
+    MossSupplier.new(moss_status: "ACTIVE", iban: "de89 3704 0044 0532 0130 00", street: "Gasse 2", city: "Stadt",
       country: "AT")
   end
+  let(:account) { WsjrdpPersonalAccount.new(number: "700901", owner: supplier) }
   let(:sources) { described_class.new(account, person) }
 
   it "gives each target only the chosen values that change it, the address as one line" do
-    account.moss_account_holder_name = "KIM MUSTER"
+    supplier.account_holder_name = "KIM MUSTER"
     picks = {"iban" => "personal_account", "address" => "personal_account", "account_holder" => "personal_account",
              "bic" => "bogus"}
 
@@ -51,14 +52,14 @@ describe Wsjrdp2027::BankDetailSources do
   end
 
   it "asks for a choice only where the shown sources differ" do
-    person.sepa_iban = account.iban
+    person.sepa_iban = supplier.iban
     person.sepa_address = "Gasse 2, Stadt, AT"
 
     expect(sources.choice_fields).to eq(%w[account_holder])
   end
 
-  it "neither compares nor takes the values of an account deleted in Moss" do
-    account.moss_status = "deleted"
+  it "neither compares nor takes the values of an account whose supplier Moss deleted" do
+    supplier.moss_status = "DELETED"
 
     aggregate_failures do
       expect(sources.choice_fields).to eq([])
@@ -90,9 +91,9 @@ describe Wsjrdp2027::BankDetailSources do
       expect(sources.changed?("address", "Gasse 2, 1010 Wien, Österreich", "Gasse 2, 1010 Wien")).to be(false)
       expect(sources.changed?("address", "Weg 1, 12345 Ort, Deutschland", "Weg 1, 12345 Ort")).to be(false)
       expect(sources.changed?("address", "Weg 1, 12345 Ort", "Weg 2, 12345 Ort")).to be(true)
-      account.assign_attributes(street: nil, post_code: nil, city: nil)
+      supplier.assign_attributes(street: nil, post_code: nil, city: nil)
       expect(sources.values("personal_account")["address"]).to eq("")
-      account.assign_attributes(street: "Gasse 2", post_code: "A-1010", city: "Wien")
+      supplier.assign_attributes(street: "Gasse 2", post_code: "A-1010", city: "Wien")
       person.sepa_address = "Gasse 2, A-1010 Wien"
       expect(sources.comparable_value("personal_account", "address")).to eq(sources.comparable_value("person", "address"))
     end

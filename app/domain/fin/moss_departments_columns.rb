@@ -13,10 +13,10 @@
 # not archived, and their users in Moss and not deactivated.
 module Fin::MossDepartmentsColumns
   CURRENT_TEAMS_SQL = "moss_teams t WHERE t.moss_department_uuid = moss_departments.moss_department_uuid " \
-    "AND t.moss_removed_at IS NULL AND t.status IS DISTINCT FROM '#{MossTeam::STATUS_ARCHIVED}'"
+    "AND t.moss_removed_at IS NULL AND t.moss_status IS DISTINCT FROM '#{MossTeam::STATUS_ARCHIVED}'"
   TEAM_COUNT_SQL = "(SELECT COUNT(*) FROM #{CURRENT_TEAMS_SQL})"
   USER_COUNT_SQL = "(SELECT COUNT(*) FROM moss_users u WHERE u.moss_removed_at IS NULL " \
-    "AND u.status IS DISTINCT FROM '#{MossUser::STATUS_DEACTIVATED}' " \
+    "AND u.moss_status IS DISTINCT FROM '#{MossUser::STATUS_DEACTIVATED}' " \
     "AND u.moss_team_uuid IN (SELECT t.moss_team_uuid FROM #{CURRENT_TEAMS_SQL}))"
   OWNER_NAME_SQL = "(SELECT CONCAT_WS(' ', u.first_name, u.last_name) FROM moss_users u " \
     "WHERE u.moss_user_uuid = moss_departments.owner_uuid)"

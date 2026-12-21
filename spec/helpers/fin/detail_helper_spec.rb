@@ -49,7 +49,7 @@ describe Fin::DetailHelper do
       expect(dl.css(".row dt.col-md-3.col-xl-2.text-md-end.text-muted").map(&:text))
         .to eq(["Name", "IBAN"])
       expect(dl.css(".row dd.col-md-9.col-lg-8.col-xl-8.mw-63ch").map(&:text))
-        .to eq(["Testkreditor", "XX11 TEST 0000"])
+        .to eq(["Testkreditor", "XX11TEST0000"])
     end
 
     it "renders the compact rows in an embedded pane" do
@@ -57,7 +57,7 @@ describe Fin::DetailHelper do
       expect(doc.at_css("dl.fin-detail-list")).to be_nil
       dl = doc.at_css("dl.row.small")
       expect(dl.css("dt.col-sm-3").map(&:text)).to eq(["Name", "IBAN"])
-      expect(dl.css("dd.col-sm-9").map(&:text)).to eq(["Testkreditor", "XX11 TEST 0000"])
+      expect(dl.css("dd.col-sm-9").map(&:text)).to eq(["Testkreditor", "XX11TEST0000"])
     end
 
     it "renders the cells of the grid layout, with span and alignment" do
@@ -85,7 +85,7 @@ describe Fin::DetailHelper do
         d.attrs :iban, layout: :compact
       end
       expect(doc.at_css("dl.fin-detail-list dd").text).to eq("Testkreditor")
-      expect(doc.at_css("dl.row.small dd").text).to eq("XX11 TEST 0000")
+      expect(doc.at_css("dl.row.small dd").text).to eq("XX11TEST0000")
     end
 
     it "rejects a layout that is none of the three" do
@@ -137,7 +137,7 @@ describe Fin::DetailHelper do
     end
 
     it "takes the group's blank mode" do
-      doc = detail { |d| d.attrs :bic, :moss_vat_id, blank: :dash }
+      doc = detail { |d| d.attrs :bic, :city, blank: :dash }
       expect(doc.css("dd span.text-muted").map(&:text)).to eq(%w[— —])
     end
 
@@ -154,7 +154,7 @@ describe Fin::DetailHelper do
     end
 
     it "renders nothing at all for a group whose fields are all blank" do
-      doc = detail { |d| d.attrs :bic, :moss_vat_id }
+      doc = detail { |d| d.attrs :bic, :city }
       expect(doc.at_css("dl")).to be_nil
       expect(doc.at_css(".bk-item-detail").children.reject { |n| n.text.strip.empty? })
         .to be_empty
@@ -234,7 +234,7 @@ describe Fin::DetailHelper do
     before do
       account.other_datev_columns = {"Kurzbezeichnung" => "TESTKRED", "Zahlungsträger" => "1",
                                      "Leer" => ""}
-      account.other_moss_columns = {"VAT Rate" => "19"}
+      account.additional_info = {"Hinweis" => "19"}
     end
 
     # One entries block, alone in the area.
@@ -252,7 +252,7 @@ describe Fin::DetailHelper do
         d.attrs :name
         d.raw_data(open: open) do |r|
           r.raw_entries :other_datev_columns, title: "DATEV Rohdaten"
-          r.raw_entries :other_moss_columns, title: "Moss Rohdaten"
+          r.raw_entries :additional_info, title: "Weitere Angaben"
         end
         d.attrs :iban
       end
@@ -274,7 +274,7 @@ describe Fin::DetailHelper do
     end
 
     it "titles the entries blocks in declaration order" do
-      expect(block_titles(two_blocks)).to eq(["DATEV Rohdaten", "Moss Rohdaten"])
+      expect(block_titles(two_blocks)).to eq(["DATEV Rohdaten", "Weitere Angaben"])
     end
 
     # Header and field groups come first (they are what an editable partial
@@ -292,12 +292,12 @@ describe Fin::DetailHelper do
       doc = detail do |d|
         d.raw_data(title: "DATEV") { |r| r.raw_entries :other_datev_columns, title: "Spalten" }
         d.attrs :name
-        d.raw_data(title: "Moss") { |r| r.raw_entries :other_moss_columns, title: "Spalten" }
+        d.raw_data(title: "Weitere") { |r| r.raw_entries :additional_info, title: "Spalten" }
       end
       children = doc.at_css(".bk-item-detail").element_children
       expect(children.map { |node| node.at_css("details.fin-detail-raw") ? :raw : node.name })
         .to eq(["dl", :raw, :raw])
-      expect(doc.css("details > summary").map { |node| node.text.squish }).to eq(%w[DATEV Moss])
+      expect(doc.css("details > summary").map { |node| node.text.squish }).to eq(%w[DATEV Weitere])
     end
 
     it "lists the entries of a block as key/value lines, keys verbatim" do
@@ -331,14 +331,14 @@ describe Fin::DetailHelper do
     end
 
     it "finds a source's own columns, prefixed or not, without its jsonb catch-all" do
-      columns = helper.fin_source_columns(account, "moss")
-      expect(columns).to include("moss_uuid", "default_moss_team_uuid")
-      expect(columns).not_to include("other_moss_columns", "datev_short_name")
+      columns = helper.fin_source_columns(account, "datev")
+      expect(columns).to include("datev_short_name", "datev_nummer_fremdsystem")
+      expect(columns).not_to include("other_datev_columns", "datev_seen_at", "moss_uuid")
     end
 
     it "lists only the also: columns of a block without a jsonb column" do
       doc = detail(regular) do |d|
-        d.raw_data { |r| r.raw_entries nil, title: "Moss Rohdaten", also: [:datev_short_name] }
+        d.raw_data { |r| r.raw_entries nil, title: "DATEV", also: [:datev_short_name] }
       end
       expect(doc.css(".text-break").map { |l| l.text.squish }).to eq(["datev_short_name: TESTKRED"])
     end
@@ -359,15 +359,15 @@ describe Fin::DetailHelper do
     end
 
     it "leaves no title behind for an entries block whose entries are all blank" do
-      account.other_moss_columns = {"VAT Rate" => ""}
+      account.additional_info = {"Hinweis" => ""}
       doc = two_blocks
       expect(block_titles(doc)).to eq(["DATEV Rohdaten"])
-      expect(doc.to_html).not_to include("Moss Rohdaten")
+      expect(doc.to_html).not_to include("Weitere Angaben")
     end
 
     it "renders no area at all when no block shows an entry" do
       account.other_datev_columns = {}
-      account.other_moss_columns = {}
+      account.additional_info = {}
       expect(two_blocks.at_css("details")).to be_nil
     end
 

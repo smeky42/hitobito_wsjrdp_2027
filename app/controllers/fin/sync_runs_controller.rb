@@ -13,12 +13,13 @@
 class Fin::SyncRunsController < Fin::FinController
   include Fin::SyncTables
 
-  # The run's page shows every part open.
-  sync_tables open_parts: -> { @run ? @run.parts.map { |part| part.id.to_s } : [] }, changes_per_page: 50
+  sync_tables changes_per_page: 50
 
   before_action { authorize!(:import_finance, Group) }
   before_action :no_store
   before_action :load_run, except: [:create, :upload]
+
+  helper_method :run_format_context
 
   # Fetches from Moss and plans; writes nothing yet.
   #
@@ -60,10 +61,15 @@ class Fin::SyncRunsController < Fin::FinController
   def show
   end
 
+  def show_part
+    @part = @run.parts.find(params[:part_id])
+  end
+
   def apply
     Wsjrdp::Sync::Apply.new(@run, actor: current_user, confirmed: params[:confirmed] == "1",
       warnings_confirmed: params[:warnings_confirmed] == "1").call
-    redirect_to fin_sync_run_path(@run), notice: t("fin.sync.run.after_apply.#{@run.status}")
+    alert = @run.error_message.presence&.then { ERB::Util.html_escape(_1).to_str }
+    redirect_to fin_sync_run_path(@run), alert: alert, notice: (t("fin.sync.run.after_apply.#{@run.status}") unless alert)
   rescue Wsjrdp::Sync::Apply::Refused => e
     redirect_to fin_sync_run_path(@run), alert: t("fin.sync.run.refused.#{e.code}")
   end
@@ -97,6 +103,13 @@ class Fin::SyncRunsController < Fin::FinController
 
   def load_run
     @run = WsjrdpSyncRun.find(params[:id])
+  end
+
+  # The run's page, or a row of the runs table that loads the detail.
+  def run_format_context
+    return Fin::AttrFormatContext.regular unless turbo_frame_request?
+
+    Fin::AttrFormatContext.embedded(Wsjrdp::TableContext.new(level: 1, lazy: true))
   end
 
   def upload_item(file) = Wsjrdp::Sync::MossCsv::Upload::Item.new(filename: file.original_filename.to_s, bytes: file.read)

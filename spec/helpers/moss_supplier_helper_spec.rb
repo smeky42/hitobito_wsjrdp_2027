@@ -19,18 +19,19 @@ describe MossSupplierHelper do
     expect(helper.refund_creditor_value(:iban, nil)).to include("nicht bekannt")
   end
 
-  it "warns only about personal accounts whose bank details differ, and names one deleted in Moss" do
+  it "warns only about personal accounts whose bank details differ, and names one without a usable supplier" do
     person = Person.new(sepa_name: "Kim Muster", sepa_iban: "DE02120300000000202051")
-    matching = WsjrdpPersonalAccount.new(number: "700160", moss_account_holder_name: "Kim Muster",
-      iban: "DE02120300000000202051")
-    differing = WsjrdpPersonalAccount.new(number: "700161", moss_account_holder_name: "Kim Muster",
-      iban: "DE89370400440532013000")
-    deleted = WsjrdpPersonalAccount.new(number: "700162", iban: "DE89370400440532013000", moss_status: "deleted")
+    owned = ->(number, **supplier) do
+      WsjrdpPersonalAccount.new(number: number, owner: MossSupplier.new(moss_supplier_uuid: SecureRandom.uuid, **supplier))
+    end
+    matching = owned.call("700160", account_holder_name: "Kim Muster", iban: "DE02120300000000202051")
+    differing = owned.call("700161", account_holder_name: "Kim Muster", iban: "DE89370400440532013000")
+    deleted = owned.call("700162", iban: "DE89370400440532013000", moss_status: "DELETED")
 
     expect(helper.personal_account_bank_warnings(person, [matching])).to be_nil
     warnings = helper.personal_account_bank_warnings(person, [matching, differing, deleted])
-    expect(warnings).to include("700161", "700162 ist in Moss gelöscht")
+    expect(warnings).to include("700161", "700162 hat in Moss keinen Lieferanten")
     expect(warnings).not_to include("700160")
-    expect(helper.refund_creditor_deviation_warning(deleted, {})).to include("gelöscht")
+    expect(helper.refund_creditor_deviation_warning(deleted, {})).to include("keinen Lieferanten")
   end
 end

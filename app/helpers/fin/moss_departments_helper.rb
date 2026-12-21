@@ -25,7 +25,7 @@ module Fin::MossDepartmentsHelper
     label = moss_org_status_label(department.moss_status)
     return label unless department.moss_status == MossDepartment::STATUS_DELETED
 
-    {value: label, tooltip: t("fin.moss_organisation.deleted_department_tooltip")}
+    {value: content_tag(:span, label, class: "moss-status-deleted"), tooltip: t("fin.moss_organisation.deleted_department_tooltip")}
   end
 
   def fin_format_moss_department_owner(department) = moss_org_user_reference(department.owner, department.owner_uuid)

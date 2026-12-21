@@ -92,13 +92,16 @@ class Fin::GroupCostCentersController < Fin::FinController
     @cost_centers ||= WsjrdpCostCenter.order(:number).to_a
   end
 
-  # The options of every select: the bare number as the value, the number and
-  # the short name as the label.
+  # The options of every select: the active cost centers and those a group
+  # carries, the bare number as the value, the number and the short name as
+  # the label.
   def cost_center_options
-    @cost_center_options ||= cost_centers.map do |cost_center|
+    @cost_center_options ||= cost_centers.select { |cost_center| offered?(cost_center) }.map do |cost_center|
       ["#{cost_center.number} — #{cost_center.display_short_name}", cost_center.number]
     end
   end
+
+  def offered?(cost_center) = cost_center.active? || groups_by_cost_center_number.key?(cost_center.number)
 
   def cost_centers_by_number
     @cost_centers_by_number ||= cost_centers.index_by(&:number)

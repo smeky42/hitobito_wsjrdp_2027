@@ -53,8 +53,8 @@ describe Person::BankAccountController, type: :controller do
 
     it "fills only the chosen values of a personal account named after the person, and keeps the stored IBAN" do
       yp.update_columns(sepa_name: "Erika Muster", sepa_iban: "DE02120300000000202051")
-      personal_account = WsjrdpPersonalAccount.create!(number: "700901", name: "TN #{yp.id}",
-        iban: "de89 3704 0044 0532 0130 00", moss_account_holder_name: "Kim Muster", street: "Weg 1", city: "Ort")
+      personal_account = owned_personal_account("700901", name: "TN #{yp.id}",
+        supplier: {iban: "de89 3704 0044 0532 0130 00", account_holder_name: "Kim Muster", street: "Weg 1", city: "Ort"})
       get :edit, params: {person_id: yp.id, personal_account: personal_account.number,
                           pick: {iban: "personal_account", address: "personal_account"}}
 
@@ -68,7 +68,7 @@ describe Person::BankAccountController, type: :controller do
     it "ignores the personal account for a viewer who may not see personal accounts" do
       allow(controller).to receive(:can?).and_call_original
       allow(controller).to receive(:can?).with(:show, WsjrdpPersonalAccount).and_return(false)
-      account = WsjrdpPersonalAccount.create!(number: "700902", name: "TN #{yp.id}", iban: "DE89370400440532013000")
+      account = owned_personal_account("700902", name: "TN #{yp.id}", supplier: {iban: "DE89370400440532013000"})
       get :edit, params: {person_id: yp.id, personal_account: account.number, pick: {iban: "personal_account"}}
 
       expect(assigns(:person)).not_to be_sepa_iban_changed

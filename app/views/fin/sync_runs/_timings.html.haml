@@ -5,11 +5,11 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
--#  The phases of a run and of its parts: start, end and duration.
+-#  The phases of a run and of its parts: start, end and duration, folded.
 -#
--#  Locals: run (WsjrdpSyncRun), open (whether it starts unfolded)
+-#  Locals: run (WsjrdpSyncRun)
 - if run.timings.any?
-  %details.mb-3{open: open, data: {keep_open: "sync-timings-#{run.id}"}}
+  %details.mb-3{data: {keep_open: "sync-timings-#{run.id}"}}
     %summary= t("fin.sync.timings.title")
     = wsjrdp_expandable_table do |t|
       - t.rows timing_rows(run), id: "st#{run.id}"

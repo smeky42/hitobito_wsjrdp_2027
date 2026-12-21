@@ -28,6 +28,8 @@ module Wsjrdp::Sync::MossCsv
 
     def self.model = MossUser
 
+    def self.lock_keys = [Wsjrdp::Sync::MossApi::Users.key, key]
+
     def self.records_for(keys) = MossUser.where(moss_user_uuid: keys).index_by { |user| user.moss_user_uuid.to_s.downcase }
 
     def fetch(input)
@@ -84,8 +86,8 @@ module Wsjrdp::Sync::MossCsv
     def unique_rows(rows)
       groups = rows.reject { |row| email(row).empty? }.group_by { |row| email(row) }
       twice = groups.select { |_, same| same.size > 1 }
-      collect(:important, "csv_duplicate_email", twice.to_h { |email, same| [email, "#{same.first["name"]} · #{email}"] })
-      collect(:important, "csv_without_email", rows.select { |row| email(row).empty? }.to_h { |row| [row["name"].to_s, row["name"].to_s] })
+      collect(:important, "csv_duplicate_email", twice.to_h { |email, same| [email, notice_item(same.first)] })
+      collect(:important, "csv_without_email", rows.select { |row| email(row).empty? }.to_h { |row| [row["name"].to_s, notice_item(row)] })
       groups.values.map(&:first)
     end
 
@@ -130,7 +132,7 @@ module Wsjrdp::Sync::MossCsv
     def bank_account(row, user)
       return BANK_ACCOUNT[row["bank_account"]] if BANK_ACCOUNT.key?(row["bank_account"])
 
-      important_for(row, "invalid_bank_account", " · Bankverbindung: #{row["bank_account"]}")
+      important_for(row, "invalid_bank_account", {"moss_bank_account" => row["bank_account"]})
       user&.has_bank_account
     end
 
@@ -178,12 +180,15 @@ module Wsjrdp::Sync::MossCsv
 
     def row_label(row) = [row["name"].presence, row["email"].presence].compact.uniq.join(" · ")
 
-    def important_for(row, code, extra = "") = add_item(:important, code, row, extra)
+    # What a notice keeps of a row of the export, without the blank facts.
+    def notice_item(row) = {"moss_name" => row["name"], "moss_email" => row["email"], "moss_status" => row["status"]}.compact_blank
 
-    def hint_for(row, code) = add_item(:hint, code, row, "")
+    def important_for(row, code, extra = {}) = add_item(:important, code, row, extra)
+
+    def hint_for(row, code) = add_item(:hint, code, row, {})
 
     def add_item(level, code, row, extra)
-      (collected[[level, code]] ||= {})[email(row)] = "#{row_label(row)} · Status: #{row["status"]}#{extra}"
+      (collected[[level, code]] ||= {})[email(row)] = notice_item(row).merge(extra.compact_blank)
       nil
     end
 

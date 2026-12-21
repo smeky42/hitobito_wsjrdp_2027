@@ -25,6 +25,8 @@ class MossUser < ActiveRecord::Base
   private_constant :DELETED_PREFIX
 
   validates :moss_user_uuid, presence: true, uniqueness: true
+
+  alias_attribute :status, :moss_status
   validates :person, presence: true, if: :person_id?
   validates :person_not_needed, inclusion: {in: [true, false]}
 
@@ -43,7 +45,7 @@ class MossUser < ActiveRecord::Base
     primary_key: :moss_user_uuid, foreign_key: :owner_uuid, inverse_of: :owner
   # rubocop:enable Rails/HasManyOrHasOneDependent
 
-  scope :active, -> { where(status: STATUS_ACTIVE) }
+  scope :active, -> { where(moss_status: STATUS_ACTIVE) }
   scope :with_role, ->(role) { where("? = ANY(roles)", role) }
 
   # Moss's stand-in for a deleted user: first name "deleted.user", or an

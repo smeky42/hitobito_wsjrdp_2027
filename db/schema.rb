@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -986,8 +986,34 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "moss_status", comment: "DELETED for a department Moss does not list (any more); Moss sends no status"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
     t.index ["moss_department_uuid"], name: "index_moss_departments_on_moss_department_uuid", unique: true
     t.index ["owner_uuid"], name: "index_moss_departments_on_owner_uuid"
+  end
+
+  create_table "moss_dimension_items", comment: "Items of the Moss dimensions (API /v1/dimensions/{id}/items)", force: :cascade do |t|
+    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Sources: API (`organisationId`)"
+    t.uuid "moss_dimension_item_uuid", null: false, comment: "Moss item id. Sources: API (`id`)"
+    t.uuid "moss_dimension_uuid", null: false, comment: "Moss dimension of the item. Sources: API (`dimensionId`)"
+    t.string "code", comment: "Code as Moss has it. Sources: API (`code`), CSV"
+    t.string "name", comment: "Sources: API (`name`), CSV"
+    t.string "moss_status", comment: "Status as Moss sends it: ACTIVE, DEACTIVATED, DELETED, ... Sources: API, CSV"
+    t.string "manager_name", comment: "Manager of the item. Sources: CSV"
+    t.bigint "manager_person_id", comment: "Hitobito person managing the item. Sources: Hitobito"
+    t.uuid "manager_moss_user_uuid", comment: "Moss user whose field \"Verwaltet Kostenstelle\" or \"Verwaltet Sphäre\" names the item. Sources: none yet"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.datetime "moss_created_at", comment: "Sources: API (`createTime`)"
+    t.datetime "moss_updated_at", comment: "Sources: API (`updateTime`)"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_moss_dimension_items_on_code"
+    t.index ["manager_person_id"], name: "index_moss_dimension_items_on_manager_person_id"
+    t.index ["moss_dimension_item_uuid"], name: "index_moss_dimension_items_on_moss_dimension_item_uuid", unique: true
+    t.index ["moss_dimension_uuid", "code"], name: "index_moss_dimension_items_on_moss_dimension_uuid_and_code"
   end
 
   create_table "moss_dimensions", comment: "Moss dimensions (API /v1/dimensions)", force: :cascade do |t|
@@ -996,8 +1022,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "name", comment: "API field `name`"
     t.string "erp_name", comment: "API field `erpName`"
     t.string "erp_id", comment: "API field `erpId`"
-    t.string "status", comment: "API field `status`: ACTIVE, DELETED, ..."
-    t.string "items_table", comment: "Hitobito table holding the dimension's items (wsjrdp_cost_centers, wsjrdp_spheres); NULL = none"
+    t.string "moss_status", comment: "API field `status`: ACTIVE, DELETED, ..."
+    t.string "number_model", comment: "Model of the Hitobito numbers the items own (WsjrdpCostCenter, WsjrdpSphere); NULL = none; set by an admin"
     t.datetime "moss_created_at", comment: "API field `createTime`"
     t.datetime "moss_updated_at", comment: "API field `updateTime`"
     t.datetime "moss_deleted_at", comment: "API field `deleteTime`"
@@ -1007,7 +1033,29 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
     t.index ["moss_dimension_uuid"], name: "index_moss_dimensions_on_moss_dimension_uuid", unique: true
+    t.index ["number_model"], name: "index_moss_dimensions_on_number_model", unique: true, where: "(number_model IS NOT NULL)"
+  end
+
+  create_table "moss_expense_accounts", comment: "Moss expense accounts (API /v1/expense-accounts)", force: :cascade do |t|
+    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Sources: API (`organisationId`)"
+    t.uuid "moss_expense_account_uuid", null: false, comment: "Moss expense account id. Sources: API (`id`)"
+    t.string "code", comment: "Code as Moss has it. Sources: API (`code`), CSV"
+    t.string "name", comment: "Sources: API (`name`), CSV"
+    t.string "moss_status", comment: "Status as Moss sends it: ACTIVE, DEACTIVATED, DELETED, ... Sources: API, CSV"
+    t.string "category", comment: "Category, e.g. OTHER or TRAVEL_AND_TRANSPORTATION. Sources: CSV, MCP"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.datetime "moss_created_at", comment: "Sources: API (`createTime`)"
+    t.datetime "moss_updated_at", comment: "Sources: API (`updateTime`)"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_moss_expense_accounts_on_code"
+    t.index ["moss_expense_account_uuid"], name: "index_moss_expense_accounts_on_moss_expense_account_uuid", unique: true
   end
 
   create_table "moss_expenses", comment: "L2: one row per expense of a reimbursement (N); one SHELL row for a card payment, invoice or top-up", force: :cascade do |t|
@@ -1043,7 +1091,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.integer "net_due_days", comment: "API field `netDueDays`"
     t.integer "month_end_advances", comment: "API field `monthEndAdvances`"
     t.string "due_date_calculation_type", comment: "API field `dueDateCalculationType`"
-    t.string "status", comment: "API field `status`"
+    t.string "moss_status", comment: "API field `status`"
     t.jsonb "lines", default: [], null: false, comment: "API field `lines`: the early-payment discount tiers"
     t.datetime "last_seen_at", comment: "Last sync that returned the row"
     t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
@@ -1051,7 +1099,53 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
     t.index ["moss_payment_term_uuid"], name: "index_moss_payment_terms_on_moss_payment_term_uuid", unique: true
+  end
+
+  create_table "moss_suppliers", comment: "Moss suppliers (API /v1/suppliers)", force: :cascade do |t|
+    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Sources: API (`organisationId`)"
+    t.uuid "moss_supplier_uuid", null: false, comment: "Moss supplier id. Sources: API (`id`)"
+    t.string "code", comment: "Code as Moss has it. Sources: API (`code`), CSV"
+    t.string "name", comment: "Sources: API (`name`), CSV"
+    t.string "moss_status", comment: "Status as Moss sends it: ACTIVE, DEACTIVATED, DELETED, ... Sources: API, CSV"
+    t.string "supplier_type", comment: "Type, e.g. COMPANY or EMPLOYEE. Sources: CSV"
+    t.string "account_holder_name", comment: "Account holder. Sources: CSV"
+    t.string "currency", comment: "Default currency. Sources: API (`currency`), CSV"
+    t.string "vat_id", comment: "VAT ID. Sources: API (`vatIdNo`), CSV"
+    t.string "default_payment_method", comment: "Default payment method, e.g. SEPA. Sources: API, CSV"
+    t.string "iban", comment: "Sources: API, CSV, MCP (masked for employees: never written as NULL from there)"
+    t.string "bic", comment: "Sources: API, CSV"
+    t.string "street", comment: "Sources: API (`address.streetAddress`), CSV"
+    t.string "address_second_line", comment: "Sources: API (`address.addressLine2`), CSV"
+    t.string "post_code", comment: "Sources: API (`address.postCode`), CSV"
+    t.string "city", comment: "Sources: API (`address.city`), CSV"
+    t.string "country", comment: "Sources: API (`address.country`), CSV"
+    t.string "account_number", comment: "Account number of a GBP/UK supplier. Sources: API, MCP"
+    t.string "sort_code", comment: "Sort code of a GBP/UK supplier. Sources: API, MCP"
+    t.uuid "default_team_uuid", comment: "Supplier's default team. Sources: API"
+    t.uuid "default_expense_account_uuid", comment: "Supplier's default expense account. Sources: API"
+    t.uuid "default_cost_center_uuid", comment: "Supplier's default cost center. Sources: API"
+    t.uuid "default_cost_carrier_uuid", comment: "Supplier's default cost carrier. Sources: API"
+    t.uuid "default_payment_term_uuid", comment: "Supplier's default payment term. Sources: API"
+    t.uuid "default_vat_rate_uuid", comment: "Supplier's default vat rate. Sources: API"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.datetime "moss_created_at", comment: "Sources: API (`createTime`)"
+    t.datetime "moss_updated_at", comment: "Sources: API (`updateTime`)"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code"], name: "index_moss_suppliers_on_code"
+    t.index ["default_cost_carrier_uuid"], name: "index_moss_suppliers_on_default_cost_carrier_uuid", where: "(default_cost_carrier_uuid IS NOT NULL)"
+    t.index ["default_cost_center_uuid"], name: "index_moss_suppliers_on_default_cost_center_uuid", where: "(default_cost_center_uuid IS NOT NULL)"
+    t.index ["default_expense_account_uuid"], name: "index_moss_suppliers_on_default_expense_account_uuid", where: "(default_expense_account_uuid IS NOT NULL)"
+    t.index ["default_payment_term_uuid"], name: "index_moss_suppliers_on_default_payment_term_uuid", where: "(default_payment_term_uuid IS NOT NULL)"
+    t.index ["default_team_uuid"], name: "index_moss_suppliers_on_default_team_uuid", where: "(default_team_uuid IS NOT NULL)"
+    t.index ["default_vat_rate_uuid"], name: "index_moss_suppliers_on_default_vat_rate_uuid", where: "(default_vat_rate_uuid IS NOT NULL)"
+    t.index ["moss_supplier_uuid"], name: "index_moss_suppliers_on_moss_supplier_uuid", unique: true
   end
 
   create_table "moss_tax_rates", comment: "Moss tax rates (API /v1/tax-rates)", force: :cascade do |t|
@@ -1063,7 +1157,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.decimal "rate", precision: 9, scale: 4, comment: "API field `rate`, in percent"
     t.string "code", comment: "API field `code`: the tax code in the accounting system"
     t.boolean "reverse_charge", comment: "API field `reverseCharge`"
-    t.string "status", comment: "API field `status`: ACTIVE, INACTIVE, ..."
+    t.string "moss_status", comment: "API field `status`: ACTIVE, INACTIVE, ..."
     t.datetime "moss_created_at", comment: "API field `createTime`"
     t.datetime "moss_updated_at", comment: "API field `updateTime`"
     t.datetime "last_seen_at", comment: "Last sync that returned the row"
@@ -1072,6 +1166,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
     t.index ["moss_tax_rate_uuid"], name: "index_moss_tax_rates_on_moss_tax_rate_uuid", unique: true
   end
 
@@ -1081,13 +1176,15 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.uuid "moss_department_uuid", comment: "Moss department of the team (API field `departmentId`)"
     t.uuid "team_lead_uuid", comment: "Moss user leading the team (API field `teamLeadId`)"
     t.string "name", comment: "API field `name`"
-    t.string "status", comment: "API field `status`: ACTIVE, ARCHIVED, ..."
+    t.string "moss_status", comment: "API field `status`: ACTIVE, ARCHIVED, ..."
     t.datetime "last_seen_at", comment: "Last sync that returned the row"
     t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
     t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row; the only field edited here"
     t.jsonb "additional_info", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.uuid "default_cost_center_uuid", comment: "Default cost center set on the team (a moss_dimension_item_uuid). Sources: MCP"
     t.index ["moss_department_uuid"], name: "index_moss_teams_on_moss_department_uuid"
     t.index ["moss_team_uuid"], name: "index_moss_teams_on_moss_team_uuid", unique: true
     t.index ["team_lead_uuid"], name: "index_moss_teams_on_team_lead_uuid"
@@ -1211,7 +1308,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "first_name", comment: "API field `firstName`"
     t.string "last_name", comment: "API field `lastName`"
     t.string "phone", comment: "CSV user export column `phone`; not in the API"
-    t.string "status", comment: "API field `status`: INVITED, ACTIVE, DEACTIVATED, ..."
+    t.string "moss_status", comment: "API field `status`: INVITED, ACTIVE, DEACTIVATED, ..."
     t.string "roles", default: [], null: false, comment: "API field `roles`: USER, TEAMLEAD, ...", array: true
     t.datetime "moss_created_at", comment: "API field `createTime`"
     t.datetime "moss_updated_at", comment: "API field `updateTime`"
@@ -1223,6 +1320,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.datetime "updated_at", null: false
     t.boolean "has_bank_account", comment: "CSV user export column `Bankverbindung`; not in the API; NULL is unknown"
     t.boolean "person_not_needed", default: false, null: false, comment: "No Hitobito person is expected for the user; set by hand or by the sync"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.uuid "default_cost_center_uuid", comment: "Default cost center set on the user (a moss_dimension_item_uuid). Sources: MCP"
     t.index "lower((email)::text)", name: "index_moss_users_on_lower_email"
     t.index ["manager_uuid"], name: "index_moss_users_on_manager_uuid"
     t.index ["moss_team_uuid"], name: "index_moss_users_on_moss_team_uuid"
@@ -1927,9 +2026,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "number", null: false, comment: "Moss: cost center, DATEV: KOST2 (SKR42), KOST1 (SKR03)"
     t.string "name"
     t.string "short_name"
-    t.string "moss_status", comment: "Moss Status: active, deactivated or deleted; NULL = unknown to Moss (counts as deactivated)"
-    t.string "manager_name", comment: "cost center manager"
-    t.bigint "manager_person_id", comment: "Optional n:1 (<-> people)"
     t.decimal "budget_2025", precision: 20, scale: 3, comment: "Budget 2025; NULL = not set"
     t.decimal "budget_2026", precision: 20, scale: 3, comment: "Budget 2026; NULL = not set"
     t.decimal "budget_2027", precision: 20, scale: 3, comment: "Budget 2027; NULL = not set"
@@ -1940,15 +2036,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.text "description", default: "", null: false
     t.text "comment", default: "", null: false
     t.virtual "effective_total_budget", type: :decimal, precision: 20, scale: 3, comment: "Displayed total: yearly sum or explicit_total_budget, whichever is larger in absolute value; generated, not writable", as: "\nCASE\n    WHEN (COALESCE(budget_2025, budget_2026, budget_2027, budget_2028) IS NULL) THEN explicit_total_budget\n    WHEN ((explicit_total_budget IS NULL) OR (abs((((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))) > abs(explicit_total_budget))) THEN (((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))\n    ELSE explicit_total_budget\nEND", stored: true
-    t.string "visibility", default: "auto", null: false
     t.boolean "is_unit_cost_center", default: false
-    t.uuid "moss_uuid", comment: "Moss cost center UUID (Moss dimension item, field `id`)"
-    t.datetime "moss_created_at", comment: "Moss dimension item field `createTime`"
-    t.datetime "moss_updated_at", comment: "Moss dimension item field `updateTime`"
-    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Moss organisation (API field `organisationId`)"
-    t.index ["manager_person_id"], name: "index_wsjrdp_cost_centers_on_manager_person_id"
+    t.uuid "moss_uuid", comment: "UUID of the Moss record that owns the number"
+    t.string "status", default: "active", null: false, comment: "Where the number shows; set by the Moss sync or by hand"
+    t.datetime "datev_seen_at", comment: "Creation time of the last DATEV file that contained the number"
     t.index ["moss_uuid"], name: "index_wsjrdp_cost_centers_on_moss_uuid", unique: true, where: "(moss_uuid IS NOT NULL)"
     t.index ["number"], name: "index_wsjrdp_cost_centers_on_number", unique: true
+    t.check_constraint "number::text ~ '^[A-Za-z0-9]+$'::text OR ascii(number::text) >= 33 AND ascii(number::text) <= 126 AND number::text !~ '^[A-Za-z0-9]'::text", name: "chk_cost_center_number_format"
   end
 
   create_table "wsjrdp_credentials", comment: "Credentials to access outside services", force: :cascade do |t|
@@ -2249,25 +2343,20 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.text "aliases", default: [], null: false, comment: "Hitobito-specific alternative names", array: true
     t.text "description", default: "", null: false
     t.text "comment", default: "", null: false
-    t.string "visibility", default: "auto", null: false
     t.string "account_kind", default: "UNKNOWN", null: false, comment: "short code: BANK/TRANSIT/CLEARING/LIABILITY/INCOME/EXPENSE/EQUITY/UNKNOWN"
     t.string "datev_purpose", comment: "DATEV Kontenzweck"
     t.integer "datev_function_type", comment: "DATEV Hauptfunktionstyp (HFTyp), 0 = no Hauptfunktion"
     t.integer "datev_function_number", comment: "DATEV Hauptfunktionsnummer (Funktion); only set for Automatik-/Funktionskonten"
     t.integer "datev_additional_function", comment: "DATEV Zusatzfunktion"
     t.jsonb "other_datev_columns", default: {}, null: false, comment: "Other DATEV-specific columns"
-    t.string "moss_status", comment: "Moss Status: active, deactivated or deleted; NULL = unknown to Moss (counts as deactivated)"
-    t.string "moss_category", comment: "Moss Category (e.g., OTHER, TRAVEL_AND_TRANSPORTATION)"
-    t.jsonb "other_moss_columns", default: {}, null: false, comment: "other Moss-specific columns"
     t.jsonb "additional_info", default: {}, null: false, comment: "Reserved for future use"
     t.boolean "is_unit_budget", default: true, null: false, comment: "Flag to indicate if a booking on this account belongs to the budget of a unit"
-    t.uuid "moss_uuid", comment: "Moss expense account UUID (API /v1/expense-accounts, field `id`)"
-    t.datetime "moss_created_at", comment: "Moss expense account field `createTime`"
-    t.datetime "moss_updated_at", comment: "Moss expense account field `updateTime`"
-    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Moss organisation (API field `organisationId`)"
+    t.uuid "moss_uuid", comment: "UUID of the Moss record that owns the number"
+    t.string "status", default: "active", null: false, comment: "Where the number shows; set by the Moss sync or by hand"
+    t.datetime "datev_seen_at", comment: "Creation time of the last DATEV file that contained the number"
     t.index ["moss_uuid"], name: "index_wsjrdp_ledger_accounts_on_moss_uuid", unique: true, where: "(moss_uuid IS NOT NULL)"
     t.index ["number"], name: "index_wsjrdp_ledger_accounts_on_number", unique: true
-    t.check_constraint "number::text !~ '^[1-9]\\d{5}$'::text", name: "chk_ledger_account_number_not_personal_account"
+    t.check_constraint "number::text ~ '^[A-Za-z0-9]+$'::text OR ascii(number::text) >= 33 AND ascii(number::text) <= 126 AND number::text !~ '^[A-Za-z0-9]'::text", name: "chk_ledger_account_number_format"
   end
 
   create_table "wsjrdp_notes", id: :serial, force: :cascade do |t|
@@ -2399,7 +2488,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.text "aliases", default: [], null: false, comment: "Hitobito-specific alternative names", array: true
     t.text "description", default: "", null: false
     t.text "comment", default: "", null: false
-    t.string "visibility", default: "auto", null: false
     t.string "account_kind", default: "CREDITOR", null: false, comment: "CREDITOR (Kreditor/Lieferant) or DEBITOR (Debitor/Kunde). "
     t.bigint "represented_person_id", comment: "Optional n:1 (<-> people): set when this Debitor/Kreditor represents a real person with a Hitobito account. Hitobito-specific; no import writes it."
     t.string "iban"
@@ -2412,41 +2500,16 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "datev_short_name", comment: "DATEV Kurzbezeichnung (max. 15 chars)"
     t.string "datev_nummer_fremdsystem", comment: "DATEV Nummer Fremdsystem (max. 15 chars) the first 15 characters of the Moss supplier UUID"
     t.jsonb "other_datev_columns", default: {}, null: false, comment: "Other DATEV-specific columns (for a future DATEV Personenkonten-Stammdaten export)"
-    t.uuid "moss_uuid", comment: "Moss supplier UUID (API field `id`); only obtainable via the Moss API"
-    t.string "moss_status", comment: "Moss Status: active, deactivated or deleted; NULL = unknown to Moss (counts as deactivated)"
-    t.string "moss_type", comment: "Moss Type"
-    t.string "moss_account_holder_name"
-    t.string "moss_default_currency"
-    t.string "moss_vat_id"
-    t.string "moss_default_payment_method", comment: "Moss payment method, e.g., SEPA"
-    t.string "moss_default_ledger_account_number"
-    t.string "moss_default_cost_center_number"
-    t.string "moss_default_sphere_number"
-    t.string "moss_default_team_name"
-    t.jsonb "other_moss_columns", default: {}, null: false, comment: "Other Moss-specific columns from the Moss supplier export (VAT Code/Rate/Name, payment terms, ...)"
+    t.uuid "moss_uuid", comment: "UUID of the Moss record that owns the number"
     t.jsonb "additional_info", default: {}, null: false, comment: "Reserved for future, yet-unknown data (JSONB); empty by default."
     t.boolean "is_unit_budget", default: true, null: false, comment: "Flag to indicate if a booking on this account belongs to the budget of a unit"
-    t.uuid "default_moss_team_uuid", comment: "Moss team a new expense of the supplier goes to (Moss supplier API field `defaultTeamId`)"
-    t.uuid "default_moss_expense_account_uuid", comment: "Supplier's default expense account (Moss supplier API field `defaultExpenseAccountId`)"
-    t.uuid "default_moss_cost_center_uuid", comment: "Supplier's default cost center (Moss supplier API field `defaultCostCenterId`)"
-    t.uuid "default_moss_cost_carrier_uuid", comment: "Supplier's default cost carrier, a sphere (Moss supplier API field `defaultCostCarrierId`)"
-    t.datetime "moss_created_at", comment: "Moss supplier field `createTime`"
-    t.datetime "moss_updated_at", comment: "Moss supplier field `updateTime`"
-    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Moss organisation (API field `organisationId`)"
-    t.uuid "default_moss_payment_term_uuid", comment: "Moss supplier API field `paymentTermId`"
-    t.uuid "default_moss_vat_rate_uuid", comment: "Moss supplier API field `defaultVatRateId`"
     t.jsonb "represented_person_link_meta", default: {}, null: false
-    t.index ["default_moss_cost_carrier_uuid"], name: "index_personal_accounts_on_default_moss_cost_carrier_uuid", where: "(default_moss_cost_carrier_uuid IS NOT NULL)"
-    t.index ["default_moss_cost_center_uuid"], name: "index_personal_accounts_on_default_moss_cost_center_uuid", where: "(default_moss_cost_center_uuid IS NOT NULL)"
-    t.index ["default_moss_expense_account_uuid"], name: "index_personal_accounts_on_default_moss_expense_account_uuid", where: "(default_moss_expense_account_uuid IS NOT NULL)"
-    t.index ["default_moss_payment_term_uuid"], name: "index_personal_accounts_on_default_moss_payment_term_uuid", where: "(default_moss_payment_term_uuid IS NOT NULL)"
-    t.index ["default_moss_team_uuid"], name: "index_personal_accounts_on_default_moss_team_uuid", where: "(default_moss_team_uuid IS NOT NULL)"
-    t.index ["default_moss_vat_rate_uuid"], name: "index_personal_accounts_on_default_moss_vat_rate_uuid", where: "(default_moss_vat_rate_uuid IS NOT NULL)"
+    t.string "status", default: "active", null: false, comment: "Where the number shows; set by the Moss sync or by hand"
+    t.datetime "datev_seen_at", comment: "Creation time of the last DATEV file that contained the number"
     t.index ["moss_uuid"], name: "index_wsjrdp_personal_accounts_on_moss_uuid", unique: true, where: "(moss_uuid IS NOT NULL)"
     t.index ["number"], name: "index_wsjrdp_personal_accounts_on_number", unique: true
     t.index ["represented_person_id"], name: "index_wsjrdp_personal_accounts_on_represented_person_id"
-    t.check_constraint "account_kind::text = 'CREDITOR'::text AND number::text ~ '^[7-9]'::text OR account_kind::text = 'DEBITOR'::text AND number::text ~ '^[1-6]'::text", name: "chk_personal_account_kind_matches_number"
-    t.check_constraint "number::text ~ '^[1-9]\\d{5}$'::text", name: "chk_personal_account_number_six_digits"
+    t.check_constraint "number::text ~ '^[A-Za-z0-9]+$'::text OR ascii(number::text) >= 33 AND ascii(number::text) <= 126 AND number::text !~ '^[A-Za-z0-9]'::text", name: "chk_personal_account_number_format"
   end
 
   create_table "wsjrdp_spheres", comment: "tax spheres / cost carriers (synced with both DATEV and Moss)", force: :cascade do |t|
@@ -2455,9 +2518,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "number", null: false, comment: "Moss: cost carrier, DATEV: KOST1 (SKR42), implicit (SKR03)"
     t.string "name"
     t.string "short_name"
-    t.string "moss_status", comment: "Moss Status: active, deactivated or deleted; NULL = unknown to Moss (counts as deactivated)"
-    t.string "manager_name", comment: "sphere manager"
-    t.bigint "manager_person_id", comment: "Optional n:1 (<-> people)"
     t.decimal "budget_2025", precision: 20, scale: 3, comment: "Budget 2025; NULL = not set"
     t.decimal "budget_2026", precision: 20, scale: 3, comment: "Budget 2026; NULL = not set"
     t.decimal "budget_2027", precision: 20, scale: 3, comment: "Budget 2027; NULL = not set"
@@ -2468,14 +2528,12 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.text "description", default: "", null: false
     t.text "comment", default: "", null: false
     t.virtual "effective_total_budget", type: :decimal, precision: 20, scale: 3, comment: "Displayed total: yearly sum or explicit_total_budget, whichever is larger in absolute value; generated, not writable", as: "\nCASE\n    WHEN (COALESCE(budget_2025, budget_2026, budget_2027, budget_2028) IS NULL) THEN explicit_total_budget\n    WHEN ((explicit_total_budget IS NULL) OR (abs((((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))) > abs(explicit_total_budget))) THEN (((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))\n    ELSE explicit_total_budget\nEND", stored: true
-    t.string "visibility", default: "auto", null: false
-    t.uuid "moss_uuid", comment: "Moss cost carrier UUID (Moss dimension item, field `id`)"
-    t.datetime "moss_created_at", comment: "Moss dimension item field `createTime`"
-    t.datetime "moss_updated_at", comment: "Moss dimension item field `updateTime`"
-    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "Moss organisation (API field `organisationId`)"
-    t.index ["manager_person_id"], name: "index_wsjrdp_spheres_on_manager_person_id"
+    t.uuid "moss_uuid", comment: "UUID of the Moss record that owns the number"
+    t.string "status", default: "active", null: false, comment: "Where the number shows; set by the Moss sync or by hand"
+    t.datetime "datev_seen_at", comment: "Creation time of the last DATEV file that contained the number"
     t.index ["moss_uuid"], name: "index_wsjrdp_spheres_on_moss_uuid", unique: true, where: "(moss_uuid IS NOT NULL)"
     t.index ["number"], name: "index_wsjrdp_spheres_on_number", unique: true
+    t.check_constraint "number::text ~ '^[A-Za-z0-9]+$'::text OR ascii(number::text) >= 33 AND ascii(number::text) <= 126 AND number::text !~ '^[A-Za-z0-9]'::text", name: "chk_sphere_number_format"
   end
 
   create_table "wsjrdp_sub_cost_centers", comment: "Hitobito-owned sub cost centers below a wsjrdp_cost_centers entry, linked by its number", force: :cascade do |t|
@@ -2487,7 +2545,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.string "short_name"
     t.text "aliases", default: [], null: false, comment: "Hitobito-specific alternative names", array: true
     t.boolean "delete_without_finance_permission", default: true, null: false
-    t.string "visibility", default: "auto", null: false
     t.decimal "budget_2025", precision: 20, scale: 3, comment: "Budget 2025; NULL = not set"
     t.decimal "budget_2026", precision: 20, scale: 3, comment: "Budget 2026; NULL = not set"
     t.decimal "budget_2027", precision: 20, scale: 3, comment: "Budget 2027; NULL = not set"
@@ -2499,6 +2556,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
     t.text "comment", default: "", null: false
     t.text "user_comment", default: "", null: false, comment: "Comment visible for users"
     t.virtual "effective_total_budget", type: :decimal, precision: 20, scale: 3, comment: "Displayed total: yearly sum or explicit_total_budget, whichever is larger in absolute value; generated, not writable", as: "\nCASE\n    WHEN (COALESCE(budget_2025, budget_2026, budget_2027, budget_2028) IS NULL) THEN explicit_total_budget\n    WHEN ((explicit_total_budget IS NULL) OR (abs((((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))) > abs(explicit_total_budget))) THEN (((COALESCE(budget_2025, (0)::numeric) + COALESCE(budget_2026, (0)::numeric)) + COALESCE(budget_2027, (0)::numeric)) + COALESCE(budget_2028, (0)::numeric))\n    ELSE explicit_total_budget\nEND", stored: true
+    t.string "status", default: "active", null: false, comment: "Where the number shows; set by the Moss sync or by hand"
     t.index ["cost_center_number", "number"], name: "index_wsjrdp_sub_cost_centers_on_cost_center_and_number", unique: true
   end
 
@@ -2572,6 +2630,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
   add_foreign_key "moss_bookings", "datev_bookings", column: "expense_datev_booking_id", on_delete: :nullify
   add_foreign_key "moss_bookings", "moss_expenses", on_delete: :cascade
   add_foreign_key "moss_bookings", "moss_transactions", on_delete: :cascade
+  add_foreign_key "moss_dimension_items", "people", column: "manager_person_id", on_delete: :nullify
   add_foreign_key "moss_expenses", "moss_transactions", on_delete: :cascade
   add_foreign_key "moss_transactions", "datev_bookings", column: "clearing_datev_booking_id", on_delete: :nullify
   add_foreign_key "moss_transactions", "wsjrdp_camt_transactions", column: "camt_transaction_id", on_delete: :nullify
@@ -2597,7 +2656,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
   add_foreign_key "wsjrdp_camt_transactions", "wsjrdp_direct_debit_pre_notifications", column: "direct_debit_pre_notification_id", on_delete: :nullify
   add_foreign_key "wsjrdp_camt_transactions", "wsjrdp_internal_transfers", column: "internal_transfer_id", on_delete: :nullify
   add_foreign_key "wsjrdp_camt_transactions", "wsjrdp_payment_initiations", column: "payment_initiation_id", on_delete: :nullify
-  add_foreign_key "wsjrdp_cost_centers", "people", column: "manager_person_id"
   add_foreign_key "wsjrdp_deregistration_events", "wsjrdp_deregistrations", column: "deregistration_id", on_delete: :cascade
   add_foreign_key "wsjrdp_deregistrations", "wsjrdp_deregistrations", column: "replaces_id", on_delete: :nullify
   add_foreign_key "wsjrdp_deregistrations", "wsjrdp_documents", column: "sent_form_document_id", on_delete: :nullify
@@ -2614,7 +2672,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_20_000100) do
   add_foreign_key "wsjrdp_payment_notices", "wsjrdp_payment_notices", column: "replaces_id", on_delete: :nullify
   add_foreign_key "wsjrdp_payment_notices", "wsjrdp_payment_references", column: "payment_reference_id", on_delete: :restrict
   add_foreign_key "wsjrdp_personal_accounts", "people", column: "represented_person_id"
-  add_foreign_key "wsjrdp_spheres", "people", column: "manager_person_id"
   add_foreign_key "wsjrdp_sync_run_parts", "wsjrdp_sync_runs", column: "run_id", on_delete: :cascade
   add_foreign_key "wsjrdp_sync_runs", "people", column: "confirmed_by_id", on_delete: :nullify
   add_foreign_key "wsjrdp_sync_runs", "people", column: "started_by_id", on_delete: :nullify

@@ -71,10 +71,10 @@ class Fin::OverviewFigures
   end
 
   def cost_centers_count
-    @cost_centers_count ||= WsjrdpCostCenter.count
+    @cost_centers_count ||= WsjrdpCostCenter.active.count
   end
 
   def personal_accounts_count
-    @personal_accounts_count ||= WsjrdpPersonalAccount.count
+    @personal_accounts_count ||= WsjrdpPersonalAccount.active.count
   end
 end

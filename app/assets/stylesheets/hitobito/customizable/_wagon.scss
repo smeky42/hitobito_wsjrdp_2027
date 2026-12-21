@@ -297,3 +297,75 @@ body {
 .text-planned {
   color: #997404;
 }
+
+// The state of a sync run or part: icon and tooltip text, dark enough for a
+// light background.
+.sync-tone-primary { color: $primary; }
+.sync-tone-success { color: $success; }
+.sync-tone-danger { color: $danger; }
+.sync-tone-warning { color: #997404; }
+.sync-tone-info { color: #087990; }
+.sync-tone-secondary, .sync-tone-light { color: $secondary; }
+.sync-tone-dark { color: $dark; }
+.sync-tone-changed { color: #6f42c1; }
+
+// A notice's records take the colour of their notice.
+.table.sync-notice-table,
+.table-responsive .table.sync-notice-table {
+  --bs-table-bg: transparent;
+  --bs-table-border-color: rgba(0, 0, 0, 0.2);
+  background-color: transparent;
+  > thead > tr > th {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.4);
+  }
+}
+
+// A column of a notice that shows the present, not the run.
+.sync-notice-table .sync-now {
+  border-left: 2px dashed rgba(0, 0, 0, 0.45);
+}
+.sync-now-badge {
+  color: $body-color;
+  background-color: $white;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  font-weight: 600;
+}
+
+.sync-notice-table .btn-link {
+  font-size: inherit;
+}
+.form-check.form-switch.sync-switch-box {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.form-switch .form-check-input.sync-switch {
+  flex: none;
+  float: none;
+  width: 2em;
+  margin: 0;
+  pointer-events: none;
+}
+
+// Counts of a sync run or part: one per line where the cell is narrow.
+.sync-counts {
+  container-type: inline-size;
+}
+@container (width < 13rem) {
+  .sync-counts > span:not(.sync-count-sep) { display: block; }
+  .sync-count-sep { display: none; }
+}
+
+// A tooltip on a light background, its border like a dropdown's.
+.tooltip.wsjrdp-tip-light {
+  --bs-tooltip-bg: #{$white};
+  --bs-tooltip-color: #{$body-color};
+  .tooltip-inner { border: 1px solid $border-color; box-shadow: $box-shadow-sm; }
+}
+
+// The Moss status DELETED: orange, as Moss shows deleted records.
+.moss-status-deleted {
+  color: $orange-dark;
+}
