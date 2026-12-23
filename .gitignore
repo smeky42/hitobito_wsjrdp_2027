@@ -20,6 +20,9 @@ zeus.json
 
 # ignore Gemfile.lock for wagons
 Gemfile.lock
+# copies made by the dev containers
+Gemfile.local
+Gemfile.local.lock
 
 # uploaded pdf files
 /private/ 
@@ -49,6 +52,7 @@ brakeman-output.tabs
 rubocop-results.xml
 coverage
 
+.DS_Store
 .tool-versions
 .pry_history
 .envrc

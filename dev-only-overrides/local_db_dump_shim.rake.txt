@@ -1,0 +1,1 @@
+Makes "rails app:db:migrate:down" work in the wagon. Without it, the task stops with an error.

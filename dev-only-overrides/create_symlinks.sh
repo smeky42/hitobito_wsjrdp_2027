@@ -1,17 +1,17 @@
 #!/bin/sh
-# Hook the local dev overrides in this directory into the places where Rails
-# picks them up, by creating relative symlinks at the original paths.
-# Idempotent: correct links are left alone, stale links are fixed, and a real
-# file at a target path is an error (move it into this directory first).
-# See the "Local dev overrides" section in ../README.md.
+# Activate all local dev overrides of this directory: create the symlinks from
+# which Rails loads them.
+#
+# You can run it again. It repairs a wrong symlink. It stops if a real file is
+# at the place of a symlink.
 set -eu
 
 cd "$(dirname "$0")/.." # wagon root
 
 make_link() {
   source_rel="$1" # relative to the wagon root: dev-only-overrides/<file>
-  target_rel="$2" # where Rails expects the file (two directories deep)
-  # Relative link body so the link also works inside the Docker bind mount:
+  target_rel="$2" # where Rails loads the file from, two directories deep
+  # A relative link also works in the container
   link_body="../../$source_rel"
 
   if [ ! -e "$source_rel" ]; then
@@ -35,8 +35,7 @@ make_link() {
 }
 
 make_link dev-only-overrides/local_dev_only_login_bypass.rb config/initializers/local_dev_only_login_bypass.rb
-# The polling file watcher is only needed where inotify events do not cross
-# the Docker bind mount, i.e. on macOS.
+# Only Docker on macOS does not report changed files to the container
 if [ "$(uname -s)" = "Darwin" ]; then
   make_link dev-only-overrides/local_dev_only_file_watcher_macos.rb config/initializers/local_dev_only_file_watcher_macos.rb
 else
