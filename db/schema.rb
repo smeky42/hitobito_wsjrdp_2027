@@ -108,26 +108,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
-  create_table "additional_addresses", force: :cascade do |t|
-    t.string "contactable_type"
-    t.bigint "contactable_id"
-    t.string "name", null: false
-    t.string "label", null: false
-    t.string "street", null: false
-    t.string "housenumber", limit: 20
-    t.string "zip_code", null: false
-    t.string "town", null: false
-    t.string "country", null: false
-    t.string "address_care_of"
-    t.string "postbox"
-    t.boolean "invoices", default: false, null: false
-    t.boolean "uses_contactable_name", default: true, null: false
-    t.boolean "public", default: false, null: false
-    t.index ["contactable_id", "contactable_type", "label"], name: "idx_on_contactable_id_contactable_type_label_53043e4f10", unique: true
-    t.index ["contactable_id", "contactable_type"], name: "index_additional_addresses_on_contactable_where_invoices_true", unique: true, where: "(invoices = true)"
-    t.index ["contactable_type", "contactable_id"], name: "index_additional_addresses_on_contactable"
-  end
-
   create_table "additional_emails", id: :serial, force: :cascade do |t|
     t.string "contactable_type", null: false
     t.integer "contactable_id", null: false
@@ -135,7 +115,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.string "label"
     t.boolean "public", default: true, null: false
     t.boolean "mailings", default: true, null: false
-    t.boolean "invoices", default: false
     t.string "kind"
     t.boolean "sepa_mailings", default: false, null: false
     t.boolean "hidden", default: false, null: false
@@ -149,7 +128,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.virtual "search_column", type: :tsvector, as: "to_tsvector('simple'::regconfig, COALESCE((email)::text, ''::text))", stored: true
     t.index ["contactable_id", "contactable_type", "kind"], name: "index_additional_emails_on_on_contactable_and_kind", unique: true, where: "(kind IS NULL)"
     t.index ["contactable_id", "contactable_type"], name: "index_additional_emails_on_contactable_id_and_contactable_type"
-    t.index ["contactable_id", "contactable_type"], name: "index_additional_emails_on_contactable_where_invoices_true", unique: true, where: "(invoices = true)"
     t.index ["search_column"], name: "additional_emails_search_column_gin_idx", using: :gin
   end
 
@@ -254,9 +232,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.string "key", null: false
     t.string "placeholders_required"
     t.string "placeholders_optional"
-    t.string "context_type"
-    t.bigint "context_id"
-    t.index ["context_type", "context_id"], name: "index_custom_contents_on_context"
   end
 
   create_table "datev_booking_batches", comment: "DATEV Buchungsstapel (Primanota): one row per batch = one DTVF export file", force: :cascade do |t|
@@ -572,7 +547,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.decimal "training_days", precision: 5, scale: 2
     t.integer "minimum_participants"
     t.boolean "automatic_assignment", default: false, null: false
-    t.string "visible_contact_attributes", default: "[\"name\", \"address\", \"phone_number\", \"email\", \"social_account\"]"
     t.virtual "search_column", type: :tsvector, as: "to_tsvector('simple'::regconfig, COALESCE((number)::text, ''::text))", stored: true
     t.index ["kind_id"], name: "index_events_on_kind_id"
     t.index ["search_column"], name: "events_search_column_gin_idx", using: :gin
