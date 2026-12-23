@@ -1,0 +1,1 @@
+Shortens the wait for the impersonation button in the admin tab from 3 seconds to 1 second.

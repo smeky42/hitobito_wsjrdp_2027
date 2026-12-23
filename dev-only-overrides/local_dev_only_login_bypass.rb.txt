@@ -1,0 +1,1 @@
+Skips the login. You act as person 1, or as the person in config/dev_only_settings.local.yml.

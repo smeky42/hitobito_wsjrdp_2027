@@ -1,0 +1,1 @@
+Rails polls for changed files. Without it, a change can stay invisible until you restart the app.
