@@ -134,6 +134,9 @@ How-to guides — authoritative, follow them:
   for typed instants, `Wsjrdp::InstantInput`: ISO 8601 only, UTC unless a
   zone is given, a bare date is 00:00 UTC. Use it for every instant read
   from a form, a variable or a file.
+- [`doc/wsjrdp/liquid_templates.md`](doc/wsjrdp/liquid_templates.md) — texts
+  from Liquid templates, for example for mails (`Wsjrdp::LiquidTemplate`:
+  Jinja-like, strict, our German filters).
 - [`doc/wsjrdp/credentials.md`](doc/wsjrdp/credentials.md) — the credential
   store under `Wsjrdp::Credentials`: the stage keys
   (`HITOBITO_CREDENTIAL_KEYS`, no committed key outside `test`, and never

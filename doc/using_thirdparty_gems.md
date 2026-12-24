@@ -45,6 +45,7 @@ Put the `require` where it belongs:
 | `iban-tools` | IBAN validation | `require "iban-tools"` | `IBANTools::IBAN.valid?` |
 | `geocoder` | Address → lat/long geocoding | `require "geocoder"` | `Geocoder.search`, `Geocoder::Model::Base` |
 | `chartkick` (+ `chart-js-rails`) | Charts in views | `require "chartkick"` | `Chartkick::Helper`, JS `new Chartkick.*Chart` |
+| `liquid` | Text templates people edit | `require "liquid"` | `Wsjrdp::LiquidTemplate` ([Liquid templates](wsjrdp/liquid_templates.md)) |
 
 
 ### rison
