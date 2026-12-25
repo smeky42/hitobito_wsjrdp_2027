@@ -40,6 +40,7 @@ describe "finance abilities" do
       MossTransaction,
       MossExpense,
       MossBooking,
+      MossDimension,
       DatevBooking,
       DatevBookingBatch,
       WsjrdpLedgerAccount,

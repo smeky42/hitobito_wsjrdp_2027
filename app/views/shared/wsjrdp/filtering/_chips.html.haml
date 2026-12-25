@@ -139,7 +139,7 @@
       border-radius: 4px; padding: .1rem .45rem;
       background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529);
       font: inherit; font-size: .78rem; line-height: 1.4;
-      cursor: pointer; white-space: nowrap; }
+      cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: start; }
     /* The builder's `.flt-chip[title] { cursor: help }` ties with the rule
        above (two class-level parts each) and would win by source order -- these
        chips DO carry a title ("Filter öffnen"), so the pointer is restated with

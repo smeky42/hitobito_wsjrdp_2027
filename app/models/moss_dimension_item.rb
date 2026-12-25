@@ -13,6 +13,10 @@
 class MossDimensionItem < ActiveRecord::Base
   include MossSyncedRecord
 
+  STATUS_ACTIVE = "ACTIVE"
+  STATUS_DEACTIVATED = "DEACTIVATED"
+  STATUS_DELETED = "DELETED"
+
   validates :moss_dimension_item_uuid, presence: true, uniqueness: true
   validates :moss_dimension_uuid, presence: true
 
@@ -31,6 +35,7 @@ class MossDimensionItem < ActiveRecord::Base
 
   scope :cost_centers, -> { where(moss_dimension_uuid: MossDimension::COST_CENTER_UUID) }
   scope :cost_carriers, -> { where(moss_dimension_uuid: MossDimension::COST_CARRIER_UUID) }
+  scope :other_dimensions, -> { where.not(moss_dimension_uuid: MossDimension::FIXED_UUIDS) }
 
   def to_s = [code, name].compact_blank.join(" ").presence || moss_dimension_item_uuid
 end

@@ -9,8 +9,8 @@
 
 require "spec_helper"
 
-# The Moss tabs Benutzer, Teams and Abteilungen (Fin::MossOrganisationController
-# and its three subclasses): what the lists filter and count, what a save
+# The Moss tabs Benutzer, Teams, Abteilungen and Dimensionen
+# (Fin::MossOrganisationController and its subclasses): what the lists filter and count, what a save
 # changes and where it leads, and who may read or edit. How a page looks is
 # not checked here. All names and ids are invented.
 describe "Moss organisation pages" do
@@ -164,10 +164,6 @@ describe "Moss organisation pages" do
       it "answers a save from a row by reloading the list with the row open" do
         expect(turbo_update("bkframe-mu-#{user.id}"))
           .to eq(moss_users_path(Fin::MossUsersController::POLICY.param_name(:open) => user.id))
-      end
-
-      it "answers a save from the page's frame by reloading the page" do
-        expect(turbo_update("bkframe-mupage-#{user.id}")).to eq(moss_user_path(user))
       end
 
       it "takes no return_url with another scheme" do
@@ -356,6 +352,163 @@ describe "Moss organisation pages" do
 
       expect(department.reload.comment).to eq("Notiz")
       expect(department.name).to eq("Abteilung Logistik")
+    end
+  end
+
+  describe Fin::MossDimensionsController, type: :controller do
+    render_views
+
+    def create_dimension(name, uuid: SecureRandom.uuid, status: "ACTIVE", **attrs)
+      MossDimension.create!(moss_dimension_uuid: uuid, name: name, moss_status: status, **attrs)
+    end
+
+    def create_item(dimension, code, name, status: "ACTIVE", **attrs)
+      MossDimensionItem.create!(moss_dimension_item_uuid: SecureRandom.uuid, code: code, name: name,
+        moss_dimension_uuid: dimension.moss_dimension_uuid, moss_status: status, **attrs)
+    end
+
+    def items = controller.dimension_items.page.to_a
+
+    let!(:events) { create_dimension("Veranstaltung") }
+    let!(:tour) { create_item(events, "TOUR", "Radtour") }
+    let!(:camp) { create_item(events, "LAGER", "Zeltlager") }
+    let!(:cancelled) { create_item(events, "ALT", "Abgesagt", status: "DEACTIVATED") }
+
+    context "with the write tier" do
+      before { sign_in(accountant) }
+
+      it "lists the dimensions with their current items, without the deleted ones" do
+        create_dimension("Alt", status: "DELETED")
+        create_item(events, "OHNE", "Ohne Status", status: nil)
+        get :index
+
+        expect(listed.map { |row| [row.name, row.item_count] }).to eq([["Veranstaltung", 3]])
+      end
+
+      it "shows deleted dimensions on request" do
+        deleted = create_dimension("Alt", status: "DELETED")
+        get :index, params: {u: "status.deleted"}
+
+        expect(listed).to eq([deleted])
+      end
+
+      it "shows a dimension's current items by code" do
+        create_item(create_dimension("Projekt"), "P1", "Anderes")
+        get :show, params: {id: events.id}
+
+        expect(items).to eq([camp, tour])
+        expect(response.body).to include("Zeltlager").and include("Radtour")
+      end
+
+      it "counts and shows the items of a deleted dimension, which Moss no longer returns" do
+        deleted = create_dimension("Alt", status: "DELETED")
+        item = create_item(deleted, "WEG", "Entfernt", moss_removed_at: Time.current)
+        get :index, params: {u: "status.deleted"}
+        expect(listed.map(&:item_count)).to eq([1])
+
+        get :show, params: {id: deleted.id}
+        expect(items).to eq([item])
+        expect(response.body).to include("entfernt")
+      end
+
+      it "shows deactivated items on request" do
+        get :show, params: {id: events.id, iu: "status.deactivated"}
+        expect(items).to eq([cancelled])
+      end
+
+      it "hands the posted item filter on to the dimension's page (PRG)" do
+        post :apply_items, params: {id: events.id, filter_json: [[["code", "contains", "TO"]]].to_json}
+
+        expect(response).to have_http_status(:see_other)
+        expect(response.location).to start_with(moss_dimension_url(events))
+        expect(response.location).to include("if=")
+      end
+
+      it "links the cost centers to their own page instead of listing them" do
+        cost_centers = create_dimension("Cost Center", uuid: MossDimension::COST_CENTER_UUID, number_model: "WsjrdpCostCenter")
+        create_item(cost_centers, "3100", "Küchenzelt")
+        get :show, params: {id: cost_centers.id}
+
+        expect(response.body).to include(cost_centers_path)
+        expect(response.body).not_to include("Küchenzelt")
+      end
+
+      it "lists the spheres, which have no page of their own" do
+        spheres = create_dimension("Cost Carrier", uuid: MossDimension::COST_CARRIER_UUID, number_model: "WsjrdpSphere")
+        create_item(spheres, "1", "Ideeller Bereich")
+        get :show, params: {id: spheres.id}
+
+        expect(response.body).to include("Ideeller Bereich").and include("1 Eintrag")
+      end
+
+      it "leaves out the date 1970-01-01 of the dimensions Moss fixes" do
+        fixed = create_dimension("Cost Carrier", uuid: MossDimension::COST_CARRIER_UUID, moss_created_at: Time.zone.at(0))
+        get :show, params: {id: fixed.id}
+
+        expect(response.body).not_to include("01.01.1970")
+      end
+
+      it "saves the name in Hitobito and the comment only" do
+        patch :update, params: {id: events.id, moss_dimension: {name_override: " Treffen ", comment: "Notiz", name: "Anders",
+                                                                number_model: "WsjrdpSphere"}}
+
+        expect(events.reload).to have_attributes(name_override: "Treffen", effective_name: "Treffen", comment: "Notiz",
+          name: "Veranstaltung", number_model: nil)
+      end
+
+      it "shows and sorts a dimension by its name in Hitobito" do
+        create_dimension("Projekt")
+        events.update!(name_override: "Treffen")
+        get :index
+        expect(listed.map(&:to_s)).to eq(%w[Projekt Treffen])
+
+        get :show, params: {id: events.id}
+        expect(response.body).to include("Treffen").and include("Veranstaltung")
+      end
+
+      def frame_of_edit_link(frame = nil)
+        request.headers["Turbo-Frame"] = frame if frame
+        get :show, params: {id: events.id}
+        Nokogiri::HTML(response.body).at_css("a[href='#{edit_moss_dimension_path(events)}']")["data-turbo-frame"]
+      end
+
+      it "leads from the record's page to the edit page" do
+        expect(frame_of_edit_link).to eq("_top")
+      end
+
+      it "leads from the reloaded frame of the record's page to the edit page" do
+        expect(frame_of_edit_link("bkframe-mdimpage-#{events.id}")).to eq("_top")
+      end
+
+      it "opens the form in place in a list row" do
+        expect(frame_of_edit_link("bkframe-mdim-#{events.id}")).to eq("bkframe-mdim-#{events.id}")
+      end
+
+      it "offers both names on the edit page" do
+        get :edit, params: {id: events.id}
+        expect(response.body).to include("Veranstaltung").and include("moss_dimension[name_override]")
+      end
+    end
+
+    context "with the read tier" do
+      before { sign_in(reader) }
+
+      it "reads the list and the page" do
+        get :index
+        expect(listed).to eq([events])
+        get :show, params: {id: events.id}
+        expect(response).to be_successful
+      end
+
+      it "may not save" do
+        expect { patch :update, params: {id: events.id, moss_dimension: {comment: "x"}} }
+          .to raise_error(CanCan::AccessDenied)
+      end
+    end
+
+    it "is closed to a person without finance rights" do
+      sign_in(people(:yp_a_1))
+      expect { get :index }.to raise_error(CanCan::AccessDenied)
     end
   end
 end

@@ -8,4 +8,4 @@
 -#  #show's answer to a frame request: the detail in the frame that asked.
 = wsjrdp_detail_frame(page_frame_prefix, entry.id) do
   = render "detail", record: entry, ctx: detail_format_context,
-    edit_url: (edit_entry_path if can?(:update, entry)), edit_turbo_frame: turbo_frame_request_id
+    edit_url: (edit_entry_path if can?(:update, entry)), edit_turbo_frame: (turbo_frame_request_id unless detail_frame_on_page?)

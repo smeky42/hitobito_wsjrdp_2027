@@ -29,6 +29,7 @@ chosen at once; `source` says what a part reads (`moss_api`, `moss_csv`):
 | `moss_api.master_data.dimensions` | `/v1/dimensions` | `moss_dimensions` |
 | `moss_api.master_data.cost_centers` | items of dimension `…0001` | `moss_dimension_items`, links `wsjrdp_cost_centers` |
 | `moss_api.master_data.spheres` | items of dimension `…0002` | `moss_dimension_items`, links `wsjrdp_spheres` |
+| `moss_api.master_data.dimension_items` | items of every other active dimension | `moss_dimension_items` |
 | `moss_api.master_data.ledger_accounts` | `/v1/expense-accounts` | `moss_expense_accounts`, links `wsjrdp_ledger_accounts` |
 | `moss_api.master_data.payment_terms` | `/v1/payment-terms` | `moss_payment_terms` |
 | `moss_api.master_data.tax_rates` | `/v1/tax-rates` | `moss_tax_rates` |
@@ -92,7 +93,8 @@ never changes the plan of a later one.
   the other order. A list still short is a
   warning, and then nothing is marked removed and no row is made for a
   department Moss does not list.
-- Teams, users and the four master-data lists are read as the whole list,
+- Teams, users, the four master-data lists and the items of the other
+  dimensions are read as the whole list,
   and each other status as its own list: archived teams; invited,
   deactivated, hidden and staged users; deactivated and deleted master
   records. This covers a status that Moss leaves out of the whole list.
@@ -148,7 +150,11 @@ UUIDs (`default_*_uuid`); pages find the number through the referenced
 record. Account holder, type, a cost center's manager and an expense
 account's category come from the CSV exports only.
 
-After the Moss rows, the part links the numbers of its number table (see
+The items of all other dimensions come in one part (`DimensionItems`),
+which reads the dimensions first. They own no numbers. The items of a
+dimension that is not ACTIVE are not read, so they are marked removed.
+
+After the Moss rows, a master part links the numbers of its number table (see
 Owner of a number), in the same transaction. A link change is keyed
 `number:<number>` and targets the number model. It writes only
 `moss_uuid`, `status`, `name` and, on a new personal account,

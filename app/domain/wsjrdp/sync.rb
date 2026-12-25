@@ -15,8 +15,8 @@ module Wsjrdp::Sync
   # from their keys; a part's key never changes, the history relies on it.
   def self.parts
     [MossApi::Departments, MossApi::Teams, MossApi::Users, MossApi::Dimensions, MossApi::CostCenters,
-      MossApi::Spheres, MossApi::LedgerAccounts, MossApi::PaymentTerms, MossApi::TaxRates, MossApi::Suppliers,
-      MossApi::BankAccounts, MossCsv::Users, MossCsv::MasterRecords::CostCenters,
+      MossApi::Spheres, MossApi::DimensionItems, MossApi::LedgerAccounts, MossApi::PaymentTerms, MossApi::TaxRates,
+      MossApi::Suppliers, MossApi::BankAccounts, MossCsv::Users, MossCsv::MasterRecords::CostCenters,
       MossCsv::MasterRecords::CostCarriers, MossCsv::MasterRecords::ExpenseAccounts, MossCsv::Suppliers]
   end
 

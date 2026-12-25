@@ -44,17 +44,7 @@ module Wsjrdp::Sync::MossApi
       model.where(uuid_column => keys).index_by { |record| record[uuid_column].to_s.downcase }
     end
 
-    # The total is Moss's total of the whole list, or the records found if
-    # more, plus what each status list still misses, so a gap in any list
-    # shows as incomplete. Without a total of the whole list there is none.
-    def fetch(client)
-      lists = [{}, *extra_statuses.map { |status| {status: status} }].map { |filter| fetch_list(client, filter) }
-      whole, *extra = lists
-      records = unique(lists.flat_map { |list| list[:records] })
-      total = ([whole[:total], records.size].max + extra.sum { |list| list[:missing] } if whole[:total])
-      {data_name => records, "paging" => {"total_items" => total, "received" => records.size,
-                                          "passes" => lists.sum { |list| list[:passes] }}}
-    end
+    def fetch(client) = list_data(**read(client, path))
 
     def plan(data)
       records = records(data)
@@ -81,9 +71,24 @@ module Wsjrdp::Sync::MossApi
 
     def data_name = self.class.data_name
 
+    def list_data(records:, total:, passes:)
+      {data_name => records, "paging" => {"total_items" => total, "received" => records.size, "passes" => passes}}
+    end
+
+    # The total is Moss's total of the whole list, or the records found if
+    # more, plus what each status list still misses, so a gap in any list
+    # shows as incomplete. Without a total of the whole list there is none.
+    def read(client, path)
+      lists = [{}, *extra_statuses.map { |status| {status: status} }].map { |filter| fetch_list(client, path, filter) }
+      whole, *extra = lists
+      records = unique(lists.flat_map { |list| list[:records] })
+      total = ([whole[:total], records.size].max + extra.sum { |list| list[:missing] } if whole[:total])
+      {records: records, total: total, passes: lists.sum { |list| list[:passes] }}
+    end
+
     # One pass may repeat a record and skip another (offset paging); when
     # records are missing, a pass in the other order fills in.
-    def fetch_list(client, filter)
+    def fetch_list(client, path, filter)
       first, second = sort_orders
       first_pass = client.list(path, params: {sort: first, **filter}, page_size: page_size)
       records = unique(first_pass.to_a)

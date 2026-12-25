@@ -7,8 +7,8 @@
 #  file at the top-level directory or at
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
-# The base of the Moss tabs Benutzer, Teams and Abteilungen: a filterable
-# list, a record's page (also a row's detail) and an edit page for the few
+# The base of the Moss tabs Benutzer, Teams, Abteilungen and Dimensionen: a
+# filterable list, a record's page (also a row's detail) and an edit page for the few
 # fields Hitobito owns. A subclass sets the model, POLICY and COLUMNS.
 # Reading needs :show on the model, editing :update on the record.
 class Fin::MossOrganisationController < Fin::FinController
@@ -34,10 +34,10 @@ class Fin::MossOrganisationController < Fin::FinController
   end
 
   # A table of other Moss records on a record's detail, remembered per record.
-  def self.nested_policy(prefix, columns, schema, hidden: [])
+  def self.nested_policy(prefix, columns, schema, hidden: [], sort: "name")
     wsjrdp_expandable_table_policy prefix: prefix,
       columns: columns.codec,
-      sort: {hidden: [["name", "asc"]]},
+      sort: {hidden: [[sort, "asc"]]},
       cols: {default: columns.default_keys - hidden},
       per_page: {default: 25},
       filter: {schema: schema, **schema::QUICK_FILTER},
@@ -157,8 +157,6 @@ class Fin::MossOrganisationController < Fin::FinController
   def redirect_after_save
     if !turbo_frame_request?
       redirect_to entry_path, status: :see_other
-    elsif detail_frame_on_page?
-      redirect_top entry_path
     elsif turbo_frame_request_id == helpers.wsjrdp_detail_frame_id(row_id_prefix, entry.id)
       redirect_top list_path(self.class::POLICY.param_name(:open) => entry.id)
     else

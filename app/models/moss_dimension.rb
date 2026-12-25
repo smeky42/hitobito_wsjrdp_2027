@@ -14,6 +14,7 @@ class MossDimension < ActiveRecord::Base
   # Fixed by Moss for every organisation.
   COST_CENTER_UUID = "00000000-0000-0000-0000-000000000001"
   COST_CARRIER_UUID = "00000000-0000-0000-0000-000000000002"
+  FIXED_UUIDS = [COST_CENTER_UUID, COST_CARRIER_UUID].freeze
 
   STATUS_ACTIVE = "ACTIVE"
   STATUS_DELETED = "DELETED"
@@ -23,6 +24,8 @@ class MossDimension < ActiveRecord::Base
 
   validates :moss_dimension_uuid, presence: true, uniqueness: true
   validates :number_model, inclusion: {in: NUMBER_MODELS}, uniqueness: true, allow_nil: true
+
+  normalizes :name_override, with: ->(name) { name.strip.presence }
 
   alias_attribute :status, :moss_status
 
@@ -37,5 +40,5 @@ class MossDimension < ActiveRecord::Base
 
   def number_model_class = (number_model.constantize if NUMBER_MODELS.include?(number_model))
 
-  def to_s = name.presence || moss_dimension_uuid
+  def to_s = effective_name.presence || moss_dimension_uuid
 end

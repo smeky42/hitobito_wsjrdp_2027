@@ -1208,7 +1208,10 @@ de:
       # de.activerecord.attributes.moss_dimension (API /v1/dimensions)
       moss_dimension:
         moss_dimension_uuid: Moss-ID
-        name: Name
+        name: Name in Moss
+        name_override: Name in Hitobito
+        effective_name: Name
+        number_model: In Hitobito
         erp_name: ERP-Name
         erp_id: ERP-ID
         moss_status: Moss-Status
@@ -2566,6 +2569,7 @@ de:
       moss_users: "Benutzer"
       moss_teams: "Teams"
       moss_departments: "Abteilungen"
+      moss_dimensions: "Dimensionen"
     # Zahlungsverkehr (doc/fin/payments.md): Aufträge, Einzüge, Rückläufer.
     accounts:
       top_up_hint: "Diese Felder geben die Kontoverbindung für Einzahlungen auf ein Wallet oder ein Nicht-SEPA-Konto an."
@@ -2957,6 +2961,7 @@ de:
         PURCHASER: "Einkäufer"
         UNKNOWN_DEFAULT_OPEN_API: "unbekannte Rolle"
       comment_hint: "Nur der Kommentar wird in Hitobito gepflegt; alle anderen Felder kommen aus Moss."
+      moss_dimensions_hint: "Nur der Name in Hitobito und der Kommentar werden in Hitobito gepflegt; alle anderen Felder kommen aus Moss."
       moss_users_hint: "Nur Person und Kommentar werden in Hitobito gepflegt; alle anderen Felder kommen aus Moss."
     # The kinds of the all-transactions page that are not Moss kinds
     # (Fin::AccountKinds); a Moss top-up shows as a transfer there.
@@ -3028,6 +3033,8 @@ de:
               _label: "Kostenstellen"
             spheres:
               _label: "Sphären (Kostenträger)"
+            dimension_items:
+              _label: "Einträge weiterer Dimensionen"
             ledger_accounts:
               _label: "Sachkonten"
             payment_terms:

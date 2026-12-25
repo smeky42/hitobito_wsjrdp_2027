@@ -10,8 +10,8 @@
 module Sheet
   # "Moss" -- the third sub-item of the Finanzen main-nav section (between
   # Beiträge and Buchhaltung). Holds the Moss overview (default tab), the
-  # transactions list, the bookings list, then the users, teams and departments
-  # (Fin::MossOrganisationController). This is also the sheet of
+  # transactions list, the bookings list, then the users, teams, departments and
+  # dimensions (Fin::MossOrganisationController). This is also the sheet of
   # Fin::MossController (controller "fin/moss" -> Sheet::Fin::Moss), so
   # /fin/moss renders the tabs directly. See doc/navigation.md.
   #
@@ -30,6 +30,8 @@ module Sheet
     tab "fin.tabs.moss_users", :moss_users_path, if: ->(view, *) { view.can?(:show, MossUser) }
     tab "fin.tabs.moss_teams", :moss_teams_path, if: ->(view, *) { view.can?(:show, MossTeam) }
     tab "fin.tabs.moss_departments", :moss_departments_path, if: ->(view, *) { view.can?(:show, MossDepartment) }
+    # No personal data, so for every finance tier.
+    tab "fin.tabs.moss_dimensions", :moss_dimensions_path, if: ->(view, *) { view.can?(:show, MossDimension) }
 
     def left_nav?
       true

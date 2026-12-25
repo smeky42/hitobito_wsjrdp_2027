@@ -29,7 +29,7 @@ module Wsjrdp2027::FinanceAccess
   # The finance models that share the whole ladder, from the read tier up.
   def self.ladder_models
     [WsjrdpCamtTransaction, WsjrdpPaymentPlan, WsjrdpFinAccount, MossTransaction, MossExpense,
-      MossBooking, DatevBooking, DatevBookingBatch, WsjrdpLedgerAccount, WsjrdpCostCenter,
+      MossBooking, MossDimension, DatevBooking, DatevBookingBatch, WsjrdpLedgerAccount, WsjrdpCostCenter,
       WsjrdpPersonalAccount]
   end
 

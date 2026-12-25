@@ -313,6 +313,10 @@ Rails.application.routes.draw do
           post :apply_users
         end
       end
+      resources :moss_dimensions, path: "moss/dimensions", only: [:index, :show, :edit, :update] do
+        collection { post :apply }
+        member { post :apply_items }
+      end
       get :payments, path: "payments", to: "payments#index", as: "fin_payments"
       resources :payment_orders, path: "payments/orders", only: [:index, :show] do
         collection { post :apply }
