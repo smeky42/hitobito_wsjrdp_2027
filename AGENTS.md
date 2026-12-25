@@ -273,6 +273,8 @@ Notes for AI agents (non-interactive shells do not load direnv on their own):
 - Without direnv, plain `gem`/`ruby` may resolve to a non-rbenv Ruby
   (Homebrew). Use `bundle exec`, or call the shims explicitly
   (`~/.rbenv/shims/gem`, `~/.rbenv/shims/ruby`).
+- After a change of the gem dependencies, run `bundle install` in this wagon on
+  the host. The containers install missing gems when they start, the host does not.
 - Never run `gem cleanup` or `bundle clean` (both delete gems from the
   store), and never `bundle update` here — the wagon `Gemfile.lock` is
   derived from the container lock (see `../bin/_hit/test/env`,
@@ -280,119 +282,34 @@ Notes for AI agents (non-interactive shells do not load direnv on their own):
 
 # Running tests (specs)
 
-**DANGER — read before any `rspec` run:** the test database resolves as
-`RAILS_TEST_DB_NAME || RAILS_DB_NAME || "hitobito_test"`. In the dev container
-`RAILS_DB_NAME=hitobito_development` is set, so running rspec without
-`RAILS_TEST_DB_NAME` points the test env at the **development DB**, and
-Rails' test-schema maintenance may drop/reload it. Always set BOTH
-`RAILS_TEST_DB_NAME` and `RAILS_DB_NAME` to the dedicated test DB and add
-`DISABLE_TEST_SCHEMA_MAINTENANCE=1`.
+On the host, run both commands in the main checkout of the umbrella directory. In a worktree, add
+`wt=<name>` after `bin/wsj`.
+
+1. Create the test database. Do this once, and again after a change of the migrations or of the gems:
+
+   ```bash
+   bin/wsj test wsjrdp_2027 </dev/null
+   ```
+
+   It deletes the old test database, installs missing gems and runs all migrations. This takes about
+   half a minute. Without `</dev/null`, it then opens a shell in the container.
+2. Run the specs:
+
+   ```bash
+   bin/wsj shell bash -c "cd hitobito_wsjrdp_2027 && NO_COVERAGE=1 bundle exec rspec spec/models"
+   ```
+
+**DANGER:** the specs delete data. `wsj` selects the test database, but the containers have
+`RAILS_DB_NAME=hitobito_development`. If you run specs or rake tasks in another way, for example with
+`docker exec`, set `RAILS_TEST_DB_NAME` **and** `RAILS_DB_NAME` to the test database, and
+`DISABLE_TEST_SCHEMA_MAINTENANCE=1`. Write each `-e` flag out: zsh does not split a variable with
+several flags, and then the development database is used.
 
 `spec/spec_helper.rb` stops if the name does not contain `test`. Do not bypass this check. It does
 not cover rake tasks or specs without `spec_helper`.
 
-**Verify the target DB before you write anything.** Do not trust the env
-vars — ask Rails which database it actually resolved, using the exact same
-`docker exec -e …` prefix you are about to run the specs with:
-
-```bash
-docker exec -e RAILS_ENV=test -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 \
-  -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 \
-  wsj27-anmeldung-rails-1 bash -lc \
-  'cd /usr/src/app/hitobito && bin/rails runner "puts ActiveRecord::Base.connection.current_database"'
-```
-
-It must print `hitobito_test_wsjrdp_2027`. Anything else (especially
-`hitobito_development`) means: stop, fix the variables, do not run rspec.
-
-⚠️ Pass every `-e` flag literally. Collecting them in a shell variable
-(`PRE='-e A=1 -e B=2'; docker exec $PRE …`) silently breaks under **zsh**,
-which does not word-split variables: docker then sees one bogus argument,
-drops the whole environment and the container defaults win — i.e. you are on
-the **development DB**. This is exactly what the dry run above is for; it
-catches the mistake before anything is written.
-
-Infrastructure facts, so you do not probe blindly:
-
-* The Postgres container is **`wsj27-anmeldung-postgres-1`**; inside the app the
-  host is **`postgres`** (NOT `db` — `psql -h db` fails and can look like "the
-  database does not exist").
-* List the databases / check a migration state without touching Rails:
-
-  ```bash
-  docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -lqt | cut -d'|' -f1
-  docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 \
-    -tAc "SELECT MAX(version) FROM schema_migrations"
-  ```
-* After a spec run, sanity-check the dev DB (row counts of the tables you
-  care about) — cheap, and it catches an accidental hit immediately.
-
-Wagon specs use the dedicated DB **`hitobito_test_wsjrdp_2027`**, normally
-created by `bin/hit test wsjrdp_2027` (see `../bin/_hit/test/env`).
-Manual bootstrap if it is missing or stale: create the DB, run core
-`rake db:migrate`, then `rake app:wagon:migrate` from the wagon (its trailing
-`wagon:schema_dump` enhance step errors — harmless, migrations are applied).
-The test DB may sit on an **older migration state** than dev (e.g. after
-migrations were renumbered, or after an unmerged migration was edited in
-place); with `DISABLE_TEST_SCHEMA_MAINTENANCE=1` that is fine as long as the
-tables the specs touch already have their final shape.
-
-**Bringing the test DB up to date** (verified recipe — it is much faster than
-re-running hundreds of migrations, and it reproduces exactly what `schema.rb`
-describes):
-
-1. Run the dry run above; it MUST print the test DB.
-2. Load the schema (from the **core** directory, which owns `db/schema.rb`):
-
-   ```bash
-   docker exec -e RAILS_ENV=test -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 \
-     -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 \
-     wsj27-anmeldung-rails-1 bash -lc 'cd /usr/src/app/hitobito && bundle exec rake db:schema:load'
-   ```
-
-   This rebuilds every table exactly as `schema.rb` defines it — including
-   wagon tables whose (unmerged) migration was edited in place.
-3. `db:schema:load` does **not** clean up `schema_migrations`: stale rows stay
-   and renamed versions are missing, so Rails would consider those migrations
-   pending. Reconcile the list with the files in `db/migrate/`:
-
-   ```bash
-   docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -c \
-     "UPDATE schema_migrations SET version='<new>' WHERE version='<old>';"
-   ```
-
-   Then compare both sides — they must match one to one:
-
-   ```bash
-   docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -tAc \
-     "SELECT version FROM schema_migrations WHERE version >= '20260828000100' ORDER BY version"
-   ls db/migrate/ | grep -oE '^[0-9]+'
-   ```
-4. Re-run the specs; finally re-check the dev row counts.
-
-Two equivalent runners, verified to produce identical results. Both start
-from the wagon directory (the core `Wagonfile` skips wagons when
-`RAILS_ENV=test`; the wagon under test loads via its own `Gemfile`).
-
-In the dev container:
-
-```bash
-docker exec -e RAILS_ENV=test -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 \
-  -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 -e SKIP_INIT=1 \
-  -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 -e DISABLE_SPRING=1 -e NO_COVERAGE=1 \
-  wsj27-anmeldung-rails-1 bash -c \
-  'cd /usr/src/app/hitobito_wsjrdp_2027 && bundle exec rspec spec/models'
-```
-
-On the macOS host (talks to the docker postgres via the mapped port):
-
-```bash
-RAILS_ENV=test RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 \
-RAILS_DB_NAME=hitobito_test_wsjrdp_2027 RAILS_DB_HOST=127.0.0.1 \
-RAILS_DB_PORT=5432 RAILS_DB_USERNAME=hitobito RAILS_DB_PASSWORD=hitobito \
-DISABLE_TEST_SCHEMA_MAINTENANCE=1 DISABLE_SPRING=1 NO_COVERAGE=1 \
-bundle exec rspec spec/models
-```
+Do not run the core with `RAILS_ENV=test` in the container of the app: it loads no wagons then, and
+Bundler removes their gems from the lockfile of the app.
 
 Gotchas:
 
@@ -404,9 +321,8 @@ Gotchas:
   **uncommitted changes in the (read-only) core checkout** show up as spec
   failures here. Check `git status` in `../hitobito` before chasing them.
 - Feature specs (`spec/features`, Capybara) need compiled webpack assets and
-  chromium — run them in the container via the
-  `bin/hit test wsjrdp_2027` flow (webpacker builds the assets on first need),
-  not on the host.
+  chromium — run them in the shell that `bin/wsj test wsjrdp_2027` opens in the
+  container (webpacker builds the assets on first need), not on the host.
 - Some specs are deliberately **standalone**: they `require_relative` a pure
   PORO instead of booting Rails, precisely so the full test boot can never be
   pointed at a shared DB (see `spec/domain/wsjrdp/relaxed_url_query_spec.rb`).

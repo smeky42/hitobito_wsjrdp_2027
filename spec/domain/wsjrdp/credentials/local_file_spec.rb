@@ -354,14 +354,15 @@ describe Wsjrdp::Credentials::LocalFile do
         .to eq(["development:#{key_secret}"])
     end
 
+    # libyaml 0.2.7 refuses more than 1000 levels itself, with another message.
     it "refuses a nesting deeper than its limit, as a problem of the file" do
-      refused("stage: development\nlabel: #{"[" * 10_000}#{"]" * 10_000}\n") do |message|
-        expect(message).to include("nested deeper than #{described_class::Yaml::MAX_DEPTH} levels")
+      nested = (1..500).map { |level| "#{"  " * level}k:" }.join("\n")
+      ["#{"[" * 500}#{"]" * 500}", "\n#{nested} x"].each do |label|
+        refused("stage: development\nlabel: #{label}\n") do |message|
+          expect(message).to include("nested deeper than #{described_class::Yaml::MAX_DEPTH} levels")
+        end
       end
-      nested = (1..3000).map { |level| "#{"  " * level}k:" }.join("\n")
-      refused("stage: development\nlabel:\n#{nested} x\n") do |message|
-        expect(message).to include("nested deeper than")
-      end
+      refused("stage: development\nlabel: #{"[" * 10_000}#{"]" * 10_000}\n")
     end
 
     it "loads safely: no alias, no tag but !!str, no key twice, one document" do
