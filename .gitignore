@@ -25,7 +25,7 @@ Gemfile.local
 Gemfile.local.lock
 
 # uploaded pdf files
-/private/ 
+/private/
 
 # Local dev overrides: the real files live in /dev-only-overrides and
 # are tracked. Ignored are only the symlinks below, which each
@@ -41,9 +41,15 @@ config/initializers/local_dev_only_impersonate_delay.rb
 lib/tasks/local_db_dump_shim.rake
 # local dev-only settings (read, e.g., by the login bypass override)
 config/dev_only_settings.local.yml
+# the components and web pages of the wsj27-anmeldung environment
+# (written by its wsj update-components)
+config/wsj27_anmeldung_components.local.yml
 # the local file of the credential store (keys and credentials in plain
 # text; doc/wsjrdp/credentials.md)
 config/wsjrdp_credentials.local.yml
+
+# Wildcard for additional local config files
+config/*.local.yml
 
 # reports
 spec/coverage
