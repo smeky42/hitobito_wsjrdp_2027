@@ -2,109 +2,45 @@
 This hitobito wagon is the registration for the [German Contingent](https://www.worldscoutjamboree.de).
 
 ## Setup Dev Environment
-It is basically the [hitobito dev setup](https://github.com/hitobito/development/blob/master/doc/setup.md).
-And in addition the [wagon creation for hitobito](https://github.com/puzzle/wagons).
 
-### Pinned versions
+The setup is in [wsj27-anmeldung](https://github.com/wsjrdp/wsj27-anmeldung/tree/wsj27#readme). It is
+the umbrella directory for the core, this wagon and `wsjrdp_scripts`. Each of them is a git repository
+of its own:
 
-The wagon only works with matching versions of the hitobito core and the
-development environment. Do **not** use their latest `master`. Use this
-known-good combination:
+    wsj27-anmeldung/
+    ├── bin/                       the command wsj and its programs
+    ├── docker/                    images of the containers
+    ├── docker-compose.yml         app, webpack, PostgreSQL, Redis and the SMTP server
+    ├── .env                       ports and settings of this environment
+    ├── hitobito/                  the core, read-only for us
+    ├── hitobito_wsjrdp_2027/      this wagon
+    ├── wsjrdp_scripts/            Python scripts for administration and finance
+    ├── dumps/                     copies of databases, not visible in the containers
+    └── worktrees/<name>/          separate environments for features
 
-| Repository | Path | Checked-out state |
-| --- | --- | --- |
-| [hitobito/development](https://github.com/hitobito/development) | `WSJ2027Anmeldung/development` | commit `da1f3e09964bf9775f2fc533f97adeb2a9a50381` |
-| [hitobito/hitobito](https://github.com/hitobito/hitobito) | `WSJ2027Anmeldung/development/app/hitobito` | tag `2.5.7` |
-| [smeky42/hitobito_wsjrdp_2027](https://github.com/smeky42/hitobito_wsjrdp_2027) | `WSJ2027Anmeldung/development/app/hitobito_wsjrdp_2027` | `main` |
-| [smeky42/wsjrdp_scripts](https://github.com/smeky42/wsjrdp_scripts) (optional) | `wsjrdp_scripts` | `main` |
-
-Resulting directory layout:
-
-```text
-Worldscoutjamboree/
-├── WSJ2027Anmeldung/
-│   └── development/            # hitobito/development @ da1f3e0 (branch wsjrdp)
-│       └── app/
-│           ├── hitobito/               # hitobito core @ 2.5.7
-│           └── hitobito_wsjrdp_2027/   # this wagon @ main
-└── wsjrdp_scripts/             # helper scripts @ main
-```
-
-### Prerequisites (macOS)
+Do not clone the wagon by itself. Clone `wsj27-anmeldung`, its setup script clones the other
+repositories. It also selects the version of the core that this wagon needs.
 
 ```bash
-brew install --cask orbstack   # Docker runtime (Docker Desktop works too, see below)
-brew install uv                # only needed for wsjrdp_scripts
-brew install postgresql@16     # pg_dump / pg_restore, matching the postgres:16 dev container
-echo 'export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"' >> ~/.zshrc
+git clone git@github.com:wsjrdp/wsj27-anmeldung.git
+cd wsj27-anmeldung
+bin/wsj-setup --start
 ```
 
-### Clone and start
+The app then runs at http://localhost:3000 and shows its mails at http://localhost:1080. The app and
+the database run in Docker, on Linux, macOS and Windows with WSL2. The database contains only seed
+data. The README of `wsj27-anmeldung` describes the prerequisites and how to copy the production
+database.
 
-```bash
+The command `wsj` controls the environment. Without direnv, write `bin/wsj` in the umbrella directory.
 
-# hitobito development environment, pinned
-mkdir WSJ2027Anmeldung && cd WSJ2027Anmeldung
-git clone https://github.com/hitobito/development.git
-git -C development switch -c wsjrdp da1f3e09964bf9775f2fc533f97adeb2a9a50381
-
-# hitobito core (pinned to 2.5.7) and the wsjrdp_2027 wagon
-cd development/app
-git clone --branch 2.5.7 https://github.com/hitobito/hitobito.git
-git clone git@github.com:smeky42/hitobito_wsjrdp_2027.git
-cd ..
-
-# docker volumes
-docker volume create hitobito_bundle
-docker volume create hitobito_yarn_cache
-
-# start the hit environment (from WSJ2027Anmeldung/development)
-RAILS_UID=$(id -u) ./bin/dev-env.sh
-> hit up
-```
-
-The app runs at **http://localhost:3000**. It is served over plain HTTP, so
-`https://` does not work. Mailcatcher runs at http://localhost:1080.
-
-Optionally, activate the [local dev overrides](#local-dev-overrides-dev-only-overrides)
-(e.g. login bypass, macOS file watcher):
-
-```bash
-cd app/hitobito_wsjrdp_2027 && ./dev-only-overrides/create_symlinks.sh
-```
-
-To create a new bare wagon instead of cloning this one:
-
-```bash
-cd development/app/hitobito
-rails generate wagon wsjrdp_2027
-mkdir ../hitobito_wsjrdp_2027
-mv vendor/wagons/wsjrdp_2027/* ../hitobito_wsjrdp_2027
-```
-
-### Load the production database into dev (optional)
-
-```bash
-cd Worldscoutjamboree
-git clone git@github.com:smeky42/wsjrdp_scripts.git
-cd wsjrdp_scripts
-# put the (gitignored) config-prod.yml into wsjrdp_scripts/ (ask the team for it)
-WSJRDP_SCRIPTS_CONFIG=config-prod.yml uv run tools/db_dump_and_restore_into_dev.py
-```
-
-On an ARM macOS with Docker Desktop you might need to set
-`DOCKER_DEFAULT_PLATFORM`, e.g., you might need to start `dev-env.sh`
-like so:
-```sh
-RAILS_UID=$(id -u) DOCKER_DEFAULT_PLATFORM=linux/amd64 ./bin/dev-env.sh
-```
-
-### Emacs
-
-See [doc/emacs/README.md](doc/emacs/README.md) for an Emacs-based
-development setup. The setup is scripted in
-[doc/emacs/setup-ruby-lsp.sh](doc/emacs/setup-ruby-lsp.sh).
-
+| Command | Effect |
+| --- | --- |
+| `wsj up`, `wsj down` | Start or stop the app |
+| `wsj rails console`, `wsj rails logs` | Open the Rails console or follow the log |
+| `wsj test wsjrdp_2027` | Create a new test database and open a shell for the specs of this wagon, for example `rspec spec/models` |
+| `wsj worktree new <name>` | Create a separate environment in `worktrees/<name>`, with its own branches, containers and database |
+| `wsj help` | Show all commands |
 
 ## Wsjrdp 2027 Organization Hierarchy
 
@@ -154,7 +90,11 @@ and are no-ops outside development.
 | `local_dev_only_impersonate_delay.rb` | `config/initializers/local_dev_only_impersonate_delay.rb` | Shortens the wait before the admin tab's "Imitieren" button can be pressed: linking it in alone brings it down to 1000 ms, and `dev_only` → `impersonate_delay` → `milliseconds` in the same settings file sets any other value (`0` leaves the button ready at once). Without the override the wait is fixed at 3000 ms and no request parameter can change it. |
 | `local_db_dump_shim.rake` | `lib/tasks/local_db_dump_shim.rake` | No-op absolute `db:_dump` / `db:_dump_rails` tasks so `rails app:db:migrate:down` run through the `app:` proxy does not abort (the wagons gem references the absolute task name). Schema dumping stays skipped on purpose. |
 
-To (re-)create the symlinks after a fresh checkout:
+The file `<override>.txt` next to each override explains it in one or two short
+sentences. `bin/wsj-setup` in `wsj27-anmeldung` shows this text and turns
+overrides on or off.
+
+To (re-)create all symlinks:
 
 ```bash
 ./dev-only-overrides/create_symlinks.sh

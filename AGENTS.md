@@ -40,9 +40,13 @@ rare comments:
   comments MUST be shorter and rarer than the existing ones. MAXIMUM
   BREVITY.
 
-# Language of commit messages
+# Language of commit messages, comments and documentation
 
-- ALWAYS write commit messages in English.
+These rules apply to commit messages and to comments. For
+documentation, use them as guidance: a longer sentence or an
+explanation is fine if it helps the reader.
+
+- ALWAYS write in English.
 - Also use English for terms that the app shows in German. This includes
   bookkeeping terms, role names, page titles and all other labels.
   Examples: "personal account" for Kreditor, "ledger account" for
@@ -219,7 +223,7 @@ of truth (parts may be proposal-only or already superseded):
   its two accounts, else the default), the source that travels with the value,
   and the one SQL definition the rows, the filter and the sort share.
 
-See [`README.md`](README.md) for the dev-environment setup.
+See `../AGENTS.md` for the dev-environment setup.
 
 ## Moss (getmoss.com)
 
@@ -252,7 +256,7 @@ Ruby 3.3.x). Three mechanisms address it and must stay in sync:
   independent of any shell environment. **`bundle exec` is therefore always
   the safest way to run tools.**
 - `.ruby-version` (3.3.14) and `.rbenv-gemsets` (project gemset pointing at
-  the store, plus `-global`) at the umbrella checkout root (three directories
+  the store, plus `-global`) at the umbrella checkout root (the directory
   above this wagon): every rbenv **shim** call gets the right Ruby and the
   store even without direnv.
 - `.envrc` (direnv, also at the umbrella root): exports `GEM_HOME` (store)
@@ -271,7 +275,7 @@ Notes for AI agents (non-interactive shells do not load direnv on their own):
   (`~/.rbenv/shims/gem`, `~/.rbenv/shims/ruby`).
 - Never run `gem cleanup` or `bundle clean` (both delete gems from the
   store), and never `bundle update` here — the wagon `Gemfile.lock` is
-  derived from the container lock (see `development/bin/hit/test/env`,
+  derived from the container lock (see `../bin/_hit/test/env`,
   which re-adds the `arm64-darwin` platform after copying it).
 
 # Running tests (specs)
@@ -284,6 +288,9 @@ Rails' test-schema maintenance may drop/reload it. Always set BOTH
 `RAILS_TEST_DB_NAME` and `RAILS_DB_NAME` to the dedicated test DB and add
 `DISABLE_TEST_SCHEMA_MAINTENANCE=1`.
 
+`spec/spec_helper.rb` stops if the name does not contain `test`. Do not bypass this check. It does
+not cover rake tasks or specs without `spec_helper`.
+
 **Verify the target DB before you write anything.** Do not trust the env
 vars — ask Rails which database it actually resolved, using the exact same
 `docker exec -e …` prefix you are about to run the specs with:
@@ -291,7 +298,7 @@ vars — ask Rails which database it actually resolved, using the exact same
 ```bash
 docker exec -e RAILS_ENV=test -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 \
   -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 \
-  development-rails-1 bash -lc \
+  wsj27-anmeldung-rails-1 bash -lc \
   'cd /usr/src/app/hitobito && bin/rails runner "puts ActiveRecord::Base.connection.current_database"'
 ```
 
@@ -307,21 +314,21 @@ catches the mistake before anything is written.
 
 Infrastructure facts, so you do not probe blindly:
 
-* The Postgres container is **`development-postgres-1`**; inside the app the
+* The Postgres container is **`wsj27-anmeldung-postgres-1`**; inside the app the
   host is **`postgres`** (NOT `db` — `psql -h db` fails and can look like "the
   database does not exist").
 * List the databases / check a migration state without touching Rails:
 
   ```bash
-  docker exec development-postgres-1 psql -U hitobito -lqt | cut -d'|' -f1
-  docker exec development-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 \
+  docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -lqt | cut -d'|' -f1
+  docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 \
     -tAc "SELECT MAX(version) FROM schema_migrations"
   ```
 * After a spec run, sanity-check the dev DB (row counts of the tables you
   care about) — cheap, and it catches an accidental hit immediately.
 
 Wagon specs use the dedicated DB **`hitobito_test_wsjrdp_2027`**, normally
-created by `hit test env wsjrdp_2027` (see `development/bin/hit/test/env`).
+created by `bin/hit test wsjrdp_2027` (see `../bin/_hit/test/env`).
 Manual bootstrap if it is missing or stale: create the DB, run core
 `rake db:migrate`, then `rake app:wagon:migrate` from the wagon (its trailing
 `wagon:schema_dump` enhance step errors — harmless, migrations are applied).
@@ -340,7 +347,7 @@ describes):
    ```bash
    docker exec -e RAILS_ENV=test -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 \
      -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 \
-     development-rails-1 bash -lc 'cd /usr/src/app/hitobito && bundle exec rake db:schema:load'
+     wsj27-anmeldung-rails-1 bash -lc 'cd /usr/src/app/hitobito && bundle exec rake db:schema:load'
    ```
 
    This rebuilds every table exactly as `schema.rb` defines it — including
@@ -350,14 +357,14 @@ describes):
    pending. Reconcile the list with the files in `db/migrate/`:
 
    ```bash
-   docker exec development-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -c \
+   docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -c \
      "UPDATE schema_migrations SET version='<new>' WHERE version='<old>';"
    ```
 
    Then compare both sides — they must match one to one:
 
    ```bash
-   docker exec development-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -tAc \
+   docker exec wsj27-anmeldung-postgres-1 psql -U hitobito -d hitobito_test_wsjrdp_2027 -tAc \
      "SELECT version FROM schema_migrations WHERE version >= '20260828000100' ORDER BY version"
    ls db/migrate/ | grep -oE '^[0-9]+'
    ```
@@ -373,7 +380,7 @@ In the dev container:
 docker exec -e RAILS_ENV=test -e RAILS_TEST_DB_NAME=hitobito_test_wsjrdp_2027 \
   -e RAILS_DB_NAME=hitobito_test_wsjrdp_2027 -e SKIP_INIT=1 \
   -e DISABLE_TEST_SCHEMA_MAINTENANCE=1 -e DISABLE_SPRING=1 -e NO_COVERAGE=1 \
-  development-rails-1 bash -c \
+  wsj27-anmeldung-rails-1 bash -c \
   'cd /usr/src/app/hitobito_wsjrdp_2027 && bundle exec rspec spec/models'
 ```
 
@@ -395,10 +402,11 @@ Gotchas:
   invocation, unrelated to the specs you targeted.
 - Ability specs assert against the combined core+wagon permission state, so
   **uncommitted changes in the (read-only) core checkout** show up as spec
-  failures here. Check `git status` in `app/hitobito` before chasing them.
+  failures here. Check `git status` in `../hitobito` before chasing them.
 - Feature specs (`spec/features`, Capybara) need compiled webpack assets and
-  chromium — run them in the container via the `hit test env` flow
-  (`hit test prep` builds the assets), not on the host.
+  chromium — run them in the container via the
+  `bin/hit test wsjrdp_2027` flow (webpacker builds the assets on first need),
+  not on the host.
 - Some specs are deliberately **standalone**: they `require_relative` a pure
   PORO instead of booting Rails, precisely so the full test boot can never be
   pointed at a shared DB (see `spec/domain/wsjrdp/relaxed_url_query_spec.rb`).
