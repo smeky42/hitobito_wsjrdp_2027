@@ -196,12 +196,14 @@ Renders charts in views. `chartkick` provides the Rails helpers;
    gems (`Bundler::PermissionError`). Fix it by setting `RAILS_UID` to
    your `id -u` (persist it in your shell profile or
    `development/.env`).
-4. **`require` it** where you use it (see also above).
-5. **Native gems** (like `typst`): Make sure the gem ships precompiled
+4. **Install it on the host too**, for RuboCop and other host tools: run
+   `bundle install` in the wagon. Everybody who gets the change must do this.
+5. **`require` it** where you use it (see also above).
+6. **Native gems** (like `typst`): Make sure the gem ships precompiled
    platform gems for `x86_64-linux` (prod) and `aarch64-linux` (dev on
    Apple Silicon). Verify with `bundle lock --add-platform
    x86_64-linux` and check the lockfile shows a platform-tagged
    variant (e.g. `typst (0.15.1.5-x86_64-linux)`).
-6. **Lockfile:** `Gemfile.lock` is gitignored in this wagon;
+7. **Lockfile:** `Gemfile.lock` is gitignored in this wagon;
    production regenerates it during the image build (`bundle lock` in
    `docker/Dockerfile.prod`), so only the gemspec change is committed.
