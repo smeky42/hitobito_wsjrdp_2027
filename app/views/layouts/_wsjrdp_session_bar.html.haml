@@ -30,6 +30,7 @@
 - tiers = finance_tiers
 - impersonating = origin_user.present?
 - show_admin_tab = admin_tab?
+- show_dev_menu_item = dev_menu_item?
 -# The core positions header.logo absolutely (top: 1rem), so the 30 px each
 -# .info-bar reserves in the FLOW push the page down but not the logo -- it
 -# would end up under the bars. Push it down by their height. The admin tab
@@ -39,7 +40,7 @@
 -# edge and has to stay below the bars (the sticky buttons of a finance edit
 -# page, fin/shared/_detail_styles).
 - bar_count = [impersonating, finance_tier_bar?].count { |shown| shown }
-- if impersonating || finance_tier_bar? || show_admin_tab
+- if impersonating || finance_tier_bar? || show_admin_tab || show_dev_menu_item
   :css
     .wsjrdp-session-bar.info-bar .alert { box-sizing: border-box; position: fixed; left: 0; width: var(--wsjrdp-bar-width, 100%); height: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.25px; line-height: 28px; border-radius: 0; white-space: nowrap; }
     header.logo { margin-top: #{bar_count * 30}px; }
@@ -100,6 +101,11 @@
         %button.wsjrdp-bar-action{type: "button", title: reset_label, "aria-label": reset_label, data: {wsjrdp_session_action: "post", url: session_settings_path(max_finance_permission: "", finance_tier_bar: "ondemand")}}
           = icon('times-circle')
           %span.wsjrdp-bar-action-label= reset_label
+  -# An entry for the menu of the development setup
+  - if show_dev_menu_item
+    :css
+      html:not([data-wsj-menu]) .wsjrdp-admin-tab-dev-menu { display: none; }
+    %button{type: "button", hidden: true, data: {wsj_menu_item: true, wsjrdp_session_action: "post", url: session_settings_path(admin_tab: show_admin_tab ? "hidden" : "always")}}= show_admin_tab ? t('.hide_admin_tab') : t('.show_admin_tab')
   - if show_admin_tab
     .wsjrdp-admin-tab.dropdown
       %button#wsjrdp-admin-tab-toggle.wsjrdp-admin-tab-toggle{type: "button", "aria-expanded": "false", data: {bs_toggle: "dropdown", bs_auto_close: "outside"}}
@@ -159,6 +165,13 @@
             %button.dropdown-item.wsjrdp-admin-tab-end{type: "button", data: {wsjrdp_session_action: "delete", url: sign_out_path}}
               %span.wsjrdp-admin-tab-mark= icon('times-circle')
               = t('layouts.user_impersonation.end')
+        - if show_dev_menu_item
+          %li.wsjrdp-admin-tab-dev-menu
+            %hr.dropdown-divider
+          %li.wsjrdp-admin-tab-dev-menu
+            %button.dropdown-item{type: "button", data: {wsj_menu_toggle: true}}
+              %span.wsjrdp-admin-tab-mark
+              = t('.toggle_dev_menu')
   :javascript
     (function () {
       if (window.__wsjrdpSessionBar) return;

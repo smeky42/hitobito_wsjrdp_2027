@@ -1961,6 +1961,10 @@ de:
       impersonate_lead: "Danach bedienst du Hitobito als"
       impersonate_notice: "Die Person wird per E-Mail benachrichtigt."
       impersonate_start: "Imitieren"
+      # Only in development: the admin tab and the menu of the dev setup show each other
+      show_admin_tab: "Admin-Menü einblenden"
+      hide_admin_tab: "Admin-Menü ausblenden"
+      toggle_dev_menu: "Dev-Menü ein-/ausblenden"
 
   document_management:
     title: Dokumentenverwaltung

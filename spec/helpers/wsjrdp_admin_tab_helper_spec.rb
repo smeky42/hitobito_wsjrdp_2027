@@ -53,4 +53,17 @@ describe WsjrdpAdminTabHelper do
       expect(shown?(:ondemand, user: other, origin: admin, bar: true)).to be(false)
     end
   end
+
+  describe "#dev_menu_item?" do
+    def shown?(environment, permitted)
+      allow(Rails).to receive(:env).and_return(environment.inquiry)
+      allow(helper).to receive(:admin_tab_permitted?).and_return(permitted)
+      helper.dev_menu_item?
+    end
+
+    it "is only for admins in development" do
+      expect([shown?("development", true), shown?("development", false), shown?("production", true)])
+        .to eq([true, false, false])
+    end
+  end
 end
