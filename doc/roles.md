@@ -545,6 +545,17 @@ three-character minimum, the result limit and the typeahead JSON stay the
 core's, and the endpoint answers one question only: whom may the actor
 impersonate.
 
+### The admin tab and the menu of the development setup
+
+In development, `wsj27-anmeldung` adds its own menu to the pages. For
+whoever may see the admin tab, the two show each other:
+
+- A hidden button with `data-wsj-menu-item` becomes an entry of that menu.
+  It shows or hides the admin tab.
+- A click on an element with `data-wsj-menu-toggle`, an entry of the admin
+  tab, shows or hides that menu. The entry is visible only if `<html>` has
+  the attribute `data-wsj-menu`, which that menu sets.
+
 ## Admin-only roles (`Role.admin_only_assignment`)
 
 Some role types grant powerful permissions and must only be assigned

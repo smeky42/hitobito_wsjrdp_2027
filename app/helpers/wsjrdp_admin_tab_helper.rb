@@ -46,6 +46,11 @@ module WsjrdpAdminTabHelper
     person.present? && (person.root? || person.groups_with_permission(:admin).present?)
   end
 
+  # Whether the page works together with the menu of the development setup
+  def dev_menu_item?
+    Rails.env.development? && admin_tab_permitted?
+  end
+
   # Demand: one of the two bars is missing -- no impersonation runs, or the
   # yellow bar is hidden -- so the menu is where the missing controls are.
   # With both bars up, they carry everything the menu offers.

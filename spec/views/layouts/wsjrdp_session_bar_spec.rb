@@ -54,6 +54,25 @@ describe "layouts/_wsjrdp_session_bar" do
 
   def impersonate_path(person) = "/groups/#{person.primary_group_id}/people/#{person.id}/impersonate"
 
+  describe "with the menu of the development setup" do
+    before { allow(view).to receive(:dev_menu_item?).and_return(true) }
+
+    def menu_item_url = @doc.at_css("button[hidden][data-wsj-menu-item]")["data-url"]
+
+    it "offers to show the hidden admin tab" do
+      render_bar(person: admin)
+
+      expect([menu_item_url, tab]).to eq(["/session_settings?admin_tab=always", nil])
+    end
+
+    it "offers to hide the admin tab, which can show and hide the menu" do
+      render_bar(person: admin, tab: :always)
+
+      expect(menu_item_url).to eq("/session_settings?admin_tab=hidden")
+      expect(tab.at_css("[data-wsj-menu-toggle]")).to be_present
+    end
+  end
+
   describe "the bars" do
     it "shows nothing without a cap, an impersonation or the tab" do
       render_bar
