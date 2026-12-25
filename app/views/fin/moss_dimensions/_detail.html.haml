@@ -1,0 +1,28 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The detail of one Moss dimension, on its page and in a list row: its
+-#  fields and its items. The items of the cost centers are on the pages of the
+-#  Buchhaltung, so their dimension links there instead.
+-#
+-#  Locals: record (MossDimension), ctx (Fin::AttrFormatContext)
+-#          edit_url, edit_turbo_frame: see fin/moss_organisation/_detail_shell
+- dimension = record
+= render layout: "fin/moss_organisation/detail_shell",
+  locals: {edit_url: local_assigns[:edit_url], edit_turbo_frame: local_assigns[:edit_turbo_frame]} do
+  = fin_detail(dimension, ctx, editing: false, layout: :list) do |d|
+    - d.attrs :name, :name_override, :moss_status, :number_model, name_override: {blank: :dash},
+        number_model: {blank: :hide}
+    - d.attrs :comment, comment: {blank: :dash}
+    - d.attrs :moss_dimension_uuid, :moss_organisation_uuid, :moss_created_at, :moss_updated_at,
+        :last_seen_at, :moss_removed_at, blank: :hide
+    - if moss_dimension_numbers_path(dimension).nil?
+      - d.custom title: "Einträge", key: :items do
+        = render "fin/moss_dimensions/items", dimension: dimension
+    - d.raw_data title: "Weitere Moss-Daten" do
+      - d.raw_entries :other_moss_columns, title: "Weitere Moss-Spalten"
+      - d.raw_entries :additional_info, title: "Zusatzdaten"

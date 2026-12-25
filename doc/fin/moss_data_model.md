@@ -396,6 +396,11 @@ tables of their own, one row per Moss record, keyed by its UUID:
 - A dimension item has a manager: `manager_name` from the CSV,
   `manager_person_id` matched by name, `manager_moss_user_uuid` not yet
   filled.
+- A Moss-only dimension (tag "Moss only" in Moss) can be chosen on card
+  transactions, invoices and reimbursements. Moss never exports it to the
+  accounting system, so it is missing in DATEV. The API spec has no field that
+  marks it. Source:
+  [Moss help](https://help.getmoss.com/en/articles/9318361-custom-dimensions-categories-projects-and-billable-expenses).
 - `moss_users` and `moss_teams` have `default_cost_center_uuid` (a
   `moss_dimension_item_uuid`; source MCP, not yet filled).
 - A dimension names in `number_model` the model of the Hitobito numbers its
@@ -403,6 +408,11 @@ tables of their own, one row per Moss record, keyed by its UUID:
   model. An admin sets it; the sync never writes it. A dimension Moss creates
   later gets its UUID only then, so code finds it by the model, not by a
   constant.
+- `/fin/moss/dimensions` (tab „Dimensionen“) lists the dimensions with their
+  items. Every finance tier sees it, because it has no personal data. The write
+  tier edits the comment and `name_override`, a name for Hitobito.
+  `effective_name` is that name, or the Moss name if it is blank. The cost centers link to their page in the
+  Buchhaltung instead.
 
 The numbers of the bookkeeping (cost centers, cost carriers, ledger
 accounts, personal accounts) are separate rows in the `wsjrdp_*` tables. A

@@ -5,7 +5,7 @@
 -#  See the COPYING file at the top-level directory or at
 -#  https://github.com/smeky42/hitobito_wsjrdp_2027
 -#
--#  The edit page of a Moss record, as a page or in the detail's frame.
+-#  The edit page of a Moss record, as a page or in a list row.
 - if turbo_frame_request?
   = wsjrdp_detail_frame(page_frame_prefix, entry.id) do
     .px-3.pt-2.pb-3= render "fin/moss_organisation/comment_form"

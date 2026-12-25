@@ -342,7 +342,7 @@ module Fin::SyncHelper
     when WsjrdpCostCenter then cost_center_path(record.number)
     when WsjrdpPersonalAccount then personal_account_page_path(record)
     when WsjrdpFinAccount then wsjrdp_fin_account_path(record)
-    when Person, MossUser, MossTeam, MossDepartment then polymorphic_path(record)
+    when Person, MossUser, MossTeam, MossDepartment, MossDimension then polymorphic_path(record)
     when MossDimensionItem, MossExpenseAccount, MossSupplier then fin_sync_owned_number_path(record)
     end
   end

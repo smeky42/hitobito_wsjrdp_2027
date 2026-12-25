@@ -23,4 +23,20 @@ describe MossDimension do
       expect(dimension(nil)).to be_valid
     end
   end
+
+  it "takes the name in Hitobito unless it is blank" do
+    named = ->(override) do
+      dimension(nil).tap { |d| d.update!(name: "Moss", name_override: override) }.reload
+    end
+
+    expect([nil, "", "  ", " Treffen "].map { |override| named.call(override).effective_name })
+      .to eq(%w[Moss Moss Moss Treffen])
+  end
+
+  it "ignores a blank name in Hitobito that was written past the model" do
+    written = dimension(nil).tap { |d| d.update!(name: "Moss") }
+    described_class.where(id: written.id).update_all("name_override = '  '")
+
+    expect(written.reload.to_s).to eq("Moss")
+  end
 end

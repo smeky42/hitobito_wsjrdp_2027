@@ -48,6 +48,34 @@ describe "Wsjrdp::Sync master data" do
     end
   end
 
+  it "copies the items of every other active dimension and marks those of a deleted one removed" do
+    key = Wsjrdp::Sync::MossApi::DimensionItems.key
+    dimension = lists["dimensions"].last.merge("id" => "c0000000-0000-4000-8000-000000000004", "name" => "Projekt",
+      "status" => "ACTIVE")
+    lists["dimensions"] << dimension
+    item = lists["dimensions/#{MossDimension::COST_CENTER_UUID}/items"].first
+    lists["dimensions/#{dimension["id"]}/items"] = [
+      item.merge("id" => "e4000000-0000-4000-8000-000000000001", "dimensionId" => dimension["id"], "name" => "Messe", "code" => nil)
+    ]
+    cost_center = MossDimensionItem.create!(moss_dimension_item_uuid: item["id"],
+      moss_dimension_uuid: MossDimension::COST_CENTER_UUID, code: "3300", moss_status: "ACTIVE")
+
+    run = start([key])
+    apply(run)
+
+    aggregate_failures do
+      expect(plan(run, key).changes.map(&:label)).to eq(["Projekt: Messe"])
+      expect(MossDimensionItem.other_dimensions.sole).to have_attributes(name: "Messe", moss_dimension_uuid: dimension["id"],
+        moss_status: "ACTIVE", moss_removed_at: nil)
+      expect(cost_center.reload.moss_removed_at).to be_nil
+    end
+
+    dimension["status"] = "DELETED"
+    apply(start([key]))
+
+    expect(MossDimensionItem.other_dimensions.sole.moss_removed_at).to be_present
+  end
+
   it "moves a number from a deleted supplier to the new one of the same code, and reports what it cannot link" do
     MossSupplier.create!(moss_supplier_uuid: old_supplier, code: "700050", name: "Konflikt GmbH", moss_status: "DELETED")
     WsjrdpPersonalAccount.create!(number: "700050", name: "Konflikt GmbH", status: "deleted", moss_uuid: old_supplier)

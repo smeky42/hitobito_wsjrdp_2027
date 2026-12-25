@@ -1,0 +1,12 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  Besides the comment: the name in Hitobito, next to the one from Moss.
+-#
+-#  Locals: f (the form builder)
+= form_like_labeled(t("activerecord.attributes.moss_dimension.name"), entry.name)
+= f.labeled_input_field :name_override, help_inline: "Ersetzt in Hitobito den Namen aus Moss. Leer = Name aus Moss."

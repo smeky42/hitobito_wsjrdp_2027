@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1008,6 +1008,8 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_21_000100) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.jsonb "other_moss_columns", default: {}, null: false, comment: "Fields of a Moss export without a column of their own"
+    t.string "name_override", comment: "Name in Hitobito, replaces the Moss name unless blank. Sources: Hitobito"
+    t.virtual "effective_name", type: :string, comment: "Generated: name_override unless blank, else name", as: "COALESCE(NULLIF(btrim((name_override)::text), ''::text), (name)::text)", stored: true
     t.index ["moss_dimension_uuid"], name: "index_moss_dimensions_on_moss_dimension_uuid", unique: true
     t.index ["number_model"], name: "index_moss_dimensions_on_number_model", unique: true, where: "(number_model IS NOT NULL)"
   end

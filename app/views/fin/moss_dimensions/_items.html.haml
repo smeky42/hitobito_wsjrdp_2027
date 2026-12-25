@@ -1,0 +1,21 @@
+-#  Copyright (c) 2026 German Contingent for the World Scout Jamboree 2027.
+-#
+-#  This file is part of hitobito_wsjrdp_2027 and licensed under the
+-#  Affero General Public License version 3 or later.
+-#  See the COPYING file at the top-level directory or at
+-#  https://github.com/smeky42/hitobito_wsjrdp_2027
+-#
+-#  The items of a Moss dimension. A row shows everything, so it does not open.
+-#
+-#  Locals: dimension (MossDimension)
+= wsjrdp_expandable_table do |t|
+  - t.rows dimension_items, id: "mdi_#{dimension.id}"
+  - t.columns moss_dimension_items_table_columns, menu: true
+  - t.gaps max: "3rem", grow_max: "8rem"
+  - t.row_key { |item| item.id }
+  - t.row_class { |item| moss_org_row_class(item) }
+  - t.paging
+  - t.filter apply_url: apply_items_moss_dimension_path(dimension)
+  - t.summary (dimension_items.total_count == 1) ? "1 Eintrag" : "#{dimension_items.total_count} Einträge"
+- if dimension_items.total_count.zero?
+  %p.text-muted.small.mt-2.mb-0 Keine Einträge für diese Auswahl.
