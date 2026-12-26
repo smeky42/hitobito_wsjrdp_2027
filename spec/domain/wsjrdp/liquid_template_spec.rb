@@ -90,4 +90,51 @@ RSpec.describe Wsjrdp::LiquidTemplate do
     expect { described_class.render("{% for i in (1..100000) %}0123456789{% endfor %}") }
       .to raise_error(described_class::Error, /limits exceeded/)
   end
+
+  it "stops with the message of raise_runtime_error" do
+    expect(described_class.problems('{% if a %}ok{% else %}{{ "a is missing" | raise_runtime_error }}{% endif %}', a: nil))
+      .to match([/a is missing/])
+  end
+
+  describe "blocks" do
+    let(:blocks) do
+      Class.new do
+        def read_template_file(name)
+          {"greeting" => "Hallo {{ person.name }}", "outer" => "[{% render 'typo' %}]", "typo" => "{{ persn }}",
+           "filter" => "{{ person.name | nofilter }}", "local" => "{{ word }}",
+           "leak" => "{% assign person = 'x' %}"}.fetch(name) { raise Liquid::FileSystemError, "no #{name}" }
+        end
+      end.new
+    end
+
+    def render(source) = described_class.render(source, {person: {name: "Anna"}}, blocks)
+
+    def problems(source) = described_class.problems(source, {person: {name: "Anna"}}, blocks)
+
+    it "gives a block the values of the template, not its assignments", :aggregate_failures do
+      expect(render("{% render 'greeting' %}")).to eq("Hallo Anna")
+      expect(render("{% render 'leak' %}{{ person.name }}")).to eq("Anna")
+      expect(render("{% assign w = 'Hi' %}{% render 'local', word: w %}")).to eq("Hi")
+      expect(problems("{% assign word = 'Hi' %}{% render 'local' %}")).to match([/undefined variable word/])
+    end
+
+    it "is as strict in a block as in the template", :aggregate_failures do
+      expect(problems("{% render 'outer' %}")).to match([/typo line 1.*undefined variable persn/])
+      expect(problems("{% render 'filter' %}")).to match([/undefined filter nofilter/])
+      expect(problems("{% render 'none' %}")).to match([/no none/])
+      expect(problems("{% include 'greeting' %}")).to match([/Unknown tag 'include'/])
+    end
+
+    it "lists the names of all blocks a template can render" do
+      source = "{% if a %}{% render 'one' %}{% else %}{% for x in y %}{% render 'b/two' %}{% endfor %}{% endif %}"
+
+      expect(described_class.block_names(source)).to eq(%w[one b/two])
+    end
+
+    it "escapes a text so that it renders as it is" do
+      text = "{{ a }} {% if %} {{{%{% raw %} {{%- x }} { % }"
+
+      expect(described_class.render(described_class.escape(text))).to eq(text)
+    end
+  end
 end

@@ -71,6 +71,11 @@ module Wsjrdp::LiquidTemplate::Filters
     text[0, front] + ("*" * (length - front - back)) + text[-back..]
   end
 
+  # Stops the text with a problem, for a value the template must not go without.
+  def raise_runtime_error(message)
+    raise Liquid::ArgumentError, message.to_s
+  end
+
   private
 
   # A date or blank => Date or nil.

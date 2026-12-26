@@ -25,26 +25,63 @@ module Wsjrdp::LiquidTemplate
 
   RESOURCE_LIMITS = {render_length_limit: 200_000, render_score_limit: 200_000, assign_score_limit: 20_000}.freeze
 
+  # Gives a rendered block the strict rules and the values of the template.
+  # Liquid starts it with neither.
+  class Context < Liquid::Context
+    def new_isolated_subcontext
+      super.tap do |context|
+        context.strict_variables = strict_variables
+        context.strict_filters = strict_filters
+        context.environments.replace(environments)
+      end
+    end
+  end
+
   ENVIRONMENT = Liquid::Environment.build do |environment|
     environment.error_mode = :strict
+    environment.tags.delete("include")
     environment.register_filter(Wsjrdp::LiquidTemplate::Filters)
     environment.default_resource_limits = RESOURCE_LIMITS
   end
 
   module_function
 
-  def render(source, assigns = {})
-    text, problems = render_with_problems(source, assigns)
+  # blocks finds the templates of the render tag: read_template_file(name)
+  # returns the source or raises a Liquid::FileSystemError.
+  def render(source, assigns = {}, blocks = nil)
+    text, problems = render_with_problems(source, assigns, blocks)
     raise Error, problems if problems.any?
 
     text
   end
 
-  def problems(source, assigns = {}) = render_with_problems(source, assigns).last
+  def problems(source, assigns = {}, blocks = nil) = render_with_problems(source, assigns, blocks).last
 
-  def render_with_problems(source, assigns)
-    template = Liquid::Template.parse(source.to_s, environment: ENVIRONMENT, line_numbers: true)
-    text = template.render(liquid_value(assigns), strict_variables: true, strict_filters: true)
+  def syntax_problems(source)
+    parse(source)
+    []
+  rescue Liquid::Error => e
+    [e.message]
+  end
+
+  # The names of all render tags, also of those a condition skips.
+  def block_names(source)
+    Liquid::ParseTreeVisitor.for(parse(source).root)
+      .add_callback_for(Liquid::Render) { |tag| tag.template_name_expr }.visit.flatten.compact.uniq
+  rescue Liquid::Error
+    []
+  end
+
+  # A template that gives exactly this text.
+  def escape(text) = text.gsub(/\{(?=[{%])/, "{{ '{' }}")
+
+  def parse(source) = Liquid::Template.parse(source.to_s, environment: ENVIRONMENT, line_numbers: true)
+
+  def render_with_problems(source, assigns, blocks)
+    template = parse(source)
+    context = Context.build(environment: ENVIRONMENT, environments: liquid_value(assigns),
+      registers: Liquid::Registers.new({file_system: blocks}.compact))
+    text = template.render(context, strict_variables: true, strict_filters: true)
     [text, template.errors.map(&:message).uniq]
   rescue Liquid::Error => e
     [nil, [e.message]]
