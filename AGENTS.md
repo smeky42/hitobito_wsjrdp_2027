@@ -141,6 +141,11 @@ How-to guides — authoritative, follow them:
 - [`doc/wsjrdp/liquid_templates.md`](doc/wsjrdp/liquid_templates.md) — texts
   from Liquid templates, for example for mails (`Wsjrdp::LiquidTemplate`:
   Jinja-like, strict, our German filters).
+- [`doc/wsjrdp/mail.md`](doc/wsjrdp/mail.md) — building mails
+  (`Wsjrdp::MailMessage`) with their EML and envelope, sending them
+  (`Wsjrdp::MailDelivery`) with the clients of a `mail_account` credential or
+  of the app's mail setup, the structured result, and the copy in the Sent
+  folder by IMAP (`Wsjrdp::ImapClient`).
 - [`doc/wsjrdp/credentials.md`](doc/wsjrdp/credentials.md) — the credential
   store under `Wsjrdp::Credentials`: the stage keys
   (`HITOBITO_CREDENTIAL_KEYS`, no committed key outside `test`, and never

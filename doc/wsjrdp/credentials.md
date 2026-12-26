@@ -11,7 +11,7 @@ its model, three write paths (`Deposit`, `Change`, `Rekey`), the lookup
 and a local file, the read model for the pages (`Overview`), the reader
 of typed instants ([`Wsjrdp::InstantInput`](instant_input.md)), the
 admin pages (see "The pages"), further fields and the kind
-`keycloak_admin`. **No consumer reads a credential yet.**
+`keycloak_admin`. The mail delivery reads `mail_account` ([mail](mail.md)).
 
 ## Terms
 
