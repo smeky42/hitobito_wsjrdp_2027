@@ -40,6 +40,8 @@ class MossExpense < ActiveRecord::Base
     class_name: "MossBooking",
     foreign_key: :moss_expense_id,
     dependent: :destroy
+  has_many :file_links, inverse_of: :moss_expense, class_name: "MossFileLink", dependent: :destroy
+  has_many :files, through: :file_links, source: :moss_file
 
   validates :type, inclusion: {in: %w[MossCardTransactionExpense MossInvoiceExpense
     MossReimbursementExpense MossTopUpExpense]}

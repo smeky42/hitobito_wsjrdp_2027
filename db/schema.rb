@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_25_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -911,6 +911,37 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 
+  create_table "moss_bank_transactions", comment: "Movements of the Moss wallet (API /v1/bank-transactions); their sum is the balance", force: :cascade do |t|
+    t.uuid "moss_bank_transaction_uuid", null: false, comment: "API field `id`"
+    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "API field `organisationId`"
+    t.uuid "moss_bank_account_uuid", comment: "API field `bankAccountId`"
+    t.bigint "fin_account_id", comment: "The wallet, found by moss_bank_account_uuid"
+    t.string "bank_transaction_type", null: false, comment: "API field `transactionType`: CARD, PAYOUT, TOP_UP, WITHDRAWAL, REPAYMENT"
+    t.decimal "signed_base_amount", precision: 20, scale: 3, null: false, comment: "API field `amount.amount`, fees included; negative = the wallet paid"
+    t.virtual "base_amount", type: :decimal, precision: 20, scale: 3, as: "abs(signed_base_amount)", stored: true
+    t.virtual "debit_credit", type: :string, as: "\nCASE\n    WHEN (signed_base_amount > (0)::numeric) THEN 'C'::text\n    ELSE 'D'::text\nEND", stored: true
+    t.string "base_currency", default: "EUR", null: false, comment: "API field `amount.currency`"
+    t.decimal "fees_base_amount", precision: 20, scale: 3, default: "0.0", null: false, comment: "Sum of the fees inside signed_base_amount; negative = the wallet paid"
+    t.date "booking_date", null: false, comment: "API field `bookingDate`"
+    t.date "value_date", comment: "API field `valueDate`"
+    t.string "counterparty", comment: "API field `counterparty`"
+    t.string "purpose", comment: "API field `purpose`"
+    t.bigint "moss_transaction_id", comment: "The Moss transaction this movement pays; NULL while none is found"
+    t.jsonb "moss_transaction_link_meta", default: {}, null: false, comment: "Provenance of moss_transaction_id (doc/fin/recon_linking.md)"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "API fields without a column, by their API path"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["booking_date"], name: "index_moss_bank_transactions_on_booking_date"
+    t.index ["fin_account_id"], name: "index_moss_bank_transactions_on_fin_account_id"
+    t.index ["moss_bank_transaction_uuid"], name: "index_moss_bank_transactions_on_moss_bank_transaction_uuid", unique: true
+    t.index ["moss_transaction_id"], name: "index_moss_bank_transactions_on_moss_transaction_id"
+    t.check_constraint "base_currency::text = 'EUR'::text", name: "chk_moss_bank_transactions_base_currency"
+  end
+
   create_table "moss_bookings", comment: "L3: one row per split -- the grain DATEV books at", force: :cascade do |t|
     t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.datetime "updated_at"
@@ -938,6 +969,14 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.jsonb "additional_info", default: {}, null: false, comment: "App-side annotations"
     t.integer "sub_row_number", null: false, comment: "CSV Sub-row Number of the defining export: split within the card transaction (card export) / within the expense (reimbursement export), line within the invoice (invoice export), 1 for a top-up"
     t.jsonb "contribution_subject_link_meta", default: {}, null: false
+    t.uuid "moss_line_uuid", comment: "API field `lines.id`; Moss can replace it, so it is not a key"
+    t.string "expense_subtype", comment: "API field `lines.expenseSubType`"
+    t.string "transaction_currency", comment: "API field `lines.amount.currency`: the currency of signed_transaction_amount"
+    t.decimal "valuation_base_amount", precision: 20, scale: 3, comment: "API field `lines.homeAmount.amount`, negative = expense; for a foreign invoice the value before the payment"
+    t.decimal "gross_percentage", precision: 7, scale: 2, comment: "API field `lines.grossPercentage`: the share of the booking in its expense"
+    t.datetime "moss_created_at", comment: "API field `lines.createTime`; new when Moss replaces the line"
+    t.datetime "moss_updated_at", comment: "API field `lines.updateTime`"
+    t.jsonb "dimension_items", default: {}, null: false, comment: "API field `lines.dimensions` without cost center and sphere: {moss_dimension_uuid: moss_dimension_item_uuid}"
     t.index ["account_number"], name: "index_moss_bookings_account_number"
     t.index ["base_amount"], name: "index_moss_bookings_base_amount"
     t.index ["contribution_subject_type", "contribution_subject_id"], name: "index_moss_bookings_contribution_subject"
@@ -945,6 +984,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.index ["moss_expense_id"], name: "index_moss_bookings_expense"
     t.index ["moss_transaction_id"], name: "index_moss_bookings_transaction"
     t.check_constraint "account_kind IS NULL OR (account_kind::text = ANY (ARRAY['BANK'::character varying::text, 'TRANSIT'::character varying::text, 'CLEARING'::character varying::text, 'LIABILITY'::character varying::text, 'CREDITOR'::character varying::text, 'DEBITOR'::character varying::text, 'INCOME'::character varying::text, 'EXPENSE'::character varying::text, 'EQUITY'::character varying::text, 'UNKNOWN'::character varying::text]))", name: "chk_moss_bookings_account_kind"
+    t.check_constraint "jsonb_typeof(dimension_items) = 'object'::text", name: "chk_moss_bookings_dimension_items"
     t.unique_constraint ["moss_expense_id", "sub_row_number"], deferrable: :deferred, name: "unq_moss_bookings_expense_sub_row"
   end
 
@@ -1039,7 +1079,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.datetime "updated_at"
     t.bigint "moss_transaction_id", null: false, comment: "FK moss_transactions (ON DELETE CASCADE)"
     t.string "type", null: false, comment: "STI: MossCardTransactionExpense | MossInvoiceExpense | MossReimbursementExpense | MossTopUpExpense"
-    t.uuid "moss_expense_uuid", null: false, comment: "CSV Unique Expense ID (reimbursement export); card, invoice and top-up shells: the transaction's moss_object_uuid"
+    t.uuid "moss_expense_uuid", comment: "CSV Unique Expense ID (reimbursement export), NULL while only the API knows the expense; card, invoice and top-up shells: the transaction's moss_object_uuid"
     t.integer "expense_number", default: 1, null: false, comment: "CSV Sub-row Number (balance export, reimbursements), else 1"
     t.decimal "signed_expense_base_amount", precision: 20, scale: 3, null: false, comment: "CSV Amount (balance export, reimbursements) / the transaction total (card, invoice, top-up)"
     t.virtual "expense_base_amount", type: :decimal, precision: 20, scale: 3, as: "abs(signed_expense_base_amount)", stored: true
@@ -1053,10 +1093,71 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.string "source_file", comment: "The CSV file the row was last imported from"
     t.text "comment", default: "", null: false, comment: "App-side free text"
     t.jsonb "additional_info", default: {}, null: false, comment: "App-side annotations"
+    t.boolean "self_issued_receipt", comment: "API field `lines.expenseMetadata.selfIssuedReceipt` (reimbursements)"
     t.index ["moss_expense_uuid"], name: "index_moss_expenses_expense_uuid", unique: true
     t.index ["moss_transaction_id"], name: "index_moss_expenses_transaction"
     t.index ["type"], name: "index_moss_expenses_type"
     t.unique_constraint ["moss_transaction_id", "expense_number"], deferrable: :deferred, name: "unq_moss_expenses_transaction_expense_number"
+  end
+
+  create_table "moss_fees", comment: "Fees of Moss: one row for each fee of a card payment or a payout", force: :cascade do |t|
+    t.bigint "moss_transaction_id", comment: "NULL while the bank transaction has no Moss transaction"
+    t.bigint "moss_bank_transaction_id", comment: "NULL while only the Moss expense is known"
+    t.string "fee_type", null: false, comment: "API field `fees.feeType` or `lines.expenseType`: FX_FEE, PAYMENT_FEE"
+    t.decimal "signed_base_amount", precision: 20, scale: 3, null: false, comment: "API field `fees.amount.amount`; negative = the wallet paid"
+    t.virtual "base_amount", type: :decimal, precision: 20, scale: 3, as: "abs(signed_base_amount)", stored: true
+    t.string "base_currency", default: "EUR", null: false, comment: "API field `fees.amount.currency`"
+    t.boolean "included_in_transaction", null: false, comment: "true: part of moss_transactions.signed_total_base_amount (cards); false: on top of it (payouts)"
+    t.uuid "moss_bank_fee_uuid", comment: "API field `fees.id` of the bank transaction"
+    t.uuid "moss_line_uuid", comment: "API field `lines.id` of the FX_FEE line; Moss can replace it"
+    t.string "posting_text", default: "", null: false, comment: "API field `lines.bookingText` of the FX_FEE line"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "API fields without a column, by their API path"
+    t.datetime "moss_created_at", comment: "API field `lines.createTime` of the FX_FEE line"
+    t.datetime "moss_updated_at", comment: "API field `lines.updateTime` of the FX_FEE line"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moss_bank_fee_uuid"], name: "index_moss_fees_on_moss_bank_fee_uuid", unique: true
+    t.index ["moss_bank_transaction_id"], name: "index_moss_fees_on_moss_bank_transaction_id"
+    t.index ["moss_line_uuid"], name: "index_moss_fees_on_moss_line_uuid", unique: true
+    t.index ["moss_transaction_id"], name: "index_moss_fees_on_moss_transaction_id"
+    t.check_constraint "base_currency::text = 'EUR'::text", name: "chk_moss_fees_base_currency"
+  end
+
+  create_table "moss_file_links", comment: "Owners of the Moss files (API field `linkedResources`)", force: :cascade do |t|
+    t.bigint "moss_file_id", null: false
+    t.bigint "moss_transaction_id", null: false
+    t.bigint "moss_expense_id", comment: "The expense of a reimbursement; NULL if the file belongs to the whole transaction"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moss_expense_id"], name: "index_moss_file_links_on_moss_expense_id"
+    t.index ["moss_file_id", "moss_expense_id"], name: "index_moss_file_links_on_file_and_expense", unique: true, where: "(moss_expense_id IS NOT NULL)"
+    t.index ["moss_file_id", "moss_transaction_id"], name: "index_moss_file_links_on_file_and_transaction", unique: true, where: "(moss_expense_id IS NULL)"
+    t.index ["moss_transaction_id"], name: "index_moss_file_links_on_moss_transaction_id"
+  end
+
+  create_table "moss_files", comment: "Receipts in Moss (API /v1/files), without their contents", force: :cascade do |t|
+    t.uuid "moss_file_uuid", null: false, comment: "API field `id`"
+    t.uuid "moss_organisation_uuid", default: "ee55d234-7890-4bd2-8617-5f2f4c1d605a", comment: "API field `organisationId`"
+    t.string "name", comment: "API field `name`"
+    t.string "original_name", comment: "API field `originalName`"
+    t.bigint "size_bytes", comment: "API field `size`"
+    t.datetime "moss_created_at", comment: "API field `createTime`"
+    t.jsonb "other_moss_columns", default: {}, null: false, comment: "API fields without a column, by their API path"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
+    t.text "comment", default: "", null: false, comment: "Hitobito's own note on the row"
+    t.jsonb "additional_info", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moss_file_uuid"], name: "index_moss_files_on_moss_file_uuid", unique: true
   end
 
   create_table "moss_payment_terms", comment: "Moss payment terms (API /v1/payment-terms)", force: :cascade do |t|
@@ -1171,7 +1272,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.datetime "updated_at"
     t.string "type", null: false, comment: "STI: MossCardTransaction | MossInvoice | MossReimbursement | MossTopUp"
     t.virtual "expense_type", type: :string, as: "\nCASE type\n    WHEN 'MossCardTransaction'::text THEN 'card_transaction'::text\n    WHEN 'MossInvoice'::text THEN 'invoice'::text\n    WHEN 'MossReimbursement'::text THEN 'reimbursement'::text\n    ELSE 'top_up'::text\nEND", stored: true
-    t.uuid "moss_transaction_uuid", null: false, comment: "First seen CSV Transaction ID (card + balance exports); every id seen is in all_moss_transaction_uuids"
+    t.uuid "moss_transaction_uuid", comment: "First seen CSV Transaction ID (card + balance exports); every id seen is in all_moss_transaction_uuids; NULL for an invoice or reimbursement the wallet has not paid"
     t.string "moss_transaction_state", comment: "CSV Transaction State (card + balance exports)"
     t.string "status", comment: "App-side status"
     t.string "transaction_type", comment: "CSV Transaction Type (card + balance exports)"
@@ -1234,7 +1335,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.string "submitted_by", comment: "CSV Submitted By (reimbursement + invoice exports)"
     t.uuid "moss_reimbursement_uuid", comment: "CSV Linked Reimbursement ID (balance export) = the reimbursement export's Unique Reimbursement ID"
     t.uuid "moss_invoice_uuid", comment: "CSV Linked Invoice ID (balance export) = the invoice export's Invoice ID"
-    t.bigint "fin_account_id", comment: "The Moss wallet"
+    t.bigint "fin_account_id", comment: "The Moss wallet; NULL unless the wallet paid"
     t.bigint "recipient_id", comment: "Person the money is paid to (belongs_to :recipient)"
     t.jsonb "recipient_link_meta", default: {}, null: false, comment: "Provenance of recipient_id (doc/fin/recon_linking.md)"
     t.bigint "clearing_datev_booking_id", comment: "datev_bookings: the clearing booking (creditor -> 36100)"
@@ -1254,6 +1355,25 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
     t.date "value_date", comment: "CSV Value date (custom statement)"
     t.virtual "moss_object_uuid", type: :uuid, null: false, comment: "Identity of the row: Moss Expense id (reimbursement, invoice) or the first seen Transaction ID (card, top-up)", as: "COALESCE(moss_reimbursement_uuid, moss_invoice_uuid, moss_transaction_uuid)", stored: true
     t.bigint "internal_transfer_id"
+    t.string "moss_status", comment: "API field `status`: DRAFT, SUBMITTED, REVIEWED, APPROVED, COMPLETED, REJECTED, ..."
+    t.string "payment_status", comment: "API field `expenseMetadata.paymentStatus`: NOT_PAID, IN_EXECUTION, COMPLETED, ..."
+    t.string "payment_channel", comment: "API field `expenseMetadata.paymentChannel`: WALLET, MANUAL, SEPA_FILE, ...; cards: CARD, APPLE_PAY, ..."
+    t.string "export_status", comment: "API field `exportMetadata.exportStatus`"
+    t.string "expense_subtype", comment: "API field `expenseSubType`"
+    t.string "receipt_status", comment: "API field `expenseMetadata.receiptStatus` (cards)"
+    t.string "einvoice_compliance_status", comment: "API field `expenseMetadata.einvoiceEn16931ComplianceStatus` (invoices), `einvoiceComplianceStatus` (cards)"
+    t.uuid "created_by_moss_user_uuid", comment: "API field `createdBy` (moss_users.moss_user_uuid)"
+    t.string "payment_recipient_type", comment: "API field `expenseMetadata.paymentRecipientType` (reimbursements): USER or SUPPLIER_ACCOUNT"
+    t.uuid "payment_recipient_uuid", comment: "API field `expenseMetadata.paymentRecipientId`: a user or a supplier, see payment_recipient_type"
+    t.uuid "moss_supplier_uuid", comment: "API field `supplierId` (moss_suppliers.moss_supplier_uuid)"
+    t.uuid "moss_card_uuid", comment: "API field `expenseMetadata.cardId` (cards)"
+    t.uuid "moss_purchase_request_uuids", default: [], null: false, comment: "API field `expenseMetadata.linkedPurchaseRequestIds` (invoices)", array: true
+    t.decimal "valuation_base_amount", precision: 20, scale: 3, comment: "API field `homeAmount.amount`, negative = expense; for a foreign invoice the value before the payment"
+    t.datetime "card_paid_at", comment: "API field `expenseMetadata.userTransactionTime` (cards)"
+    t.datetime "moss_created_at", comment: "API field `createTime`"
+    t.datetime "moss_updated_at", comment: "API field `updateTime`"
+    t.datetime "last_seen_at", comment: "Last sync that returned the row"
+    t.datetime "moss_removed_at", comment: "Set when a sync no longer returned the row; cleared when it comes back"
     t.index ["all_moss_transaction_uuids"], name: "index_moss_transactions_all_uuids", using: :gin
     t.index ["camt_transaction_id"], name: "index_moss_transactions_camt"
     t.index ["clearing_datev_booking_id"], name: "index_moss_transactions_clearing_datev"
@@ -2603,11 +2723,18 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000100) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "calendar_tags", "tags", on_delete: :cascade
   add_foreign_key "datev_bookings", "datev_booking_batches", on_delete: :nullify
+  add_foreign_key "moss_bank_transactions", "moss_transactions", on_delete: :nullify
+  add_foreign_key "moss_bank_transactions", "wsjrdp_fin_accounts", column: "fin_account_id", on_delete: :restrict
   add_foreign_key "moss_bookings", "datev_bookings", column: "expense_datev_booking_id", on_delete: :nullify
   add_foreign_key "moss_bookings", "moss_expenses", on_delete: :cascade
   add_foreign_key "moss_bookings", "moss_transactions", on_delete: :cascade
   add_foreign_key "moss_dimension_items", "people", column: "manager_person_id", on_delete: :nullify
   add_foreign_key "moss_expenses", "moss_transactions", on_delete: :cascade
+  add_foreign_key "moss_fees", "moss_bank_transactions", on_delete: :restrict
+  add_foreign_key "moss_fees", "moss_transactions", on_delete: :restrict
+  add_foreign_key "moss_file_links", "moss_expenses", on_delete: :cascade
+  add_foreign_key "moss_file_links", "moss_files", on_delete: :cascade
+  add_foreign_key "moss_file_links", "moss_transactions", on_delete: :cascade
   add_foreign_key "moss_transactions", "datev_bookings", column: "clearing_datev_booking_id", on_delete: :nullify
   add_foreign_key "moss_transactions", "wsjrdp_camt_transactions", column: "camt_transaction_id", on_delete: :nullify
   add_foreign_key "moss_transactions", "wsjrdp_internal_transfers", column: "internal_transfer_id", on_delete: :nullify

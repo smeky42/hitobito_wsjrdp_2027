@@ -27,6 +27,11 @@ class WsjrdpFinAccount < ActiveRecord::Base
     class_name: "MossTransaction",
     dependent: :restrict_with_error
 
+  has_many :moss_bank_transactions,
+    foreign_key: "fin_account_id",
+    inverse_of: :fin_account,
+    dependent: :restrict_with_error
+
   # The wallet STATEMENT is a list of bookings, not of payments: the booking is
   # the row the FIN views act on (it carries the contribution subject, the
   # accounting-entry link and the deny list) and the only one with a route of

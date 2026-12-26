@@ -106,6 +106,8 @@ cancel. The flag is informational (make reversals visible/filterable).
 | `moss_card_transactions` / `_bookings` | numeric(20,3) | signed inputs + generated unsigned views | `debit_credit` D/C (generated from the sign) | `base_*` / `transaction_*` on the lines | `exchange_rate` (28,12), derived |
 | `moss_balance_movements` | numeric(20,3) | signed (− = charge) | none | `currency` (= account EUR) / `original_*` | `conversion_rate` (20,8): **junk (1.0) on FX rows** |
 | `wsjrdp_camt_transactions` | numeric(20,3) | signed input (`signed_base_amount`) + generated `base_amount` = ABS | `debit_credit` D/C, generated from `credit_debit_indication` (which stays as the ISO CRDT/DBIT source mirror) | EUR only (`base_currency` = EUR, checked) | — (EUR only) |
+| `moss_bank_transactions` | numeric(20,3) | signed input (`signed_base_amount`, fees included) + generated `base_amount`; `fees_base_amount` signed (− = charge) | `debit_credit` D/C (generated from the sign) | EUR only (`base_currency` = EUR, checked) | — (EUR only) |
+| `moss_fees` | numeric(20,3) | signed input (`signed_base_amount`, − = charge) + generated `base_amount` | none | EUR only (`base_currency` = EUR, checked) | — (EUR only) |
 
 Not to be touched: `accounting_entries` (`amount_cents`, hitobito
 heritage) keeps its integer-cents dialect; this document only maps it.
