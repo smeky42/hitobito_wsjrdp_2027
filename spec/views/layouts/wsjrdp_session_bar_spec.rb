@@ -54,7 +54,7 @@ describe "layouts/_wsjrdp_session_bar" do
 
   def impersonate_path(person) = "/groups/#{person.primary_group_id}/people/#{person.id}/impersonate"
 
-  describe "with the menu of the development setup" do
+  describe "with the dev menu" do
     before { allow(view).to receive(:dev_menu_item?).and_return(true) }
 
     def menu_item_url = @doc.at_css("button[hidden][data-wsj-menu-item]")["data-url"]

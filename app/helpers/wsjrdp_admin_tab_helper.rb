@@ -46,7 +46,7 @@ module WsjrdpAdminTabHelper
     person.present? && (person.root? || person.groups_with_permission(:admin).present?)
   end
 
-  # Whether the page works together with the menu of the development setup
+  # Whether the page works together with the dev menu
   def dev_menu_item?
     Rails.env.development? && admin_tab_permitted?
   end

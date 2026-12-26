@@ -101,7 +101,7 @@
         %button.wsjrdp-bar-action{type: "button", title: reset_label, "aria-label": reset_label, data: {wsjrdp_session_action: "post", url: session_settings_path(max_finance_permission: "", finance_tier_bar: "ondemand")}}
           = icon('times-circle')
           %span.wsjrdp-bar-action-label= reset_label
-  -# An entry for the menu of the development setup
+  -# An entry for the dev menu
   - if show_dev_menu_item
     :css
       html:not([data-wsj-menu]) .wsjrdp-admin-tab-dev-menu { display: none; }
