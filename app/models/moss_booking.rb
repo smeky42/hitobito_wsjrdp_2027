@@ -61,6 +61,8 @@ class MossBooking < ActiveRecord::Base
     class_name: "AccountingEntry",
     dependent: :nullify
 
+  validate :dimension_items_are_uuids
+
   attribute :accounting_entry_id, :integer
 
   delegate :moss_transaction_uuid, :currency, :currency_original, :exchange_rate,
@@ -258,5 +260,13 @@ class MossBooking < ActiveRecord::Base
     post = " (#{amount_eur_display})"
     length -= (pre.size + post.size)
     "#{pre}#{truncate(description.to_s, length: length)}#{post}"
+  end
+
+  private
+
+  def dimension_items_are_uuids
+    return if dimension_items.is_a?(Hash) && dimension_items.flatten.all? { |id| Wsjrdp::Sync::Plan::UUID_PATTERN.match?(id.to_s) }
+
+    errors.add(:dimension_items, :invalid)
   end
 end

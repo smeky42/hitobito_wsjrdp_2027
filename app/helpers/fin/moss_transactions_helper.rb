@@ -308,7 +308,7 @@ module Fin::MossTransactionsHelper
   # The Moss workflow states: the transaction's and, for an invoice, the
   # invoice's.
   def fin_format_moss_transaction_moss_status(tx)
-    [tx.moss_transaction_state, tx.invoice_status].compact_blank.join(" · ")
+    [tx.moss_status, tx.moss_transaction_state, tx.invoice_status].compact_blank.join(" · ")
   end
 
   def fin_format_moss_transaction_signed_total_base_amount(tx)

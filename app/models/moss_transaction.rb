@@ -80,6 +80,14 @@ class MossTransaction < ActiveRecord::Base
     inverse_of: :moss_transaction,
     class_name: "MossBooking",
     dependent: :destroy
+  has_many :file_links, inverse_of: :moss_transaction, class_name: "MossFileLink", dependent: :destroy
+  has_many :files, -> { distinct }, through: :file_links, source: :moss_file
+
+  has_many :fees, inverse_of: :moss_transaction, class_name: "MossFee", dependent: :restrict_with_error
+
+  # The movements of the wallet that pay this transaction.
+  has_many :bank_transactions, inverse_of: :moss_transaction, class_name: "MossBankTransaction",
+    dependent: :nullify
 
   validates :type, inclusion: {in: %w[MossCardTransaction MossInvoice MossReimbursement MossTopUp]}
 

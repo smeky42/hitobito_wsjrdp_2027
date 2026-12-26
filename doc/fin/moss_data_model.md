@@ -419,6 +419,32 @@ accounts, personal accounts) are separate rows in the `wsjrdp_*` tables. A
 number row links only the Moss record that owns its number (`moss_uuid`);
 see [`master_numbers.md`](master_numbers.md).
 
+### 4.4 Transactions that the wallet has not paid, bank transactions and files
+
+The tables below, and the columns of `moss_transactions` and `moss_bookings` with the comment "API field", are for the data of the
+Moss API. No sync fills them yet.
+
+- **Paid from the wallet** means: `moss_transactions.fin_account_id` is set. Then `booking_date` and `moss_transaction_uuid` are normally set
+  too. An unpaid invoice or reimbursement has neither, and `moss_transaction_uuid` is NULL. Its identity is `moss_object_uuid`.
+- `moss_status`, `payment_status` and `export_status` contain the values of Moss. They are for display and filters. `status`
+  belongs to the app.
+- `moss_expenses.moss_expense_uuid` is NULL for an expense of a reimbursement that only the API knows. The API has no object and no id for
+  this level: `grossPercentage` of the line items adds up to 100 for each expense.
+
+| Table | Contents |
+| --- | --- |
+| `moss_bank_transactions` | each movement of the wallet. `signed_base_amount` contains the fees, so the sum is the balance in Moss. `moss_transaction_id` is the transaction it pays |
+| `moss_fees` | each fee of a card payment or a payout. It is no booking. `included_in_transaction` is true for a card payment, whose amount contains the fee, and false for a payout |
+| `moss_files`, `moss_file_links` | name, size and owners of the receipts. A file belongs to a transaction or to one expense of a reimbursement. The contents stay in Moss |
+
+`moss_bookings.dimension_items` contains the other dimensions of a booking as `{moss_dimension_uuid: moss_dimension_item_uuid}`. Cost center and sphere
+have their own columns.
+
+`valuation_base_amount` is the value that Moss gives, `signed_base_amount` the amount that was really paid. They differ for a paid foreign invoice.
+
+`signed_total_base_amount` contains the fee of a foreign card payment, but not the fees of a foreign invoice. Use
+`moss_bank_transactions` for the balance and `moss_transactions` for costs.
+
 ---
 
 ## 5. Field reference per entity
