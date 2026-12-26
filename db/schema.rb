@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_25_000200) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_25_000500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -2455,6 +2455,33 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000200) do
     t.check_constraint "number::text ~ '^[A-Za-z0-9]+$'::text OR ascii(number::text) >= 33 AND ascii(number::text) <= 126 AND number::text !~ '^[A-Za-z0-9]'::text", name: "chk_ledger_account_number_format"
   end
 
+  create_table "wsjrdp_mail_templates", comment: "Mails to people: Liquid templates, recipients and sender", force: :cascade do |t|
+    t.string "namespace", default: "mails", null: false
+    t.string "key", null: false, comment: "Names the template within its namespace"
+    t.string "category", comment: "Classification, e.g. deregistration"
+    t.string "name", null: false
+    t.text "description", default: "", null: false, comment: "Purpose of the mail and when it is sent"
+    t.string "body_kind", default: "text", null: false
+    t.text "subject", default: "", null: false, comment: "Liquid template"
+    t.text "text_body", default: "", null: false, comment: "Liquid template"
+    t.text "html_body", default: "", null: false, comment: "Liquid template"
+    t.string "signature_kind"
+    t.string "recipient_rule", default: "mailing", null: false
+    t.string "extra_to", default: [], null: false, comment: "Added to the addresses of the rule", array: true
+    t.string "extra_cc", default: [], null: false, comment: "Added to the addresses of the rule", array: true
+    t.string "extra_bcc", default: [], null: false, comment: "Added to the addresses of the rule", array: true
+    t.string "reply_to", default: [], null: false, comment: "Replaces the addresses of the rule", array: true
+    t.string "from", comment: "Replaces the From header of the rule; also Name <address>"
+    t.string "mail_from", comment: "SMTP envelope sender; empty: default sender"
+    t.string "sent_mailbox", comment: "Address of the mailbox whose Sent folder gets the copy; empty: the one of From; none: no copy"
+    t.string "attachments", default: [], null: false, comment: "Documents the app attaches: deregistration_form, deregistration_confirmation. Not attached yet", array: true
+    t.text "comment", default: "", null: false
+    t.jsonb "additional_info", default: {}, null: false, comment: "Reserved for future use"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["namespace", "key"], name: "index_wsjrdp_mail_templates_on_namespace_and_key", unique: true
+  end
+
   create_table "wsjrdp_notes", id: :serial, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "updated_at"
@@ -2710,6 +2737,23 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000200) do
     t.index ["warnings_confirmed_by_id"], name: "index_wsjrdp_sync_runs_on_warnings_confirmed_by_id"
   end
 
+  create_table "wsjrdp_text_blocks", comment: "Texts and Liquid templates to use in other templates", force: :cascade do |t|
+    t.string "namespace", default: "texts", null: false
+    t.string "key", null: false, comment: "Names the text within its namespace"
+    t.bigint "person_id"
+    t.string "category", comment: "Classification, e.g. signature"
+    t.string "name", null: false
+    t.text "description", default: "", null: false, comment: "Purpose and the values the text needs"
+    t.string "format", default: "plain", null: false
+    t.text "body", default: "", null: false
+    t.text "comment", default: "", null: false
+    t.jsonb "additional_info", default: {}, null: false, comment: "Reserved for future use"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["namespace", "key"], name: "index_wsjrdp_text_blocks_on_namespace_and_key", unique: true
+    t.index ["person_id"], name: "index_wsjrdp_text_blocks_on_person_id"
+  end
+
   add_foreign_key "accounting_entries", "accounting_entries", column: "reversed_by_id"
   add_foreign_key "accounting_entries", "accounting_entries", column: "reverses_id"
   add_foreign_key "accounting_entries", "datev_bookings", on_delete: :nullify
@@ -2780,4 +2824,5 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_25_000200) do
   add_foreign_key "wsjrdp_sync_runs", "people", column: "started_by_id", on_delete: :nullify
   add_foreign_key "wsjrdp_sync_runs", "people", column: "warnings_confirmed_by_id", on_delete: :nullify
   add_foreign_key "wsjrdp_sync_runs", "wsjrdp_credentials", column: "credential_id", on_delete: :nullify
+  add_foreign_key "wsjrdp_text_blocks", "people", on_delete: :nullify
 end

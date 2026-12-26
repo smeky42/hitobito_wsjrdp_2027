@@ -1,6 +1,31 @@
 de:
   activemodel:
     attributes:
+      wsjrdp_mail_template:
+        name: Name
+        namespace: Namespace
+        signature_kind: Signatur
+        key: Schlüssel
+        category: Kategorie
+        body_kind: Art
+        recipient_rule: Empfängerregel
+        extra_to: Extra To
+        extra_cc: Extra Cc
+        extra_bcc: Extra Bcc
+        reply_to: Reply-To
+        from: From
+        mail_from: MAIL FROM
+        sent_mailbox: Ablage in Sent von
+        subject: Subject
+        text_body: Text
+        attachments: Anhänge
+      wsjrdp_text_block:
+        name: Name
+        namespace: Namespace
+        key: Schlüssel
+        category: Kategorie
+        format: Art
+        body: Text
       moss_supplier:
         iban: IBAN
         bic: BIC
@@ -139,6 +164,14 @@ de:
           buddy_self: "darf nicht deine eigene Buddy ID sein."
           buddy_no_ul: "muss zu einer Person gehören, die Unit Leader ist."
           buddy_no_yp: "muss zu einer Person gehören, die Youth Participant ist."
+        wsjrdp_mail_template:
+          not_a_name: "darf nur Kleinbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen."
+          no_address: "enthält keine gültige E-Mail-Adresse."
+        wsjrdp_text_block:
+          not_a_name: "darf nur Kleinbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen."
+          not_a_key: "darf nur Kleinbuchstaben, Ziffern und _ enthalten und muss mit einem Buchstaben beginnen, oder person:<ID> sein."
+          no_person: "nennt eine Person, die es nicht gibt."
+          used: "lässt sich nicht ändern, der Baustein wird verwendet in: %{texts}"
         wsjrdp_cost_center:
           attributes:
             base:

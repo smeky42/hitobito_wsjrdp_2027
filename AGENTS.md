@@ -141,6 +141,12 @@ How-to guides — authoritative, follow them:
 - [`doc/wsjrdp/liquid_templates.md`](doc/wsjrdp/liquid_templates.md) — texts
   from Liquid templates, for example for mails (`Wsjrdp::LiquidTemplate`:
   Jinja-like, strict, our German filters).
+- [`doc/wsjrdp/text_blocks.md`](doc/wsjrdp/text_blocks.md) — the texts that
+  Liquid templates share by `{% render "key" %}` (`WsjrdpTextBlock`), for
+  example signatures: names, blocks of a person, values in a block, checks.
+- [`doc/wsjrdp/mail_templates.md`](doc/wsjrdp/mail_templates.md) — the mails to
+  people (`WsjrdpMailTemplate`: Liquid texts, recipient rule, sender), which
+  settings of the scripts' mailings they cover, and what is still open.
 - [`doc/wsjrdp/mail.md`](doc/wsjrdp/mail.md) — building mails
   (`Wsjrdp::MailMessage`) with their EML and envelope, sending them
   (`Wsjrdp::MailDelivery`) with the clients of a `mail_account` credential or
