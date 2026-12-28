@@ -10,12 +10,11 @@
 module Sheet
   class Fin::Fees < Base
     class Fin::WsjrdpPaymentPlan < Base
-      class_attribute :always_render_parent
       self.parent_sheet = Sheet::Fin::Fees
-      self.always_render_parent = true
 
       def title
-        "WSJRDP Ratenpläne"
+        payment_mode = entry.single_payment ? "Einmalzahlung" : "Raten"
+        "Ratenplan #{[entry.wsjrdp_role, payment_mode, entry.payment_method_display].compact.join(" · ")}"
       end
     end
   end
