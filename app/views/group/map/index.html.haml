@@ -74,7 +74,7 @@
           .form-check.form-check-inline
             %input.form-check-input.unit-code-filter-checkbox{type: "checkbox", value: unit_code, id: unit_code, checked: true}
             %label.form-check-label{for: unit_code}
-              %div.color-box{ :style => "background-color: #{unit_code};" }
+              %div.color-box{ :style => "background-color: #{unit_color(unit_code)};" }
               = unit_code
         %input.form-check-input.unit-code-filter-checkbox{type: "checkbox", value: "null", id: "unit_code_null", checked: true}
         %label.form-check-label{for: "unit_code_null"}
@@ -84,6 +84,11 @@
 
 :javascript
   (function() {
+    function escapeHtml(text) {
+      return String(text ?? '').replace(/[&<>"']/g, c =>
+        ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    }
+
     function initMap() {
       if ($('#map').length === 0) return;
 
@@ -125,17 +130,17 @@
           iconSize: [32, 48],
           iconAnchor: [16, 48],
           popupAnchor: [0, -48],
-          html: '<div style="--marker-color: ' + (m.unit_code == null ? '#666666' : m.unit_code) + '" class="marker-pin"><div class="icon"></div></div>'
+          html: '<div style="--marker-color: ' + m.unit_color + '" class="marker-pin"><div class="icon"></div></div>'
         });
 
         var location = [m.latitude, m.longitude];
         var marker = L.marker(location, { icon: icon });
         marker.bindPopup(`
-          <a href="/groups/${m.primary_group_id}/people/${m.id}" target="_blank"><b>${m.first_name} ${m.last_name}</a></b><br />
-          ${m.role}<br />
-          ${m.rdp_association} ${m.rdp_association_region} <br />
-          ${m.rdp_association_sub_region} <br />
-          ${m.rdp_association_group}
+          <a href="/groups/${m.primary_group_id}/people/${m.id}" target="_blank"><b>${escapeHtml(m.first_name)} ${escapeHtml(m.last_name)}</b></a><br />
+          ${escapeHtml(m.role)}<br />
+          ${escapeHtml(m.rdp_association)} ${escapeHtml(m.rdp_association_region)} <br />
+          ${escapeHtml(m.rdp_association_sub_region)} <br />
+          ${escapeHtml(m.rdp_association_group)}
         `);
 
         allMarkers.push({
