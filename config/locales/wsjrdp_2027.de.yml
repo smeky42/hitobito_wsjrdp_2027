@@ -320,6 +320,9 @@ de:
         support_cmt_mail_addresses: E-Mail Adressen Support-CMT
         support_cmt_mail_addresses_string: E-Mail Adressen Support-CMT
       wsjrdp_payment_plan:
+        wsjrdp_role: Rolle im Kontingent
+        single_payment: Einmalzahlung
+        comment: Kommentar
         installments_string: Ratenplan
         payment_method: Zahlungsart
         payment_method_display: Zahlungsart
