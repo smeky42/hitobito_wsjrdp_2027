@@ -87,6 +87,7 @@ module HitobitoWsjrdp2027
 
       # Controllers
       PeopleController.prepend Wsjrdp2027::PeopleController
+      PeopleController.before_render_edit :load_rdp_groups
       # History, log and security tools at /people/:id/... too, in the
       # primary group.
       [Person::HistoryController, Person::LogController, Person::SecurityToolsController].each do |controller|

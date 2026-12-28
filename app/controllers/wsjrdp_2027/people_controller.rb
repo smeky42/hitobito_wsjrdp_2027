@@ -67,15 +67,6 @@ module Wsjrdp2027::PeopleController
     attrs
   end
 
-  # Override crud_controller
-  # Display a form to edit an exisiting entry of this model.
-  #   GET /entries/1/edit
-  def edit(&block)
-    @rdp_groups = YAML.load_file(HitobitoWsjrdp2027::Wagon.root.join("config/rdp_groups.yml"))[Rails.env]
-
-    respond_with(entry, &block)
-  end
-
   # Without a group in the URL (/people/:id) the route helpers of the page
   # that take the group from the current URL -- group_person_tags_path(person_id:
   # ..., name: ...) of the tags and the like -- take the default group (#parent).
@@ -87,6 +78,10 @@ module Wsjrdp2027::PeopleController
   end
 
   private
+
+  def load_rdp_groups
+    @rdp_groups = YAML.load_file(HitobitoWsjrdp2027::Wagon.root.join("config/rdp_groups.yml"))[Rails.env]
+  end
 
   # Links to people the viewer may not see stay as they are
   # (Wsjrdp2027::Concerns::FamilyMembersParams).
