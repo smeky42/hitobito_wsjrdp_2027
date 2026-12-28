@@ -7,6 +7,7 @@ module ContractHelper
   extend ActiveSupport::Concern
 
   GOOD_CONDUCT_MISSING_TAG = "eFZ-Einsicht-fehlt"
+  NO_UNIT_COLOR = "#666666"
 
   included do
     # each person has a primary group which defines the price and role type
@@ -55,25 +56,20 @@ module ContractHelper
     end
 
     def valid_unit_code?(unit_code)
-      if unit_code.blank?
-        false
-      else
-        !!(/^#?[0-9A-Fa-f]{6}$/ =~ unit_code)
-      end
+      normalized_unit_code_or_nil(unit_code).present?
     end
 
     def normalized_unit_code_or_nil(unit_code)
-      if unit_code.nil? || unit_code.blank?
-        nil
-      elsif !!(/^#[0-9A-Fa-f]{6}$/ =~ unit_code)
-        unit_code.upcase
-      elsif !!(/^[0-9A-Fa-f]{6}$/ =~ unit_code)
-        "#" + unit_code.upcase
-      end
+      hex_digits = unit_code.to_s[/\A#?(\h{6})\z/, 1]
+      "##{hex_digits.upcase}" if hex_digits
     end
 
     def normalized_unit_code(unit_code)
       normalized_unit_code_or_nil(unit_code) || unit_code
+    end
+
+    def unit_color(unit_code)
+      normalized_unit_code_or_nil(unit_code) || NO_UNIT_COLOR
     end
 
     # rubocop:disable Metrics/MethodLength

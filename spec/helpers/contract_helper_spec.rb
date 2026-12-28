@@ -149,4 +149,23 @@ describe ContractHelper do
       end
     end
   end
+
+  describe "#unit_color" do
+    it "takes a code of six hex digits, with or without #" do
+      expect(helper.unit_color("#8A9A5B")).to eq("#8A9A5B")
+      expect(helper.unit_color("8a9a5b")).to eq("#8A9A5B")
+    end
+
+    [nil, "", "red", "#FFF", "#8A9A5BFF", "#8A9A5B;x", "#8A9A5B\n<b>", "<b>\n#8A9A5B"].each do |code|
+      it "is gray for #{code.inspect}" do
+        expect(helper.unit_color(code)).to eq("#666666")
+      end
+    end
+  end
+
+  it "escapes a unit code that has a valid line among others" do
+    display = helper.make_unit_code_display("#8A9A5B\n<script>", search_link: true)
+
+    expect(ERB::Util.html_escape(display)).not_to include("<script>")
+  end
 end

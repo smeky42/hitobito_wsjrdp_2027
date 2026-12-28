@@ -59,7 +59,9 @@ class Group::MapController < ApplicationController
     end
 
     @unit_codes = Set.new(@people.to_a.map { |p| p.unit_code }.select { |uc| uc }).to_a.sort
-    @people_json = @people.to_json(only: [*selected_cols, "role", "unit_code"])
+    @people_json = @people.map { |p|
+      p.as_json(only: [*selected_cols, "role", "unit_code"]).merge("unit_color" => unit_color(p.unit_code))
+    }.to_json
 
     render :index
   end
