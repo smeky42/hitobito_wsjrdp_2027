@@ -30,7 +30,6 @@ class Fin::WsjrdpCamtTransactionsController < Fin::FinController
 
   helper_method :camt_transaction
   helper_method :permitted_attrs
-  helper_method :camt_transaction_return_url
   helper_method :camt_transaction_path
   helper_method :matching_accounting_entries
 
@@ -174,10 +173,6 @@ class Fin::WsjrdpCamtTransactionsController < Fin::FinController
       @ctx = Fin::AttrFormatContext.regular
       render :edit, status: :unprocessable_entity
     end
-  end
-
-  def camt_transaction_return_url(entry = nil)
-    params[:return_url].presence || camt_transaction_path(entry)
   end
 
   def matching_accounting_entries

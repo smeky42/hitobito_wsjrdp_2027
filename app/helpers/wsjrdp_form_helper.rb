@@ -76,9 +76,13 @@ module WsjrdpFormHelper
     @help_texts ||= HelpTexts::Renderer.new(form.template)
   end
 
-  def _url_host_allowed?(url)
-    URI(url.to_s).host == request.host
-  rescue ArgumentError, URI::Error
+  def _url_on_this_site?(url)
+    # Browsers drop tabs and line breaks in a URL: "/\t/host" is "//host".
+    return false if url.blank? || url.match?(/[[:cntrl:]]/)
+
+    uri = URI.parse(url)
+    url.match?(%r{\A/(?![/\\])}) || (uri.is_a?(URI::HTTP) && uri.host == request.host)
+  rescue URI::Error
     false
   end
 
@@ -234,13 +238,7 @@ module WsjrdpFormHelper
     end
 
     def return_url_or_fallback(fallback)
-      if params[:return_url].present?
-        params[:return_url]
-      elsif request.referer && _url_host_allowed?(request.referer)
-        request.referer
-      else
-        fallback
-      end
+      [params[:return_url].to_s, request.referer].find { |url| _url_on_this_site?(url) } || fallback
     end
   end
 end
