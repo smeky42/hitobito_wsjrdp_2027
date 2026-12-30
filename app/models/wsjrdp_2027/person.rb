@@ -221,8 +221,8 @@ module Wsjrdp2027::Person
       i18n_setter :gender, (GENDERS + [nil])
 
       validate :validate_iban_format
-      validate :validate_buddy_id_ul
-      validate :validate_buddy_id_yp
+      validate :validate_buddy_id_ul, if: :buddy_id_ul_changed?
+      validate :validate_buddy_id_yp, if: :buddy_id_yp_changed?
 
       has_many :accounting_entries, -> { order(:created_at, :id) }, inverse_of: :subject, dependent: :destroy
       has_many :direct_debit_pre_notifications, -> { order(:created_at, :id) }, inverse_of: :subject, class_name: "WsjrdpDirectDebitPreNotification", dependent: :destroy
