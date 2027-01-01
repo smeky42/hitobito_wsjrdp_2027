@@ -58,8 +58,7 @@ module Wsjrdp2027
           ["______________________________", ""],
           [{content: @person.full_name, height: 30}, ""]
         ],
-          cell_style: {width: 240, padding: 1, border_width: 0,
-                       inline_format: true}).draw
+          cell_style: {width: 240, padding: 1, border_width: 0}).draw
 
         text ""
       end
