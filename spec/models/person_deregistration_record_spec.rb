@@ -291,5 +291,13 @@ describe "Person deregistration record" do
       expect(person.total_fee_label(hint_sep: "_", space: "+"))
         .to eq("Beitrag_(rdp+Delegate:+reduziert+um+500€)")
     end
+
+    it "escapes the hint in the label" do
+      person.update!(wsjrdp_total_fee_reduction: 500,
+        wsjrdp_total_fee_reduction_hint: "<b>A & B</b>")
+
+      expect(person.total_fee_label)
+        .to eq("Beitrag (&lt;b&gt;A &amp; B&lt;/b&gt;: reduziert um 500€)")
+    end
   end
 end

@@ -820,7 +820,7 @@ module Wsjrdp2027::Person
 
         hint_sep = ERB::Util.html_escape(hint_sep)
         space = ERB::Util.html_escape(space)
-        reduction_hint = reduction_hint.gsub(/\s+/, space).html_safe
+        reduction_hint = ERB::Util.html_escape(reduction_hint).gsub(/\s+/, space).html_safe
         "Beitrag#{hint_sep}(#{reduction_hint})".html_safe
       end
 

@@ -37,7 +37,7 @@ module Wsjrdp2027
             [{content: "von", width: 3.cm}, @person.full_name],
             ["als", person_payment_role_full_name(@person)],
             ["in Höhe von", @person.total_fee_eur_text]
-          ], cell_style: {padding: [1, 0, 1, 0], border_width: 0, inline_format: true})
+          ], cell_style: {padding: [1, 0, 1, 0], border_width: 0})
         end
         pdf.move_down 2
         text "wird mittels SEPA-Basislastschrift eingezogen:"
@@ -65,7 +65,7 @@ module Wsjrdp2027
               "DE81 WSJ 0000 2017 275"],
             ["Kontoinhaber*in:", @person.sepa_name],
             ["Adresse:", @person.sepa_address]
-          ], cell_style: {padding: [1, 0, 1, 0], border_width: 0, inline_format: true})
+          ], cell_style: {padding: [1, 0, 1, 0], border_width: 0})
         end
         pdf.move_down 3.mm
 
@@ -113,8 +113,7 @@ module Wsjrdp2027
           ["______________________________", ""],
           [{content: @person.sepa_name, height: 30}, ""]
         ],
-          cell_style: {width: 240, padding: [1, 0, 1, 0], border_width: 0,
-                       inline_format: true}).draw
+          cell_style: {width: 240, padding: [1, 0, 1, 0], border_width: 0}).draw
 
         text ""
       end
