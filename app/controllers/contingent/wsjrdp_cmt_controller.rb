@@ -93,6 +93,12 @@ class Contingent::WsjrdpCmtController < ApplicationController
     h
   end
 
+  def team_label(team_name, tag_name)
+    return team_name unless can?(:index_people, Group.root)
+
+    content_tag(:a, team_name, href: tag_search_path(Group.root.id, tag_name))
+  end
+
   # One row per team, in the order of @tag_names, then a row for the
   # people counted in no team.
   def cmt_teams
@@ -110,7 +116,7 @@ class Contingent::WsjrdpCmtController < ApplicationController
       repeated = counted_people.select { |p| counted_in.key?(p.id) }
       new_people = counted_people - repeated
       row = {
-        label: content_tag(:a, html_escape(team_name), href: tag_search_path(Group.root.id, tag_name)),
+        label: team_label(team_name, tag_name),
         size: counted_people.size,
         count: new_people.size,
         counted_in: repeated.to_h { |p| [p.id, counted_in[p.id]] },
