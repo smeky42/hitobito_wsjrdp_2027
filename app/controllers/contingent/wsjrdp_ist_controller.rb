@@ -8,7 +8,6 @@
 #  https://github.com/smeky42/hitobito_wsjrdp_2027
 
 class Contingent::WsjrdpIstController < ApplicationController
-  include ContractHelper
   include WsjrdpContingentHelper
 
   PERSON_COLUMNS = [
@@ -27,20 +26,7 @@ class Contingent::WsjrdpIstController < ApplicationController
 
   helper_method :show_people_links?
 
-  def show_people_links
-    cookies[:contingent_show_people_links] = true
-    Rails.logger.debug { "cookies[:contingent_show_people_links]: #{cookies[:contingent_show_people_links].inspect}" }
-    redirect_to contingent_contingent_path
-  end
-
-  def hide_people_links
-    cookies[:contingent_show_people_links] = false
-    Rails.logger.debug { "cookies[:contingent_show_people_links]: #{cookies[:contingent_show_people_links].inspect}" }
-    redirect_to contingent_contingent_path
-  end
-
   def index
-    Rails.logger.debug { "cookies[:contingent_show_people_links]: #{cookies[:contingent_show_people_links].inspect}" }
     includes = [:primary_group]
     includes << :tags if show_people_links?
     # 45 - BMT

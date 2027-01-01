@@ -114,8 +114,6 @@ module Wsjrdp2027
 
       def cancelling_entries = all_entries.select { |e| ContingentUnits.cancelling?(e) }
 
-      def deregistered_entries = all_entries.select { |e| ContingentUnits.deregistered?(e) }
-
       def former?(entry) = former_entries.any? { |e| e.id == entry.id }
 
       def moved?(entry) = left_on.key?(entry.id)
